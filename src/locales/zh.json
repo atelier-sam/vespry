@@ -175,6 +175,8 @@
   "exp.attachment": "附件",
   "exp.sticker": "贴纸",
   "exp.embed": "嵌入卡片",
+  "exp.forwarded": "已转发",
+  "exp.thread": "子区",
   "exp.reactions": "反应",
   "exp.system_label": "系统",
   "exp.system_message": "系统消息(类型 {n})",

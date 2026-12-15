@@ -38,12 +38,13 @@ import {
   toCsv, toHtml, toTxt,
   csvHeader, csvMessage,
   createStreamState, htmlFooter, htmlHeader, htmlMessage,
-  txtHeader, txtMessage,
+  stickerUrl, txtHeader, txtMessage,
   type ExportContext, type ExportLabels,
 } from './exporters';
 import { detectPerfProfile, type PerfProfile } from './perf-profile';
 import { encryptZipBlob } from './encrypt-zip';
-import { t } from '../ui/i18n';
+import { currentLocale, t } from '../ui/i18n';
+import { snapshotsOf } from './message-parts';
 import type { RawMessage } from './types';
 
 /**
@@ -57,7 +58,10 @@ export function buildLabels(): ExportLabels {
     replyTo: t('exp.reply_to'),
     attachment: t('exp.attachment'),
     sticker: t('exp.sticker'),
+    locale: currentLocale(),
     embed: t('exp.embed'),
+    forwarded: t('exp.forwarded'),
+    thread: t('exp.thread'),
     reactions: t('exp.reactions'),
     systemLabel: t('exp.system_label'),
     systemMessage: (type) => t('exp.system_message', { n: type }),
@@ -311,7 +315,25 @@ function enrichMessage(msg: RawMessage, urlToPath: Map<string, string>): unknown
     }
     return patch;
   });
-  return { ...msg, attachments, embeds };
+  const enriched: Record<string, unknown> = { ...msg, attachments, embeds };
+  if (msg.sticker_items) {
+    enriched['sticker_items'] = msg.sticker_items.map((sticker) => {
+      const url = stickerUrl(sticker.id, sticker.format_type);
+      const localPath = url ? urlToPath.get(url) : undefined;
+      return localPath ? { ...sticker, localPath } : sticker;
+    });
+  }
+  if (msg.message_snapshots) {
+    const snapshots = snapshotsOf(msg);
+    enriched['message_snapshots'] = msg.message_snapshots.map((s, i) => {
+      const full = snapshots[i];
+      if (!full) return s;
+      const inner = enrichMessage(full, urlToPath) as Record<string, unknown>;
+      // Seuls les médias gagnent un chemin ; le reste garde la forme de Discord.
+      return { ...s, message: { ...s.message, attachments: inner['attachments'], embeds: inner['embeds'] } };
+    });
+  }
+  return enriched;
 }
 
 interface ChannelStat {
@@ -469,6 +491,10 @@ export async function packageRun(
   const partSize = run.options.partitionSize ?? 0;
   // Libellés traduits — capturés une fois pour tout le run.
   const labels = buildLabels();
+  const channelFiles = new Map(channels.map((ch) => {
+    const split = partSize > 0 && ch.messageCount > partSize;
+    return [ch.channelId, `${channelSlug.get(ch.channelId) ?? 'unknown'}${split ? '.part1' : ''}.html`];
+  }));
 
   for (const ch of channels) {
     const slug = channelSlug.get(ch.channelId) ?? 'unknown';
@@ -488,6 +514,7 @@ export async function packageRun(
         partSize,
         labels,
         urlToPath,
+        channelFiles,
         profile,
         writeStream,
         files,
@@ -514,6 +541,7 @@ export async function packageRun(
           channel: { id: ch.channelId, name: ch.name, type: ch.type },
           urlToPath,
           labels,
+          channelFiles,
         };
         for (const format of formats) {
           const file = `${FORMAT_DIR[format]}/${slug}${suffix}.${format}`;
@@ -621,13 +649,14 @@ async function packageChannelStreaming(args: {
   partSize: number;
   labels: ExportLabels;
   urlToPath: Map<string, string>;
+  channelFiles: Map<string, string>;
   profile: PerfProfile;
   writeStream: (name: string, stream: ReadableStream<Uint8Array>) => Promise<void>;
   files: string[];
 }): Promise<number> {
   const {
     store, runId, channel: ch, slug, guildName, guildId, formats, partSize, labels,
-    urlToPath, profile, writeStream, files,
+    urlToPath, channelFiles, profile, writeStream, files,
   } = args;
 
   // Drain du curseur en une seule passe (transaction unique). C'est le RENDU
@@ -649,7 +678,7 @@ async function packageChannelStreaming(args: {
       : ch.name;
     await writeAllStreams({
       channel: ch, slug, guildName, guildId,
-      formats, labels, urlToPath, profile, writeStream, files,
+      formats, labels, urlToPath, channelFiles, profile, writeStream, files,
       partSuffix,
       channelDisplayName,
       messages: chunk,
@@ -671,6 +700,7 @@ async function writeAllStreams(args: {
   formats: ExportFormat[];
   labels: ExportLabels;
   urlToPath: Map<string, string>;
+  channelFiles: Map<string, string>;
   profile: PerfProfile;
   writeStream: (name: string, stream: ReadableStream<Uint8Array>) => Promise<void>;
   files: string[];
@@ -679,7 +709,7 @@ async function writeAllStreams(args: {
   messages: RawMessage[];
 }): Promise<void> {
   const {
-    channel: ch, slug, guildName, guildId, formats, labels, urlToPath, profile,
+    channel: ch, slug, guildName, guildId, formats, labels, urlToPath, channelFiles, profile,
     writeStream, files, partSuffix, channelDisplayName, messages,
   } = args;
   const ctx: ExportContext = {
@@ -689,6 +719,7 @@ async function writeAllStreams(args: {
     channel: { id: ch.channelId, name: ch.name, type: ch.type },
     urlToPath,
     labels,
+    channelFiles,
   };
 
   for (const format of formats) {

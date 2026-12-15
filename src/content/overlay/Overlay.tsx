@@ -52,6 +52,7 @@ import {
   type RawReaction,
   type RawUser,
 } from '../../engine/types';
+import { snapshotsOf } from '../../engine/message-parts';
 import type { EnqueueExtras, QueueItemView } from '../../messaging';
 import type { RemoteController } from '../../ui/remote-controller';
 import { ScheduleSection } from './ScheduleSection';
@@ -70,7 +71,7 @@ import {
 import { t } from '../../ui/i18n';
 import { formatDate, formatEuros, formatMessageTime } from '../../ui/locale-format';
 import {
-  humanize, renderInlineHtml,
+  humanize, renderInlineHtml, stripMarks,
   type MentionLabels, type ResolvedMentions,
 } from '../../ui/markdown';
 import { getVersion } from '../../version';
@@ -1324,6 +1325,11 @@ function avatarUrl(u: RawUser): string {
   return `https://cdn.discordapp.com/embed/avatars/${idx}.png`;
 }
 
+/** Image d'un emoji personnalisé, comme dans Discord. */
+function emojiUrl(id: string, animated: boolean): string {
+  return `https://cdn.discordapp.com/emojis/${id}.${animated ? 'gif' : 'png'}`;
+}
+
 /** Horodatage court et lisible. */
 function formatTime(ts: string): string {
   return formatMessageTime(ts);
@@ -1419,7 +1425,7 @@ function EmbedCard({ embed }: { embed: RawEmbed }): JSX.Element {
         <div
           class="v-embed-desc"
           dangerouslySetInnerHTML={{
-            __html: renderInlineHtml(embed.description, MENTIONS),
+            __html: renderInlineHtml(embed.description, MENTIONS, undefined, emojiUrl),
           }}
         />
       )}
@@ -1433,8 +1439,9 @@ function flatComponents(components: RawComponent[]): RawComponent[] {
   const out: RawComponent[] = [];
   const walk = (list: RawComponent[]): void => {
     for (const c of list) {
-      if (c.type === 1 && c.components) walk(c.components);
-      else if (c.type === 2 || (c.type >= 3 && c.type <= 8)) out.push(c);
+      if (c.components) walk(c.components);
+      if (c.accessory) walk([c.accessory]);
+      if (c.type === 2 || (c.type >= 3 && c.type <= 8)) out.push(c);
     }
   };
   walk(components);
@@ -1578,7 +1585,8 @@ function MessageRow({
                   ?? m.referenced_message.author.username}
               </span>
               <span class="v-msg-reply-text">
-                {cleanContent(m.referenced_message.content).slice(0, 120)}
+                {stripMarks(cleanContent(m.referenced_message.content)).slice(0, 120)
+                  || (m.referenced_message.attachments[0] ? `📎 ${m.referenced_message.attachments[0].filename}` : '')}
               </span>
             </div>
           );
@@ -1597,13 +1605,31 @@ function MessageRow({
           <div
             class="v-msg-content"
             dangerouslySetInnerHTML={{
-              __html: renderInlineHtml(m.content, MENTIONS, resolvedFor(m))
+              __html: renderInlineHtml(m.content, MENTIONS, resolvedFor(m), emojiUrl)
                 // marqueur édité visible aussi quand le message est groupé
                 + (grouped && m.edited_timestamp
                   ? ` <span class="v-msg-edited">(${t('exp.edited')})</span>`
                   : ''),
             }}
           />
+        )}
+        {snapshotsOf(m).map((s, i) => (
+          <div class="v-msg-fwd" key={i}>
+            <span class="v-msg-fwd-label">↗ {t('exp.forwarded')}</span>
+            {s.content && (
+              <div
+                class="v-msg-content"
+                dangerouslySetInnerHTML={{ __html: renderInlineHtml(s.content, MENTIONS, resolvedFor(s), emojiUrl) }}
+              />
+            )}
+            {s.attachments.map((a) => <Attachment key={a.id} att={a} />)}
+            {cardEmbeds(s).map((e, k) => <EmbedCard key={k} embed={e} />)}
+          </div>
+        ))}
+        {m.thread?.name && (
+          <span class="v-msg-thread">
+            🧵 {m.thread.name}{m.thread.message_count ? ` · ${m.thread.message_count}` : ''}
+          </span>
         )}
         {!m.content && grouped && m.edited_timestamp && (
           <span class="v-msg-edited">({t('exp.edited')})</span>

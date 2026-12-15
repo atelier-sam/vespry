@@ -9,6 +9,8 @@ coverage/
 .test-profile/
 .test-profile-*/
 *.zip
+# L'export d'exemple du site, fabriqué par scripts/demo/build.mjs.
+!site/public/demo/*/*.zip
 debug-*.mjs
 debug-*.png
 .dev-build-n

@@ -1,0 +1,16 @@
+ChannelID,Channel,ChannelType,AuthorID,Author,Date,Edited,Content,Attachments,Reactions
+1100000000000000102,croquis,0,1100000000000000201,Sora,2026-05-19T16:02:00Z,,Première image du **niveau de la forêt** 🌙,../media/croquis/foret.png,renard ×4 🔥 ×3
+1100000000000000102,croquis,0,1100000000000000202,Kitsune,2026-05-19T16:05:00Z,,Trop beau ! La lanterne :lanterne: pourrait éclairer un peu plus loin.,,
+1100000000000000102,croquis,0,1100000000000000204,Nami,2026-05-19T16:12:00Z,,"Pour les animations, je pars de cette photo. C’est exactement lui un lundi matin.",../media/croquis/reference.jpg,😂 ×5
+1100000000000000102,croquis,0,1100000000000000202,Kitsune,2026-05-19T16:13:00Z,,,../media/croquis/sticker_1100000000000000401.png,
+1100000000000000102,croquis,0,1100000000000000203,Tanuki,2026-05-19T16:31:00Z,,,../audio/croquis/voice-message.ogg,🎧 ×2
+1100000000000000102,croquis,0,1100000000000000201,Sora,2026-05-19T16:33:00Z,,Je l’ai déjà dans la tête :renard:,,
+1100000000000000102,croquis,0,1100000000000000203,Tanuki,2026-05-20T08:10:00Z,yes,"@Kitsune la marche tourne sur quatre images :
+```js
+const frame = Math.floor(time / 166) % 4;
+fox.draw(WALK[frame], x, y);
+```",../video/croquis/marche.mp4,
+1100000000000000102,croquis,0,1100000000000000204,Nami,2026-05-20T08:20:00Z,,"↗ transféré : La palette définitive, huit couleurs et pas une de plus.",../media/croquis/palette.png,
+1100000000000000102,croquis,0,1100000000000000202,Kitsune,2026-05-20T09:00:00Z,,,,
+1100000000000000102,croquis,0,1100000000000000205,Hibou CI,2026-05-20T09:30:00Z,,,../media/croquis/embed_1028ula.png,hibou ×4 ✅ ×2
+1100000000000000102,croquis,0,1100000000000000201,Sora,2026-05-20T10:15:00Z,,On a fait jouer six personnes. Ne lisez pas si vous voulez la surprise : ||c’est le renard qui garde la forêt||,../files/croquis/notes-playtest.md,

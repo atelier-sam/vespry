@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Génère les captures d'écran du store en rendant le VRAI overlay Vespry
- * avec des données synthétiques (cf. harness.tsx). Aucune session Discord,
+ * avec la conversation de démonstration (scripts/demo/). Lancer d'abord
+ * `node scripts/demo/build.mjs` : ses médias et son export y sont repris. Aucune session Discord,
  * aucun serveur privé visible — fidèle au pixel, zéro fuite.
  *
  * Pipeline : build Vite du harnais → serveur statique → Playwright
@@ -46,7 +47,9 @@ const server = createServer(async (req, res) => {
   try {
     const url = (req.url ?? '/').split('?')[0];
     const rel = url === '/' ? '/harness.html' : url;
-    const buf = await readFile(join(distDir, rel));
+    const buf = await readFile(rel.startsWith('/demo/')
+      ? join(root, 'site/public/demo', locale.slice(0, 2), decodeURIComponent(rel.slice(6)))
+      : join(distDir, rel));
     res.writeHead(200, { 'content-type': MIME[extname(rel)] ?? 'application/octet-stream' });
     res.end(buf);
   } catch {
@@ -70,6 +73,7 @@ const browser = await chromium.launch({
   //   … capture …
   //   defaults delete com.google.chrome.for.testing AppleLanguages
   args: [`--lang=${locale}`],
+  env: { ...process.env, LANGUAGE: locale.slice(0, 2) }, // format des dates sous Linux
   executablePath: process.env.PLAYWRIGHT_CHROME || undefined,
 });
 const ctx = await browser.newContext({
@@ -79,7 +83,23 @@ const ctx = await browser.newContext({
   reducedMotion: 'reduce', // fige bokeh + transitions → captures stables
   colorScheme: 'dark',
 });
+// Images de Discord (icônes, avatars, pièces jointes) : les dessins de la démo.
+const media = JSON.parse(await readFile(join(root, 'scripts/demo/dist', `media-${locale.slice(0, 2)}.json`), 'utf8'));
+await ctx.route(/^https:\/\//, async (route) => {
+  const url = route.request().url().split('?')[0];
+  const file = media[url];
+  if (file) await route.fulfill({ path: join(root, 'scripts/demo/media', file) });
+  else { console.warn('  ! adresse non servie :', url); await route.abort(); }
+});
 const page = await ctx.newPage();
+const channel = locale.startsWith('fr') ? 'croquis' : 'sketches';
+/** Place l'aperçu sur le premier message : image, réponse, photo. */
+const previewTop = () => page.evaluate(() => {
+  const el = document.getElementById('vespry-overlay-host').shadowRoot.querySelector('.v-msg').parentElement;
+  let box = el;
+  while (box && box.scrollHeight <= box.clientHeight + 4) box = box.parentElement;
+  if (box) box.scrollTop = 0;
+});
 
 /** Charge une page fraîche (état interne de l'overlay remis à zéro). */
 async function fresh() {
@@ -94,25 +114,29 @@ async function fresh() {
 
 async function shoot(name) {
   await page.waitForTimeout(250);
-  await page.screenshot({ path: join(outDir, `${name}.png`) });
+  // `scale: css` : sortie en 1280×800 exact, le format exigé par les boutiques.
+  await page.screenshot({ path: join(outDir, `${name}.png`), scale: 'css' });
+  // Double densité : source des images de boutique (docs/publishing/images/src).
+  await page.screenshot({ path: join(outDir, 'hd', `${name}.png`) });
   console.log('  ✓', `${name}.png`);
 }
 
 // 1. overlay.png — vue principale, un salon ouvert (aperçu de messages).
 await fresh();
-await page.locator('.v-crow', { hasText: 'vespry' }).first().click();
+await page.locator('.v-crow', { hasText: channel }).first().click();
 await page.waitForSelector('.v-msg', { timeout: 10_000 });
 await page.waitForTimeout(400);
+await previewTop();
 await shoot('overlay');
 
 // 2. advanced.png — mode Avancé + filtres actifs (zones générées).
 await fresh();
-await page.locator('.v-crow', { hasText: 'vespry' }).first().click();
+await page.locator('.v-crow', { hasText: channel }).first().click();
 await page.waitForSelector('.v-msg', { timeout: 10_000 });
 await page.locator('.v-side .v-modeswitch span', { hasText: label('overlay.mode_advanced') }).click();
 const inputs = page.locator('.v-filter-inputs .v-input');
 await inputs.nth(0).fill('Kitsune');
-await inputs.nth(1).fill('backup');
+await inputs.nth(1).fill(locale.startsWith('fr') ? 'lanterne' : 'lantern');
 // Remonte le panneau en haut : saisir dans un champ bas l'avait fait défiler,
 // masquant les chips « ZONES DE SÉLECTION » générées (le cœur du mode avancé).
 await page.evaluate(() => {
@@ -125,15 +149,22 @@ await shoot('advanced');
 
 // 3. multi-select.png — plusieurs salons cochés + un salon ouvert en aperçu.
 await fresh();
-await page.locator('.v-crow', { hasText: 'vespry' }).first().click(); // focus → aperçu
+await page.locator('.v-crow', { hasText: channel }).first().click(); // focus → aperçu
 await page.waitForSelector('.v-msg', { timeout: 10_000 });
 // Le harnais nomme « général » ou « general » selon la langue de la démo.
 const general = locale.startsWith('fr') ? 'général' : 'general';
-for (const name of ['vespry', general, 'roadmap', 'design']) {
+for (const name of [channel, general, 'animation', locale.startsWith('fr') ? 'musique' : 'music']) {
   await page.locator('.v-crow', { hasText: name }).first().locator('.v-cbx').click();
 }
 await page.waitForTimeout(300);
+await previewTop();
 await shoot('multi-select');
+// Grande capture du site, en double densité.
+await page.setViewportSize({ width: 1440, height: 940 });
+await previewTop();
+await page.waitForTimeout(500);
+await page.screenshot({ path: join(outDir, 'panel.png') });
+await page.setViewportSize({ width: 1280, height: 800 });
 
 // 4. export-done.png — file d'export avec un run terminé, détails dépliés.
 await fresh();
@@ -142,9 +173,8 @@ await page.waitForSelector('.v-stats', { timeout: 5_000 });
 await page.waitForTimeout(300);
 await shoot('export-done');
 
-// 5. html-export.png — rendu HTML d'export (vrai moteur toHtml, données synthétiques).
-await page.goto(`http://localhost:${port}/export-harness.html`, { waitUntil: 'load' });
-await page.waitForFunction(() => window.__exportReady === true, { timeout: 15_000 });
+// 5. html-export.png — la page HTML de l'export d'exemple, telle que le moteur l'a écrite.
+await page.goto(`http://localhost:${port}/demo/html/${channel}.html`, { waitUntil: 'load' });
 await page.evaluate(() => document.fonts.ready);
 await page.waitForTimeout(400);
 await shoot('html-export');
@@ -152,10 +182,4 @@ await shoot('html-export');
 await browser.close();
 server.close();
 
-// Le store exige 1280×800 EXACT (capture en 2× pour la netteté → on
-// rééchantillonne en 1280×800, ratio 1.6 préservé, sans distorsion).
-console.log('▸ rééchantillonnage 2× → 1280×800…');
-for (const name of ['overlay', 'advanced', 'multi-select', 'export-done', 'html-export']) {
-  execSync(`sips -z 800 1280 "${join(outDir, `${name}.png`)}"`, { stdio: 'ignore' });
-}
 console.log(`\nCaptures écrites dans ${outDir} (1280×800)`);

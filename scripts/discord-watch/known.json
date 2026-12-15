@@ -1,0 +1,297 @@
+{
+  "enums": {
+    "MessageType": {
+      "0": "DEFAULT",
+      "1": "RECIPIENT_ADD",
+      "2": "RECIPIENT_REMOVE",
+      "3": "CALL",
+      "4": "CHANNEL_NAME_CHANGE",
+      "5": "CHANNEL_ICON_CHANGE",
+      "6": "CHANNEL_PINNED_MESSAGE",
+      "7": "USER_JOIN",
+      "8": "GUILD_BOOST",
+      "9": "GUILD_BOOST_TIER_1",
+      "10": "GUILD_BOOST_TIER_2",
+      "11": "GUILD_BOOST_TIER_3",
+      "12": "CHANNEL_FOLLOW_ADD",
+      "14": "GUILD_DISCOVERY_DISQUALIFIED",
+      "15": "GUILD_DISCOVERY_REQUALIFIED",
+      "16": "GUILD_DISCOVERY_GRACE_PERIOD_INITIAL_WARNING",
+      "17": "GUILD_DISCOVERY_GRACE_PERIOD_FINAL_WARNING",
+      "18": "THREAD_CREATED",
+      "19": "REPLY",
+      "20": "CHAT_INPUT_COMMAND",
+      "21": "THREAD_STARTER_MESSAGE",
+      "22": "GUILD_INVITE_REMINDER",
+      "23": "CONTEXT_MENU_COMMAND",
+      "24": "AUTO_MODERATION_ACTION",
+      "25": "ROLE_SUBSCRIPTION_PURCHASE",
+      "26": "INTERACTION_PREMIUM_UPSELL",
+      "27": "STAGE_START",
+      "28": "STAGE_END",
+      "29": "STAGE_SPEAKER",
+      "31": "STAGE_TOPIC",
+      "32": "GUILD_APPLICATION_PREMIUM_SUBSCRIPTION",
+      "36": "GUILD_INCIDENT_ALERT_MODE_ENABLED",
+      "37": "GUILD_INCIDENT_ALERT_MODE_DISABLED",
+      "38": "GUILD_INCIDENT_REPORT_RAID",
+      "39": "GUILD_INCIDENT_REPORT_FALSE_ALARM",
+      "46": "POLL_RESULT",
+      "55": "HD_STREAMING_UPGRADED"
+    },
+    "ChannelTypes": {
+      "0": "GUILD_TEXT",
+      "1": "DM",
+      "2": "GUILD_VOICE",
+      "3": "GROUP_DM",
+      "4": "GUILD_CATEGORY",
+      "5": "GUILD_ANNOUNCEMENT",
+      "10": "ANNOUNCEMENT_THREAD",
+      "11": "PUBLIC_THREAD",
+      "12": "PRIVATE_THREAD",
+      "13": "GUILD_STAGE_VOICE",
+      "14": "GUILD_DIRECTORY",
+      "15": "GUILD_FORUM"
+    },
+    "MessageComponentTypes": {
+      "1": "ACTION_ROW",
+      "2": "BUTTON",
+      "3": "STRING_SELECT",
+      "4": "TEXT_INPUT",
+      "5": "USER_SELECT",
+      "6": "ROLE_SELECT",
+      "7": "MENTIONABLE_SELECT",
+      "8": "CHANNEL_SELECT",
+      "9": "SECTION",
+      "10": "TEXT_DISPLAY",
+      "11": "THUMBNAIL",
+      "12": "MEDIA_GALLERY",
+      "13": "FILE",
+      "14": "SEPARATOR",
+      "17": "CONTAINER",
+      "18": "LABEL",
+      "19": "FILE_UPLOAD",
+      "21": "RADIO_GROUP",
+      "22": "CHECKBOX_GROUP",
+      "23": "CHECKBOX"
+    },
+    "StickerFormatTypes": {
+      "1": "PNG",
+      "2": "APNG",
+      "3": "LOTTIE",
+      "4": "GIF"
+    },
+    "MessageReferenceType": {
+      "0": "DEFAULT"
+    },
+    "PollLayoutTypes": {
+      "1": "DEFAULT"
+    }
+  },
+  "fields": {
+    "MessageResponse": {
+      "activity": "object",
+      "actor": "object",
+      "application": "object",
+      "application_id": "string",
+      "attachments": "array",
+      "author": "object",
+      "call": "object",
+      "channel_id": "string",
+      "components": "array",
+      "content": "string",
+      "edited_timestamp": "string",
+      "embeds": "array",
+      "flags": "integer",
+      "id": "string",
+      "interaction": "object",
+      "interaction_metadata": "object",
+      "lobby_member": "object",
+      "mention_channels": "array",
+      "mention_everyone": "boolean",
+      "mention_roles": "array",
+      "mentions": "array",
+      "message_reference": "object",
+      "message_snapshots": "array",
+      "nonce": "integer|string",
+      "pinned": "boolean",
+      "poll": "object",
+      "position": "integer",
+      "purchase_notification": "object",
+      "reactions": "array",
+      "referenced_message": "any|object",
+      "resolved": "object",
+      "role_subscription_data": "object",
+      "shared_client_theme": "object",
+      "sticker_items": "array",
+      "stickers": "array",
+      "thread": "object",
+      "timestamp": "string",
+      "tts": "boolean",
+      "type": "integer",
+      "webhook_id": "string"
+    },
+    "MessageSnapshotResponse": {
+      "message": "object"
+    },
+    "MinimalContentMessageResponse": {
+      "attachments": "array",
+      "components": "array",
+      "content": "string",
+      "edited_timestamp": "string",
+      "embeds": "array",
+      "flags": "integer",
+      "mention_roles": "array",
+      "mentions": "array",
+      "sticker_items": "array",
+      "stickers": "array",
+      "timestamp": "string",
+      "type": "integer"
+    },
+    "MessageReferenceResponse": {
+      "channel_id": "string",
+      "guild_id": "string",
+      "message_id": "string",
+      "type": "integer"
+    },
+    "MessageAttachmentResponse": {
+      "application": "object",
+      "clip_created_at": "string",
+      "clip_participants": "array",
+      "content_type": "string",
+      "description": "string",
+      "duration_secs": "number",
+      "ephemeral": "boolean",
+      "filename": "string",
+      "flags": "integer",
+      "height": "integer",
+      "id": "string",
+      "placeholder": "string",
+      "placeholder_version": "integer",
+      "proxy_url": "string",
+      "size": "integer",
+      "title": "string",
+      "url": "string",
+      "waveform": "string",
+      "width": "integer"
+    },
+    "MessageEmbedResponse": {
+      "audio": "object",
+      "author": "object",
+      "color": "integer",
+      "components": "array",
+      "description": "string",
+      "fields": "array",
+      "flags": "integer",
+      "footer": "object",
+      "image": "object",
+      "provider": "object",
+      "thumbnail": "object",
+      "timestamp": "string",
+      "title": "string",
+      "type": "string",
+      "url": "string",
+      "video": "object"
+    },
+    "MessageReactionResponse": {
+      "burst_colors": "array",
+      "count": "integer",
+      "count_details": "object",
+      "emoji": "object",
+      "me": "boolean",
+      "me_burst": "boolean"
+    },
+    "MessageStickerItemResponse": {
+      "format_type": "integer",
+      "id": "string",
+      "name": "string"
+    },
+    "PollResponse": {
+      "allow_multiselect": "boolean",
+      "answers": "array",
+      "expiry": "string",
+      "layout_type": "integer",
+      "question": "object",
+      "results": "object"
+    },
+    "GuildChannelResponse": {
+      "guild_id": "string",
+      "id": "string",
+      "last_message_id": "any|string",
+      "name": "string",
+      "parent_id": "any|string",
+      "position": "integer",
+      "topic": "string",
+      "type": "integer"
+    },
+    "ThreadResponse": {
+      "guild_id": "string",
+      "id": "string",
+      "last_message_id": "any|string",
+      "message_count": "integer",
+      "name": "string",
+      "parent_id": "any|string",
+      "type": "integer"
+    },
+    "ActionRowComponentResponse": {
+      "components": "array",
+      "id": "integer",
+      "type": "integer"
+    },
+    "ContainerComponentResponse": {
+      "accent_color": "integer",
+      "components": "array",
+      "id": "integer",
+      "spoiler": "boolean",
+      "type": "integer"
+    },
+    "FileComponentResponse": {
+      "file": "object",
+      "id": "integer",
+      "name": "string",
+      "size": "integer",
+      "spoiler": "boolean",
+      "type": "integer"
+    },
+    "MediaGalleryComponentResponse": {
+      "id": "integer",
+      "items": "array",
+      "type": "integer"
+    },
+    "SectionComponentResponse": {
+      "accessory": "object",
+      "components": "array",
+      "id": "integer",
+      "type": "integer"
+    },
+    "SeparatorComponentResponse": {
+      "divider": "boolean",
+      "id": "integer",
+      "spacing": "integer",
+      "type": "integer"
+    },
+    "TextDisplayComponentResponse": {
+      "content": "string",
+      "id": "integer",
+      "type": "integer"
+    },
+    "ThumbnailComponentResponse": {
+      "description": "string",
+      "id": "integer",
+      "media": "object",
+      "spoiler": "boolean",
+      "type": "integer"
+    }
+  },
+  "routes": {
+    "get /users/@me": "ok",
+    "get /users/@me/guilds": "ok",
+    "get /guilds/{guild_id}/channels": "ok",
+    "get /guilds/{guild_id}/messages/search": "ok",
+    "get /channels/{channel_id}": "ok",
+    "get /channels/{channel_id}/messages": "ok",
+    "get /channels/{channel_id}/threads/search": "ok",
+    "get /channels/{channel_id}/messages/{message_id}/reactions/{emoji_name}": "ok",
+    "delete /channels/{channel_id}/messages/{message_id}": "ok"
+  }
+}

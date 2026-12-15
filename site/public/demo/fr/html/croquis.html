@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Studio Kitsune · #croquis</title>
+<style>
+  .poll { background: #221d2e; border: 1px solid #2a2536; border-radius: 8px;
+    padding: 10px 12px; margin-top: 6px; max-width: 520px; }
+  .poll-title { font-size: 11px; color: #9991b3; text-transform: uppercase;
+    letter-spacing: .5px; margin-bottom: 4px; }
+  .poll-question { font-weight: 600; margin-bottom: 6px; }
+  .poll-answers { list-style: none; margin: 0; padding: 0;
+    display: flex; flex-direction: column; gap: 4px; }
+  .poll-answers li { background: #1a1622; border-radius: 6px;
+    padding: 6px 10px; font-size: 14px; }
+  .poll-votes { color: #9991b3; font-size: 12px; }
+  .poll-emoji { margin-right: 4px; }
+  .spoiler { background: #2a2536; color: transparent; border-radius: 4px;
+    padding: 0 4px; cursor: pointer; transition: color .2s ease, background .2s ease; }
+  .spoiler:hover { color: inherit; background: transparent; }
+  .components { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .comp-btn { display: inline-block; padding: 6px 12px; border-radius: 4px;
+    background: #4f46c5; color: #fff; font-size: 13px; font-weight: 600;
+    text-decoration: none; }
+  .comp-btn.link { background: #2a2536; }
+  .comp-btn.disabled { opacity: .5; }
+  .comp-menu { background: #221d2e; border: 1px solid #2a2536; border-radius: 6px;
+    padding: 6px 10px; font-size: 13px; }
+  .comp-menu-label { color: #9991b3; font-weight: 600; }
+  .comp-menu ul { list-style: none; padding: 4px 0 0; margin: 0; font-size: 12.5px; }
+  .comp-menu li { padding: 2px 0; color: #c8c2da; }
+
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #1a1622; color: #e7e3f2;
+    font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 24px 18px 80px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: #9991b3; font-size: 13px; margin-bottom: 24px; }
+  .sys { text-align: center; color: #9991b3; font-size: 13px; padding: 6px 0; }
+  .msg { display: flex; gap: 14px; padding: 6px 0; }
+  .msg.grouped { padding-top: 0; }
+  .av { width: 40px; height: 40px; border-radius: 50%; flex: none;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; color: #fff; }
+  /* Avatar réel téléchargé : on garde la même boîte 40×40 ronde. */
+  .av-img { object-fit: cover; background: #2a2536; }
+  .av.spacer { background: none; }
+  .body { min-width: 0; flex: 1; }
+  .head { display: flex; align-items: baseline; gap: 8px; }
+  .author { font-weight: 600; color: #fff; }
+  .time { font-size: 12px; color: #9991b3; }
+  .edited { font-size: 11px; color: #9991b3; font-style: italic; }
+  .content { white-space: normal; word-wrap: break-word; }
+  .content a { color: #ab9ff0; }
+  pre { background: #0f0c16; padding: 8px 10px; border-radius: 6px;
+    overflow-x: auto; margin: 4px 0; }
+  code { background: #0f0c16; padding: 1px 5px; border-radius: 4px; }
+  .reply { display: flex; gap: 6px; font-size: 13px; color: #9991b3;
+    margin-bottom: 2px; padding-left: 8px; border-left: 2px solid #4a4458; }
+  .reply-author { font-weight: 600; color: #ab9ff0; }
+  .reply-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .att-video, .att-audio {
+    display: block; margin-top: 6px; max-width: 480px; width: 100%;
+    border-radius: 8px; background: #0f0c16;
+  }
+  .att-audio { max-width: 380px; }
+  .att-voice { font-size: 13px; } .att-voice a { color: #ab9ff0; }
+  .wave { display: flex; align-items: center; gap: 10px; margin-top: 6px; color: #c8c2da; }
+  .wave svg { fill: #ab9ff0; min-width: 0; flex: 0 1 auto; }
+  .forwarded { border-left: 3px solid #4a4458; padding: 2px 0 2px 12px; margin-top: 4px; }
+  .forwarded-label { font-size: 12px; font-weight: 600; font-style: italic; color: #9991b3; }
+  .thread { display: inline-block; margin-top: 6px; padding: 8px 12px; border-radius: 8px;
+    background: #221d2e; color: #c8c2da; font-size: 13px; text-decoration: none; }
+  .thread b { color: #ab9ff0; }
+  .gallery { display: flex; flex-wrap: wrap; gap: 6px; } .gallery .att-img { max-width: min(250px, 100%); }
+  .comp-section { display: flex; justify-content: space-between; gap: 16px; }
+  .comp-section .att-img { max-width: 85px; }
+  .comp-sep { border: 0; border-top: 1px solid #3a3348; margin: 8px 0; }
+  .att-size { color: #9991b3; font-size: 12px; }
+  .day { display: flex; align-items: center; gap: 12px; margin: 22px 0 12px;
+    color: #9991b3; font-size: 12px; font-weight: 600; }
+  .day::before, .day::after { content: ""; flex: 1; height: 1px; background: #3a3348; }
+  .att-img { max-width: min(380px, 100%); max-height: 300px; border-radius: 8px;
+    margin-top: 6px; display: block; }
+  .att-file { display: inline-block; margin-top: 4px; padding: 6px 10px;
+    background: #2a2536; border-radius: 6px; color: #ab9ff0;
+    text-decoration: none; }
+  .sticker { max-width: 160px; max-height: 160px; margin-top: 6px; display: block; }
+  .sticker-name { color: #9991b3; font-size: 13px; }
+  .embed { border-left: 4px solid #6c5ce0; background: #221d2e;
+    padding: 8px 12px; border-radius: 4px; margin-top: 6px; max-width: 520px; }
+  .embed-author { font-size: 12px; color: #9991b3; }
+  .embed-title { font-weight: 600; margin: 2px 0; }
+  .embed-title a { color: #ab9ff0; text-decoration: none; }
+  .embed-desc { font-size: 14px; }
+  .embed-fields { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .embed-field { min-width: 140px; }
+  .embed-fn { font-weight: 600; font-size: 13px; }
+  .embed-fv { font-size: 13px; color: #c8c2da; }
+  .embed-img { max-width: 100%; border-radius: 6px; margin-top: 6px; }
+  .embed-footer { font-size: 12px; color: #9991b3; margin-top: 6px; }
+  .reactions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .react { background: #2a2536; border-radius: 999px; padding: 2px 9px;
+    font-size: 13px; }
+  /* Mentions Discord : pilule violette pâle, comme dans le client Discord.
+     Couleurs séparées user / role / channel pour distinction visuelle. */
+  .mention {
+    background: rgba(108, 92, 224, .22); color: #d6cfff;
+    padding: 0 4px; border-radius: 4px; font-weight: 600;
+    text-decoration: none;
+  }
+  .mention--role { background: rgba(214, 168, 90, .20); color: #f0d6a1; }
+  .mention--channel { background: rgba(80, 138, 220, .22); color: #b9d3ff; }
+  /* Bot tag à côté du nom d'auteur — signal visuel standard (Discord
+     officiel, DCE, Discrub) que ce message vient d'une application/bot. */
+  .bot-tag {
+    background: #5865f2; color: #fff;
+    padding: 1px 6px; border-radius: 4px;
+    font-size: 10px; font-weight: 700; letter-spacing: .3px;
+    margin-left: 2px; vertical-align: 2px;
+  }
+  /* Emoji custom inline rendu en image (téléchargé dans emojis/ du zip).
+     22 px = taille canonique Discord. La barre de hauteur 1.5em du conteneur
+     reste cohérente avec le texte autour. */
+  .emoji {
+    width: 22px; height: 22px;
+    vertical-align: -5px;
+    display: inline-block;
+    object-fit: contain;
+  }
+  /* Réactions : emoji custom téléchargé rendu en image (cf. renderReactions). */
+  .react .emoji { width: 18px; height: 18px; margin-right: 2px; vertical-align: -3px; }
+
+  /* ─── Impression — Vespry est le premier à le gérer parmi DCE/Discrub ───
+     Tous les exports HTML concurrents sont en dark sans @media print.
+     Soit le navigateur imprime le fond foncé (forêt d'encre), soit il ne
+     l'imprime pas et on a du texte clair sur blanc → invisible. On force
+     un thème clair lisible pour le print, on évite la coupure de messages,
+     et on imprime l'URL des liens (sans la perdre comme avec du texte gris).
+     Audit B+C, 2026-05-18. */
+  @media print {
+    :root { color-scheme: light; }
+    body {
+      background: #fff !important; color: #111 !important;
+      font-family: "Segoe UI", system-ui, sans-serif !important;
+    }
+    .wrap { max-width: none; padding: 12mm; }
+    /* Évite qu'un message soit coupé entre deux pages. */
+    .msg, .embed, .poll, .reply { break-inside: avoid; page-break-inside: avoid; }
+    .author { color: #111 !important; }
+    .time, .edited, .sys, .reply { color: #555 !important; }
+    /* Imprime l'URL effective des liens — sinon le lecteur perd la cible. */
+    .content a::after { content: " (" attr(href) ")"; font-size: 11px; color: #555; }
+    /* Avatar pastille sur fond clair = peu lisible, on ajoute un liseré. */
+    .av { border: 1px solid #ccc; box-shadow: none; }
+    .reply { border-left-color: #999 !important; }
+    .embed { border-left-color: #777 !important; background: #f5f5f7 !important; }
+    .reactions .react {
+      background: transparent !important;
+      border: 1px solid #999; color: #111 !important;
+    }
+    pre, code { background: #f5f5f7 !important; color: #111 !important; }
+    /* Image et stickers réduits pour ne pas déborder en portrait étroit. */
+    .att-img, .embed-img, .embed-thumb, .sticker-img {
+      max-width: 100% !important; max-height: 200px !important;
+    }
+    /* Composants interactifs (boutons, menus) n'ont aucun sens en print. */
+    .components, .att-file { display: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>#croquis</h1>
+<div class="sub">Studio Kitsune · 11 messages · exporté avec Vespry</div>
+<div class="day">19 mai 2026</div>
+<div class="msg"><img class="av av-img" src="../avatars/croquis/avatar_1100000000000000201.png" alt="Sora" loading="lazy"><div class="body"><div class="head"><span class="author">Sora</span><span class="time">2026-05-19 18:02</span></div><div class="content">Première image du <strong>niveau de la forêt</strong> 🌙</div><a href="../media/croquis/foret.png"><img class="att-img" src="../media/croquis/foret.png" alt="foret.png" loading="lazy"></a><div class="reactions"><span class="react"><img class="emoji" src="../emojis/croquis/emoji_renard_1100000000000000301.png" alt=":renard:"> 4</span><span class="react">🔥 3</span></div></div></div>
+<div class="msg"><img class="av av-img" src="../avatars/croquis/avatar_1100000000000000202.png" alt="Kitsune" loading="lazy"><div class="body"><div class="reply"><span class="reply-arrow">↪</span><span class="reply-author">Sora</span><span class="reply-text">Première image du niveau de la forêt 🌙</span></div><div class="head"><span class="author">Kitsune</span><span class="time">2026-05-19 18:05</span></div><div class="content">Trop beau ! La lanterne <img class="emoji" src="../emojis/croquis/emoji_lanterne_1100000000000000302.png" alt=":lanterne:" title=":lanterne:" loading="lazy"> pourrait éclairer un peu plus loin.</div></div></div>
+<div class="msg"><img class="av av-img" src="../avatars/croquis/avatar_1100000000000000204.png" alt="Nami" loading="lazy"><div class="body"><div class="head"><span class="author">Nami</span><span class="time">2026-05-19 18:12</span></div><div class="content">Pour les animations, je pars de cette photo. C’est exactement lui un lundi matin.</div><a href="../media/croquis/reference.jpg"><img class="att-img" src="../media/croquis/reference.jpg" alt="reference.jpg" loading="lazy"></a><div class="reactions"><span class="react">😂 5</span></div></div></div>
+<div class="msg"><img class="av av-img" src="../avatars/croquis/avatar_1100000000000000202.png" alt="Kitsune" loading="lazy"><div class="body"><div class="head"><span class="author">Kitsune</span><span class="time">2026-05-19 18:13</span></div><img class="sticker" src="../media/croquis/sticker_1100000000000000401.png" alt="En route" title="En route" loading="lazy"></div></div>
+<div class="msg"><img class="av av-img" src="../avatars/croquis/avatar_1100000000000000203.png" alt="Tanuki" loading="lazy"><div class="body"><div class="head"><span class="author">Tanuki</span><span class="time">2026-05-19 18:31</span></div><div class="att-voice"><div class="wave"><svg viewBox="0 0 240 30" width="240" height="30" aria-hidden="true"><rect x="0" y="3.5" width="3" height="23" rx="1.5"/><rect x="5" y="6" width="3" height="18" rx="1.5"/><rect x="10" y="1" width="3" height="28" rx="1.5"/><rect x="15" y="5" width="3" height="20" rx="1.5"/><rect x="20" y="6" width="3" height="18" rx="1.5"/><rect x="25" y="1" width="3" height="28" rx="1.5"/><rect x="30" y="6" width="3" height="18" rx="1.5"/><rect x="35" y="7.5" width="3" height="15" rx="1.5"/><rect x="40" y="1" width="3" height="28" rx="1.5"/><rect x="45" y="6" width="3" height="18" rx="1.5"/><rect x="50" y="3.5" width="3" height="23" rx="1.5"/><rect x="55" y="2" width="3" height="26" rx="1.5"/><rect x="60" y="7.5" width="3" height="15" rx="1.5"/><rect x="65" y="2" width="3" height="26" rx="1.5"/><rect x="70" y="5.5" width="3" height="19" rx="1.5"/><rect x="75" y="1" width="3" height="28" rx="1.5"/><rect x="80" y="1.5" width="3" height="27" rx="1.5"/><rect x="85" y="6" width="3" height="18" rx="1.5"/><rect x="90" y="1.5" width="3" height="27" rx="1.5"/><rect x="95" y="5.5" width="3" height="19" rx="1.5"/><rect x="100" y="3.5" width="3" height="23" rx="1.5"/><rect x="105" y="4" width="3" height="22" rx="1.5"/><rect x="110" y="6" width="3" height="18" rx="1.5"/><rect x="115" y="1" width="3" height="28" rx="1.5"/><rect x="120" y="5.5" width="3" height="19" rx="1.5"/><rect x="125" y="6" width="3" height="18" rx="1.5"/><rect x="130" y="2" width="3" height="26" rx="1.5"/><rect x="135" y="6" width="3" height="18" rx="1.5"/><rect x="140" y="8.5" width="3" height="13" rx="1.5"/><rect x="145" y="1.5" width="3" height="27" rx="1.5"/><rect x="150" y="6" width="3" height="18" rx="1.5"/><rect x="155" y="1.5" width="3" height="27" rx="1.5"/><rect x="160" y="3" width="3" height="24" rx="1.5"/><rect x="165" y="8.5" width="3" height="13" rx="1.5"/><rect x="170" y="1.5" width="3" height="27" rx="1.5"/><rect x="175" y="5.5" width="3" height="19" rx="1.5"/><rect x="180" y="1.5" width="3" height="27" rx="1.5"/><rect x="185" y="3" width="3" height="24" rx="1.5"/><rect x="190" y="6" width="3" height="18" rx="1.5"/><rect x="195" y="1.5" width="3" height="27" rx="1.5"/><rect x="200" y="6" width="3" height="18" rx="1.5"/><rect x="205" y="10" width="3" height="10" rx="1.5"/><rect x="210" y="14" width="3" height="2" rx="1.5"/><rect x="215" y="14" width="3" height="2" rx="1.5"/><rect x="220" y="14" width="3" height="2" rx="1.5"/><rect x="225" y="14" width="3" height="2" rx="1.5"/><rect x="230" y="14" width="3" height="2" rx="1.5"/><rect x="235" y="14" width="3" height="2" rx="1.5"/></svg><span>0:12</span></div><audio class="att-audio" controls preload="metadata"><source src="../audio/croquis/voice-message.ogg" type="audio/ogg"></audio><a href="../audio/croquis/voice-message.ogg">voice-message.ogg</a> <span class="att-size">68,2 ko</span></div><div class="reactions"><span class="react">🎧 2</span></div></div></div>
+<div class="msg"><img class="av av-img" src="../avatars/croquis/avatar_1100000000000000201.png" alt="Sora" loading="lazy"><div class="body"><div class="reply"><span class="reply-arrow">↪</span><span class="reply-author">Tanuki</span><span class="reply-text">📎 voice-message.ogg</span></div><div class="head"><span class="author">Sora</span><span class="time">2026-05-19 18:33</span></div><div class="content">Je l’ai déjà dans la tête <img class="emoji" src="../emojis/croquis/emoji_renard_1100000000000000301.png" alt=":renard:" title=":renard:" loading="lazy"></div></div></div>
+<div class="day">20 mai 2026</div>
+<div class="msg"><img class="av av-img" src="../avatars/croquis/avatar_1100000000000000203.png" alt="Tanuki" loading="lazy"><div class="body"><div class="head"><span class="author">Tanuki</span><span class="time">2026-05-20 10:10</span> <span class="edited">(modifié)</span></div><div class="content"><span class="mention mention--user" data-user-id="1100000000000000202">@Kitsune</span> la marche tourne sur quatre images :<br><pre>const frame = Math.floor(time / 166) % 4;
+fox.draw(WALK[frame], x, y);</pre></div><video class="att-video" controls preload="metadata"><source src="../video/croquis/marche.mp4" type="video/mp4"><a href="../video/croquis/marche.mp4">📎 marche.mp4</a></video></div></div>
+<div class="msg"><img class="av av-img" src="../avatars/croquis/avatar_1100000000000000204.png" alt="Nami" loading="lazy"><div class="body"><div class="head"><span class="author">Nami</span><span class="time">2026-05-20 10:20</span></div><div class="forwarded"><div class="forwarded-label">↗ transféré</div><div class="content">La palette définitive, huit couleurs et pas une de plus.</div><a href="../media/croquis/palette.png"><img class="att-img" src="../media/croquis/palette.png" alt="palette.png" loading="lazy"></a><div class="time">2026-05-18 16:40</div></div></div></div>
+<div class="msg"><img class="av av-img" src="../avatars/croquis/avatar_1100000000000000202.png" alt="Kitsune" loading="lazy"><div class="body"><div class="head"><span class="author">Kitsune</span><span class="time">2026-05-20 11:00</span></div><div class="poll"><div class="poll-title">[sondage]</div><div class="poll-question">On l’appelle comment, ce jeu ?</div><ul class="poll-answers"><li><span class="poll-emoji">🏮</span> Lanterne <span class="poll-votes">· 9 votes</span></li><li><span class="poll-emoji">🌙</span> Nuit blanche <span class="poll-votes">· 3 votes</span></li><li><span class="poll-emoji">🦊</span> Kitsunebi <span class="poll-votes">· 6 votes</span></li></ul></div></div></div>
+<div class="msg"><img class="av av-img" src="../avatars/croquis/avatar_1100000000000000205.png" alt="Hibou CI" loading="lazy"><div class="body"><div class="head"><span class="author">Hibou CI</span> <span class="bot-tag">BOT</span><span class="time">2026-05-20 11:30</span></div><div class="embed" style="border-color:#58a6e8"><div class="embed-author">Fabrique</div><div class="embed-title">Version 0.3 prête à tester</div><div class="embed-desc">Le village sous la neige est jouable.</div><div class="embed-fields"><div class="embed-field"><div class="embed-fn">Durée</div><div class="embed-fv">2 min 14</div></div><div class="embed-field"><div class="embed-fn">Tests</div><div class="embed-fv">86 / 86</div></div></div><img class="embed-img" src="../media/croquis/embed_1028ula.png" alt="" loading="lazy"><div class="embed-footer">main · 4f2c1a9</div></div><div class="reactions"><span class="react"><img class="emoji" src="../emojis/croquis/emoji_hibou_1100000000000000303.png" alt=":hibou:"> 4</span><span class="react">✅ 2</span></div></div></div>
+<div class="msg"><img class="av av-img" src="../avatars/croquis/avatar_1100000000000000201.png" alt="Sora" loading="lazy"><div class="body"><div class="head"><span class="author">Sora</span><span class="time">2026-05-20 12:15</span></div><div class="content">On a fait jouer six personnes. Ne lisez pas si vous voulez la surprise : <span class="spoiler">c’est le renard qui garde la forêt</span></div><a class="att-file" href="../files/croquis/notes-playtest.md">📎 notes-playtest.md <span class="att-size">0,2 ko</span></a><a class="thread" href="croquis.Retours%20du%20playtest.html" title="fil">🧵 <b>Retours du playtest</b> · 3 messages</a></div></div>
+</div>
+</body>
+</html>

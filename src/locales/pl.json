@@ -175,6 +175,8 @@
   "exp.attachment": "załącznik",
   "exp.sticker": "naklejka",
   "exp.embed": "embed",
+  "exp.forwarded": "przekazane",
+  "exp.thread": "wątek",
   "exp.reactions": "reakcje",
   "exp.system_label": "system",
   "exp.system_message": "wiadomość systemowa (typ {n})",

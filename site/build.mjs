@@ -11,7 +11,7 @@
  * Aucun service tiers au chargement (police, script, mesure d'audience) : un
  * site qui promet de ne rien envoyer ne doit pas contacter Google Fonts.
  */
-import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { access, cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +24,9 @@ const repo = process.env.VESPRY_REPO ?? join(here, '..');
 const dist = join(here, 'dist');
 const ORIGIN = 'https://vespry.atelier-sam.fr';
 const GITHUB = 'https://github.com/atelier-sam/vespry';
-const DONATE = 'https://vespry-donors.sam-muselet.workers.dev/donate';
+const DONORS = 'https://vespry-donors.sam-muselet.workers.dev';
+/** Clé PUBLIABLE de Stripe : faite pour être dans une page, elle ne permet que d'afficher le formulaire. */
+const STRIPE_KEY = 'pk_live_51TY4WyDfkXElvZw82YuPciWH1LS6OZKnRDHqJH3D4ze0Lpeol8fECIJScBaSkQMQvT82PPcCR6swep64tjv9Mosw00jO87JfOx';
 const UPDATED = '2026-12-15';
 const LANGS = ['en', 'fr'];
 
@@ -101,8 +103,7 @@ await rm(dist, { recursive: true, force: true });
 await cp(join(here, 'public'), dist, { recursive: true });
 // Nom tiré du contenu. Jamais « immutable » : demandé pendant une mise en ligne, le
 // fichier répond 404, et le navigateur garderait ce 404 un an (vu le 15/12/2026).
-const hashed = async (name, ext) => {
-  const src = await readFile(join(here, 'src', `${name}.${ext}`), 'utf8');
+const hashed = async (name, ext, src) => {
   const file = `${name}.${createHash('sha256').update(src).digest('hex').slice(0, 10)}.${ext}`;
   await mkdir(join(dist, 'assets'), { recursive: true });
   await writeFile(join(dist, 'assets', file), src);
@@ -110,7 +111,9 @@ const hashed = async (name, ext) => {
 };
 // Le style voyage dans la page : elle ne peut pas arriver sans lui.
 const css = await readFile(join(here, 'src', 'site.css'), 'utf8');
-const jsName = await hashed('site', 'js');
+// Un seul fichier envoyé ; les parties de src/js/ se suivent dans l'ordre de leur numéro.
+const parts = (await readdir(join(here, 'src', 'js'))).filter((f) => f.endsWith('.js')).sort();
+const jsName = await hashed('site', 'js', (await Promise.all(parts.map((f) => readFile(join(here, 'src', 'js', f), 'utf8')))).join('\n'));
 
 // La chouette vient du code de l'extension : une seule source pour la mascotte.
 const owlSrc = await readFile(join(repo, 'src', 'ui', 'owl.ts'), 'utf8');
@@ -123,9 +126,18 @@ const owl = (cls) => owlSvg(owlRows, owlPalette, cls);
 const LOGO = (l, extra = '') => `<a class="nav__logo" href="${home(l)}"><img class="owl" src="/img/owl.png" alt="" width="28" height="28"${extra}>Vespry</a>`;
 const date = (l, d) => new Intl.DateTimeFormat(l === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
 
-function nav(l, altUrl) {
+/** Drapeaux en pixels, une bande par colonne pour que le tissu ondule. */
+const FLAGS = {
+  fr: ['bbbbbwwwwwrrrrr', ...Array(8).fill('bbbbbwwwwwrrrrr'), 'bbbbbwwwwwrrrrr'],
+  en: ['wrbbbbwrwbbbbwr', 'bwrbbbwrwbbbrwb', 'bbwrbbwrwbbrwbb', 'wwwwwwwrwwwwwww', 'rrrrrrrrrrrrrrr', 'rrrrrrrrrrrrrrr', 'wwwwwwwrwwwwwww', 'bbwrbbwrwbbrwbb', 'bwrbbbwrwbbbrwb', 'rwbbbbwrwbbbbrw'],
+};
+const FLAG_COLOR = { b: '#3b55b8', w: '#f4ebd4', r: '#e0485a' };
+const flag = (l) => `<svg class="flag" viewBox="0 -1 15 12" aria-hidden="true" shape-rendering="crispEdges">${Array.from({ length: 15 }, (_, x) => `<g style="--c:${x}">${FLAGS[l].map((row, y) => `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${FLAG_COLOR[row[x]]}"/>`).join('')}</g>`).join('')}</svg>`;
+const LANG_NAME = { fr: 'Français', en: 'English' };
+
+function nav(l, altUrl, url) {
   const t = T[l];
-  const o = l === 'fr' ? 'en' : 'fr';
+  const choice = (x) => `<a href="${x === l ? url : altUrl}" hreflang="${x}" lang="${x}"${x === l ? ' aria-current="true"' : ''}>${flag(x)}${LANG_NAME[x]}</a>`;
   return `<header class="nav">
   <a class="skip-link" href="#top">${t.skip}</a>
   <div class="wrap nav__bar">
@@ -134,9 +146,11 @@ function nav(l, altUrl) {
       <a href="${home(l)}#features">${t.nav.features}</a>
       <a href="${PATHS.guides[l]}">${t.nav.guides}</a>
       <a href="${PATHS.support[l]}">${t.nav.support}</a>
-      <a href="${altUrl}" hreflang="${o}" lang="${o}">${t.other}</a>
     </nav>
-    <div class="nav__actions"><a class="btn" data-install href="${home(l)}#install">${t.cta}</a></div>
+    <div class="nav__actions">
+      <details class="lang"><summary aria-label="${t.lang} : ${LANG_NAME[l]}" title="${t.lang}">${flag(l)}<svg class="lang__chev" viewBox="0 0 7 4" aria-hidden="true" shape-rendering="crispEdges"><path d="M0 0h1v1h1v1h1v1h1V2h1V1h1V0h1v1H6v1H5v1H4v1H3V3H2V2H1V1H0z" fill="currentColor"/></svg></summary><div class="lang__menu">${LANGS.map(choice).join('')}</div></details>
+      <a class="btn" data-install href="${home(l)}#install"><span class="cta-long">${t.cta}</span><span class="cta-short">${t.ctaShort}</span></a>
+    </div>
     <button class="nav__toggle" type="button" aria-expanded="false" aria-controls="menu" aria-label="${t.menu}">
       <svg viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path d="M0 2h12v2H0zM0 8h12v2H0z" fill="currentColor"/></svg>
     </button>
@@ -158,6 +172,7 @@ function footerLinks(l) {
       <span>© 2026 ${f.publisher}</span>
       <span><a href="${PATHS.privacy[l]}">${f.privacy}</a></span>
       <span>${f.legal}</span>
+      <span>${f.photo}</span>
     </div>`;
 }
 
@@ -193,7 +208,7 @@ ${schema.map((s) => `<script type="application/ld+json">${JSON.stringify({ '@con
 <script type="module" src="/assets/${jsName}"></script>
 </head>
 <body${isHome ? '' : ' class="doc"'}>
-${nav(l, alt)}
+${nav(l, alt, url)}
 ${body}
 </body>
 </html>
@@ -240,17 +255,50 @@ function guidesIndex(l) {
   return docPage({ l, inner, url: PATHS.guides[l], alt: PATHS.guides[o], title: `${T[l].guidesTitle} | Vespry`, desc: T[l].guidesDesc });
 }
 
+const TIERS = [1, 10, 25, 50, 100, 250, 500, 1000]; // donor-service/src/milestones.ts
+const LANTERN = '<svg viewBox="0 0 9 12" aria-hidden="true" shape-rendering="crispEdges"><path class="l-metal" d="M3 0h3v1h1v1h1v1H1V2h1V1h1zM1 10h7v2H1z"/><path class="l-glass" d="M1 3h7v7H1z"/><path class="l-flame" d="M4 4h1v1h1v3H3V5h1z"/></svg>';
+
 function supportPage(l) {
   const o = l === 'en' ? 'fr' : 'en';
   const s = T[l].supportPage;
   const eur = (n) => (l === 'fr' ? `${n}\u00a0€` : `€${n}`);
-  const inner = `<article class="prose"><h1>${s.h1}</h1>
-      ${s.p.map((x) => `<p>${x}</p>`).join('\n      ')}
-      <h2>${s.amounts}</h2>
-      <div class="amounts">${[3, 5, 10].map((n) => `<a class="btn btn--ghost" href="${DONATE}?amount=${n}">${eur(n)}</a>`).join('')}<a class="btn" href="${DONATE}">${s.custom}</a></div>
-      <p>${s.after}</p>
-      <p>${s.free.replace('{firefox}', stores.firefox.url)}</p></article>`;
-  return docPage({ l, inner, url: PATHS.support[l], alt: PATHS.support[o], title: `${s.title} | Vespry`, desc: s.desc });
+  const urls = { '{github}': GITHUB, '{firefox}': stores.firefox.url, '{issues}': `${GITHUB}/issues` };
+  const body = `<main id="top">
+  <section class="hero give-hero" aria-labelledby="give-h">
+    <div class="sky" data-sky="dusk" aria-hidden="true"></div>
+    <div class="wrap hero__grid">
+      <div class="hero__text"><h1 id="give-h">${s.h1}</h1><p class="hero__lead">${s.lead}</p>
+        <div class="lantern" aria-hidden="true">${owl('owl-live--perch')}<i>${LANTERN}</i></div></div>
+      <div class="give" data-give data-step="form" data-api="${DONORS}" data-key="${STRIPE_KEY}" data-strings="${esc(JSON.stringify(s.ui))}">
+        <form action="${DONORS}/donate?here=1" method="get" data-form>
+          <fieldset><legend>${s.amounts}</legend><div class="coins">${[3, 5, 10, 25].map((n) => `<label><input type="radio" name="amount" value="${n}"${n === 5 ? ' checked' : ''}><span>${eur(n)}</span></label>`).join('')}<label><input type="radio" name="amount" value="custom"><span>${s.custom}</span></label></div></fieldset>
+          <label class="field" data-custom hidden>${s.customLabel}<input name="custom" inputmode="decimal" autocomplete="off" maxlength="9"></label>
+          <label class="check"><input type="checkbox" name="public">${s.pub}</label>
+          <div data-named hidden><label class="field"><span>${s.name} <small>${s.optional}</small></span><input name="name" maxlength="40" autocomplete="nickname"></label>
+            <label class="field"><span>${s.message} <small>${s.optional}</small></span><input name="message" maxlength="140" autocomplete="off"></label></div>
+          <p class="give__error" role="alert" data-error></p>
+          <button class="btn" type="submit">${s.ui.give.replace('{a}', eur(5))}</button>
+          <p class="give__note">${s.secure}</p>
+        </form>
+        <div class="give__pay"><p><b data-sum></b><button type="button" data-back>${s.back}</button></p><div data-slot></div></div>
+        <div class="give__done" tabindex="-1" data-done><h2>${s.doneH}</h2><p>${s.doneP}</p><button class="btn btn--ink" type="button" data-more>${s.more}</button></div>
+      </div>
+    </div>
+  </section>
+  <section class="band wall" data-wall aria-labelledby="wall-h">
+    <div class="wrap">
+      <div class="head"><h2 id="wall-h">${s.wallH}</h2><p>${s.wallP}</p></div>
+      <p class="wall__now"><b data-total></b> <span data-next></span></p>
+      <ol class="tiers" data-perch>${TIERS.map((n, i) => `<li data-tier="${n}">${LANTERN}<b>${s.tiers[i]}</b><small>${n}</small></li>`).join('')}</ol>
+      <ul class="wall__list" data-list hidden></ul>
+    </div>
+  </section>
+  <section class="band free" aria-labelledby="free-h">
+    <div class="wrap"><h2 id="free-h">${s.freeH}</h2><ul data-perch>${s.free.map(([u, a, b]) => `<li><a href="${urls[u]}"><strong>${a}</strong><span>${b}</span></a></li>`).join('')}</ul><p>${s.after}</p></div>
+  </section>
+</main>
+${docFooter(l)}`;
+  return page({ l, url: PATHS.support[l], alt: PATHS.support[o], title: `${s.title} | Vespry`, desc: s.desc, body, home: true });
 }
 
 async function privacyPage(l) {
@@ -287,7 +335,7 @@ await writeFile(join(dist, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: $
 await writeFile(join(dist, '_headers'), `/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  X-Frame-Options: DENY
+  X-Frame-Options: SAMEORIGIN
   Permissions-Policy: camera=(), microphone=(), geolocation=()
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
@@ -295,6 +343,9 @@ await writeFile(join(dist, '_headers'), `/*
   Cache-Control: public, max-age=0, must-revalidate
 /img/*
   Cache-Control: public, max-age=86400
+/demo/*
+  Cache-Control: public, max-age=3600
+  X-Robots-Tag: noindex
 `);
 
 // ---------------------------------------------------------------- garde : aucun lien interne mort
@@ -304,6 +355,7 @@ for (const { url } of urls) {
   const html = await readFile(join(dist, url, 'index.html'), 'utf8');
   for (const [, href] of html.matchAll(/href="(\/[^"#]*)(?:#[^"]*)?"/g)) {
     if (/\.(css|js|png|woff2)$/.test(href) || known.has(href)) continue;
+    if (href.startsWith('/demo/') && await access(join(dist, decodeURIComponent(href))).then(() => true, () => false)) continue;
     console.error(`✗ lien mort : ${href} dans ${url}`);
     dead += 1;
   }

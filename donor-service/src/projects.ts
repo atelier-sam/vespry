@@ -22,10 +22,15 @@ export interface Project {
    * `donation=ok` ou `donation=cancel`.
    */
   returnUrl?: string;
+  /**
+   * Site du projet, d'où un don peut être lancé et où il peut revenir si la
+   * page le demande. Ne change rien au retour par défaut (popup de l'extension).
+   */
+  site?: string;
 }
 
 /** Projet pris quand le client n'en précise aucun (extension, page /donate). */
-export const VESPRY: Project = { id: 'vespry', label: 'Soutien à Vespry' };
+export const VESPRY: Project = { id: 'vespry', label: 'Soutien à Vespry', site: 'https://vespry.atelier-sam.fr/' };
 export const DEFAULT_PROJECT = VESPRY.id;
 
 export const PROJECTS: Readonly<Record<string, Project>> = {
@@ -57,7 +62,7 @@ export function returnOrigins(
 ): ReadonlySet<string> {
   const origins = new Set<string>();
   for (const p of Object.values(registry)) {
-    if (p.returnUrl) origins.add(new URL(p.returnUrl).origin);
+    for (const url of [p.returnUrl, p.site]) if (url) origins.add(new URL(url).origin);
   }
   return origins;
 }

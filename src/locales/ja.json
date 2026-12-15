@@ -175,6 +175,8 @@
   "exp.attachment": "添付ファイル",
   "exp.sticker": "スタンプ",
   "exp.embed": "埋め込み",
+  "exp.forwarded": "転送",
+  "exp.thread": "スレッド",
   "exp.reactions": "リアクション",
   "exp.system_label": "システム",
   "exp.system_message": "システムメッセージ (タイプ {n})",

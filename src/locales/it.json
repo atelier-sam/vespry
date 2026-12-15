@@ -175,6 +175,8 @@
   "exp.attachment": "allegato",
   "exp.sticker": "sticker",
   "exp.embed": "embed",
+  "exp.forwarded": "inoltrato",
+  "exp.thread": "thread",
   "exp.reactions": "reazioni",
   "exp.system_label": "sistema",
   "exp.system_message": "messaggio di sistema (tipo {n})",

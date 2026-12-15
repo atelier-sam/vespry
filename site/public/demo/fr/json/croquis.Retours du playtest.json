@@ -1,0 +1,13 @@
+{
+  "$schema": "https://github.com/atelier-sam/vespry/blob/main/docs/SCHEMA.md",
+  "vespryVersion": "1.2.0",
+  "exportedAt": "2026-12-15T21:14:44.942Z",
+  "guild": {"id":"1100000000000000001","name":"Studio Kitsune"},
+  "channel": {"id":"1100000000000000190","name":"Retours du playtest","type":11,"typeName":"PUBLIC_THREAD"},
+  "messageCount": 3,
+  "messages": [
+    {"id":"1100000000000001021","type":0,"channel_id":"1100000000000000190","author":{"id":"1100000000000000201","username":"sora","global_name":"Sora","discriminator":"0","avatar":"sora","bot":false},"content":"Cinq sur six ont fini le niveau. Tout le monde a cherché la lanterne au début.","timestamp":"2026-05-20T10:20:00Z","attachments":[],"embeds":[],"typeName":"DEFAULT"},
+    {"id":"1100000000000001022","type":0,"channel_id":"1100000000000000190","author":{"id":"1100000000000000203","username":"tanuki","global_name":"Tanuki","discriminator":"0","avatar":"tanuki","bot":false},"content":"Je la pose sur le chemin, alors.","timestamp":"2026-05-20T10:24:00Z","attachments":[],"embeds":[],"reactions":[{"count":3,"emoji":{"id":"1100000000000000302","name":"lanterne"}}],"typeName":"DEFAULT"},
+    {"id":"1100000000000001023","type":0,"channel_id":"1100000000000000190","author":{"id":"1100000000000000202","username":"kitsune","global_name":"Kitsune","discriminator":"0","avatar":"kitsune","bot":false},"content":"Et on garde la musique, deux personnes l’ont sifflée en partant 🎶","timestamp":"2026-05-20T10:31:00Z","attachments":[],"embeds":[],"typeName":"DEFAULT"}
+  ]
+}

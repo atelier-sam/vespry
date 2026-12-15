@@ -1,0 +1,16 @@
+ChannelID,Channel,ChannelType,AuthorID,Author,Date,Edited,Content,Attachments,Reactions
+1100000000000000102,sketches,0,1100000000000000201,Sora,2026-05-19T16:02:00Z,,First picture of the **forest level** 🌙,../media/sketches/forest.png,renard ×4 🔥 ×3
+1100000000000000102,sketches,0,1100000000000000202,Kitsune,2026-05-19T16:05:00Z,,Love it! The lantern :lanterne: could reach a little further.,,
+1100000000000000102,sketches,0,1100000000000000204,Nami,2026-05-19T16:12:00Z,,I’m starting from this photo for the animations. This is him on a Monday morning.,../media/sketches/reference.jpg,😂 ×5
+1100000000000000102,sketches,0,1100000000000000202,Kitsune,2026-05-19T16:13:00Z,,,../media/sketches/sticker_1100000000000000401.png,
+1100000000000000102,sketches,0,1100000000000000203,Tanuki,2026-05-19T16:31:00Z,,,../audio/sketches/voice-message.ogg,🎧 ×2
+1100000000000000102,sketches,0,1100000000000000201,Sora,2026-05-19T16:33:00Z,,It’s already stuck in my head :renard:,,
+1100000000000000102,sketches,0,1100000000000000203,Tanuki,2026-05-20T08:10:00Z,yes,"@Kitsune the walk runs on four frames:
+```js
+const frame = Math.floor(time / 166) % 4;
+fox.draw(WALK[frame], x, y);
+```",../video/sketches/walk.mp4,
+1100000000000000102,sketches,0,1100000000000000204,Nami,2026-05-20T08:20:00Z,,"↗ forwarded : The final palette, eight colours and not one more.",../media/sketches/palette.png,
+1100000000000000102,sketches,0,1100000000000000202,Kitsune,2026-05-20T09:00:00Z,,,,
+1100000000000000102,sketches,0,1100000000000000205,Hibou CI,2026-05-20T09:30:00Z,,,../media/sketches/embed_1028ula.png,hibou ×4 ✅ ×2
+1100000000000000102,sketches,0,1100000000000000201,Sora,2026-05-20T10:15:00Z,,Six people have played it. Don’t read this if you want the surprise: ||the fox is the one guarding the forest||,../files/sketches/playtest-notes.md,

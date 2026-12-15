@@ -5,7 +5,15 @@ https://vespry.atelier-sam.fr : pages statiques en anglais (`/`) et en français
 
 - `src/home.mjs`, `src/home-strings.mjs` : page d'accueil et ses textes.
   `src/strings.mjs` : textes communs. `content/guides/` : guides, un fichier par langue.
-- `src/site.css`, `src/site.js` : tout le style et tous les comportements, sans dépendance.
+- `src/site.css`, `src/js/*.js` : tout le style et tous les comportements, sans
+  dépendance ; les fichiers de `src/js/` sont mis bout à bout dans l'ordre de leur nom.
+- `src/sample.mjs` : explorateur de fichiers et conversation de l'accueil, lus
+  dans le VRAI export d'exemple `public/demo/<langue>/`, écrit par le moteur de
+  l'extension (`node scripts/demo/build.mjs` à la racine du dépôt). À refaire
+  quand le format d'export change.
+- Page de soutien : le formulaire Stripe s'affiche dans la page (`src/js/70-support.js`
+  et `donor-service`, `POST /checkout` avec `embedded`). Le script de Stripe
+  n'est chargé qu'au clic sur « Donner ».
 - `src/stores.json` : état des boutiques. Passer `live` à `true` change les
   boutons et les textes partout.
 - Les pages de confidentialité sont générées depuis `../PRIVACY*.md`.

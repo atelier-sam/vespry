@@ -17,10 +17,7 @@ export default defineConfig({
     emptyOutDir: true,
     target: 'es2022',
     rollupOptions: {
-      input: {
-        harness: resolve(here, 'harness.html'),
-        export: resolve(here, 'export-harness.html'),
-      },
+      input: { harness: resolve(here, 'harness.html') },
     },
   },
 });

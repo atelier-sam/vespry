@@ -98,6 +98,8 @@ Vespry only **adds** fields, never renames or removes one:
 | `typeName` | each message | Readable name of `type`: `DEFAULT`, `REPLY`, `THREAD_CREATED`, `CHANNEL_PINNED_MESSAGE`… `UNKNOWN_<n>` for an unknown type. |
 | `localPath` | `attachments[]` | Path of the downloaded file inside the archive, e.g. `media/general/image-2.png`. |
 | `localPath` | `embeds[].thumbnail`, `embeds[].image`, `embeds[].video` | Same, for embed media. |
+| `localPath` | `sticker_items[]` | Same, for stickers (Lottie stickers have no image file). |
+| `localPath` | `message_snapshots[].message.attachments[]`, `.embeds[]` | Same, for the files of a forwarded message. |
 | `localPath` | `embeds[].author`, `embeds[].footer` | Same, for their `icon_url`. |
 
 `localPath` is absent when the media was not downloaded (type not selected,
@@ -163,13 +165,15 @@ Discord CDN links are signed and expire after about 24 hours.
 One line per message, comma-separated, CRLF line endings, header:
 
 ```
-AuthorID,Author,Date,Edited,Content,Attachments,Reactions
+ChannelID,Channel,ChannelType,AuthorID,Author,Date,Edited,Content,Attachments,Reactions
 ```
 
 `Date` is the ISO 8601 timestamp, `Edited` is `yes` or empty, `Content` has
-mentions turned into readable names, `Attachments` lists each attachment's path
-relative to the CSV file (`../media/general/image.png`), or its original file
-name when it was not downloaded, separated by ` | `.
+mentions turned into readable names and includes forwarded text. `Attachments`
+lists every file of the message (attachments, stickers, link preview images,
+forwarded files), separated by ` | `: its path relative to the CSV file
+(`../media/general/image.png`), or its original link when it was not
+downloaded.
 
 ## Stability
 

@@ -1,0 +1,58 @@
+Studio Kitsune · #croquis
+11 messages
+============================================================
+
+[2026-05-19 18:02] Sora
+Première image du **niveau de la forêt** 🌙
+  [image : foret.png → ../media/croquis/foret.png]
+  [réactions : renard ×4  🔥 ×3]
+
+[2026-05-19 18:05] Kitsune
+  ↪ en réponse à Sora : Première image du niveau de la forêt 🌙
+Trop beau ! La lanterne :lanterne: pourrait éclairer un peu plus loin.
+
+[2026-05-19 18:12] Nami
+Pour les animations, je pars de cette photo. C’est exactement lui un lundi matin.
+  [image : reference.jpg → ../media/croquis/reference.jpg]
+  [réactions : 😂 ×5]
+
+[2026-05-19 18:13] Kitsune
+  [sticker : En route → ../media/croquis/sticker_1100000000000000401.png]
+
+[2026-05-19 18:31] Tanuki
+  [audio : voice-message.ogg → ../audio/croquis/voice-message.ogg]
+  [réactions : 🎧 ×2]
+
+[2026-05-19 18:33] Sora
+  ↪ en réponse à Tanuki : 📎 voice-message.ogg
+Je l’ai déjà dans la tête :renard:
+
+[2026-05-20 10:10] Tanuki (modifié)
+@Kitsune la marche tourne sur quatre images :
+```js
+const frame = Math.floor(time / 166) % 4;
+fox.draw(WALK[frame], x, y);
+```
+  [video : marche.mp4 → ../video/croquis/marche.mp4]
+
+[2026-05-20 10:20] Nami
+  ↗ transféré :
+  La palette définitive, huit couleurs et pas une de plus.
+    [image : palette.png → ../media/croquis/palette.png]
+
+[2026-05-20 11:00] Kitsune
+  [sondage] On l’appelle comment, ce jeu ?
+    - Lanterne (9 votes)
+    - Nuit blanche (3 votes)
+    - Kitsunebi (6 votes)
+
+[2026-05-20 11:30] Hibou CI
+  [embed : Version 0.3 prête à tester]
+  [image → ../media/croquis/embed_1028ula.png]
+  [réactions : hibou ×4  ✅ ×2]
+
+[2026-05-20 12:15] Sora
+On a fait jouer six personnes. Ne lisez pas si vous voulez la surprise : ||c’est le renard qui garde la forêt||
+  [file : notes-playtest.md → ../files/croquis/notes-playtest.md]
+  [fil : Retours du playtest (3 messages)]
+

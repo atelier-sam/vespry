@@ -2,8 +2,7 @@
  * Harnais de captures d'écran pour le store.
  *
  * Monte le VRAI overlay Vespry (`openOverlay`) avec un contrôleur factice
- * alimenté par des données 100 % synthétiques (cast Sora / Kitsune / Tanuki,
- * déjà utilisé pour la démo HTML). Aucune session Discord, aucun serveur
+ * alimenté par la conversation de démonstration du site (scripts/demo/). Aucune session Discord, aucun serveur
  * privé, aucun appel réseau de données : le rendu est fidèle au pixel à ce
  * qu'un utilisateur voit, sans fuite.
  *
@@ -16,7 +15,8 @@
  * terminé) puis capture en 1280×800.
  */
 import { openOverlay } from '../../src/content/overlay/mount';
-import type { RawChannel, RawGuild, RawMessage, RawUser } from '../../src/engine/types';
+import { demo, GUILD_ID, GUILDS } from '../demo/conversation';
+import type { RawChannel, RawMessage } from '../../src/engine/types';
 import { ChannelType } from '../../src/engine/types';
 import { t } from '../../src/ui/i18n';
 import { formatMegabytes } from '../../src/ui/locale-format';
@@ -33,24 +33,10 @@ const tr = (fr: string, en: string): string => (FR ? fr : en);
 const demoLog = (time: string, key: string, params: Record<string, string | number>): string =>
   `${time}  ${t(key, params)}`;
 
-/* ── Cast synthétique ─────────────────────────────────────────────────── */
+/* ── Serveurs, conversation et médias : ceux du site (scripts/demo/) ──────
+ * Les adresses CDN sont servies depuis scripts/demo/media par capture.mjs. */
 
-function user(id: string, name: string, bot = false): RawUser {
-  return { id, username: name, global_name: name, discriminator: '0', avatar: null, bot };
-}
-const SORA = user('100000000000000001', 'Sora', true);
-const KITSUNE = user('100000000000000002', 'Kitsune', true);
-const TANUKI = user('100000000000000003', 'Tanuki', true);
-
-/* ── Serveurs (sans icône → monogramme 2 lettres, zéro réseau) ─────────── */
-
-const GUILDS: RawGuild[] = [
-  { id: '200000000000000001', name: 'Studio Kitsune', icon: null },
-  { id: '200000000000000002', name: 'Night Owls', icon: null },
-  { id: '200000000000000003', name: 'Pixel Garden', icon: null },
-  { id: '200000000000000004', name: 'Atelier Dev', icon: null },
-  { id: '200000000000000005', name: 'Open Lab', icon: null },
-];
+const DEMO = demo(FR);
 
 /* ── Salons du serveur actif (catégories + salons texte) ──────────────── */
 
@@ -61,56 +47,29 @@ function chan(
   type: ChannelType = ChannelType.GUILD_TEXT,
   parent_id: string | null = null,
 ): RawChannel {
-  return { id, type, name, position, parent_id, guild_id: '200000000000000001' };
+  return { id, type, name, position, parent_id, guild_id: GUILD_ID };
 }
 
 const CHANNELS_BY_GUILD: Record<string, RawChannel[]> = {
-  '200000000000000001': [
+  [GUILD_ID]: [
     chan('300000000000000000', tr('annonces', 'announcements'), 0, ChannelType.GUILD_ANNOUNCEMENT),
-    chan('310000000000000000', 'AGENTS', 1, ChannelType.GUILD_CATEGORY),
-    chan('300000000000000001', 'vespry', 2, ChannelType.GUILD_TEXT, '310000000000000000'),
-    chan('300000000000000002', tr('général', 'general'), 3, ChannelType.GUILD_TEXT, '310000000000000000'),
-    chan('300000000000000003', 'sora-logs', 4, ChannelType.GUILD_TEXT, '310000000000000000'),
-    chan('320000000000000000', tr('PROJETS', 'PROJECTS'), 5, ChannelType.GUILD_CATEGORY),
-    chan('300000000000000004', 'roadmap', 6, ChannelType.GUILD_TEXT, '320000000000000000'),
-    chan('300000000000000005', 'design', 7, ChannelType.GUILD_TEXT, '320000000000000000'),
-    chan('300000000000000006', 'releases', 8, ChannelType.GUILD_TEXT, '320000000000000000'),
+    chan('310000000000000000', tr('LE JEU', 'THE GAME'), 1, ChannelType.GUILD_CATEGORY),
+    chan('300000000000000001', tr('croquis', 'sketches'), 2, ChannelType.GUILD_TEXT, '310000000000000000'),
+    chan('300000000000000002', tr('animation', 'animation'), 3, ChannelType.GUILD_TEXT, '310000000000000000'),
+    chan('300000000000000003', tr('musique', 'music'), 4, ChannelType.GUILD_TEXT, '310000000000000000'),
+    chan('300000000000000009', tr('retours-joueurs', 'player-feedback'), 5, ChannelType.GUILD_FORUM, '310000000000000000'),
+    chan('320000000000000000', tr('LE STUDIO', 'THE STUDIO'), 6, ChannelType.GUILD_CATEGORY),
+    chan('300000000000000004', tr('général', 'general'), 7, ChannelType.GUILD_TEXT, '320000000000000000'),
+    chan('300000000000000005', tr('planning', 'schedule'), 8, ChannelType.GUILD_TEXT, '320000000000000000'),
+    chan('300000000000000006', 'versions', 9, ChannelType.GUILD_TEXT, '320000000000000000'),
+    chan('330000000000000000', tr('PAUSE', 'BREAK ROOM'), 10, ChannelType.GUILD_CATEGORY),
+    chan('300000000000000007', tr('photos-de-chats', 'cat-pictures'), 11, ChannelType.GUILD_TEXT, '330000000000000000'),
+    chan('300000000000000008', tr('jeux-du-soir', 'game-night'), 12, ChannelType.GUILD_TEXT, '330000000000000000'),
   ],
 };
 function channelsFor(guildId: string): RawChannel[] {
-  return CHANNELS_BY_GUILD[guildId] ?? CHANNELS_BY_GUILD['200000000000000001']!;
+  return CHANNELS_BY_GUILD[guildId] ?? CHANNELS_BY_GUILD[GUILD_ID]!;
 }
-
-/* ── Conversation d'aperçu (markdown, réaction, réponse, code, emoji) ──── */
-
-const T = '2026-05-20T';
-function msg(o: Partial<RawMessage> & { id: string; author: RawUser; content: string; timestamp: string }): RawMessage {
-  return { type: 0, channel_id: '300000000000000001', attachments: [], embeds: [], ...o };
-}
-const PREVIEW: RawMessage[] = [
-  msg({ id: '400000000000000010', author: SORA, timestamp: `${T}09:02:00Z`,
-    content: tr("Salut l'équipe 👋 On lance la **sauvegarde du serveur** avant la migration. Quelqu'un a déjà testé `Vespry` ?",
-      "Hey team 👋 We're starting the **server backup** before the migration. Has anyone tried `Vespry`?") }),
-  msg({ id: '400000000000000011', author: KITSUNE, timestamp: `${T}09:03:12Z`,
-    content: tr("Oui ! Export increvable, ça reprend tout seul si l'onglet plante. J'ai sorti 40 000 messages hier sans souci 🚀",
-      "Yes! Crash-proof export, it picks up on its own if the tab dies. I pulled 40,000 messages yesterday, no trouble 🚀"),
-    reactions: [{ count: 4, emoji: { id: null, name: '🔥' } }, { count: 2, emoji: { id: null, name: '👍' } }] }),
-  msg({ id: '400000000000000012', author: TANUKI, timestamp: `${T}09:04:30Z`,
-    content: tr("Et le JSON est *propre*, parfait pour le donner à un agent. La structure :", "And the JSON is *clean*, perfect to hand to an agent. The structure:") + "\n```json\n{ \"guild\": \"…\", \"channel\": { \"type\": 0 }, \"messages\": [ … ] }\n```",
-    message_reference: { message_id: '400000000000000011', channel_id: '300000000000000001' },
-    referenced_message: msg({ id: '400000000000000011', author: KITSUNE, timestamp: `${T}09:03:12Z`, content: tr("Export increvable, ça reprend tout seul…", "Crash-proof export, it picks up on its own…") }) }),
-  msg({ id: '400000000000000013', author: SORA, timestamp: `${T}09:06:10Z`,
-    content: tr("Parfait. On garde aussi les **images** et les **vocaux** ? L'archive doit rester lisible hors-ligne.",
-      "Great. Do we keep the **images** and **voice notes** too? The archive has to stay readable offline."),
-    reactions: [{ count: 3, emoji: { id: null, name: '✅' } }] }),
-  msg({ id: '400000000000000014', author: KITSUNE, timestamp: `${T}09:07:45Z`,
-    content: tr("Oui, médias inline + emojis custom. Et on chiffre le zip (AES-256) avant de l'envoyer à l'archive. 🔒",
-      "Yes, inline media + custom emojis. And we encrypt the zip (AES-256) before it goes to the archive. 🔒") }),
-  msg({ id: '400000000000000015', author: TANUKI, timestamp: `${T}09:09:20Z`,
-    content: tr("Top. Je programme un **backup hebdo** du serveur, comme ça on n'y pense plus. Vespry gère la planification.",
-      "Nice. I'm scheduling a **weekly backup** of the server so nobody has to think about it. Vespry handles the schedule."),
-    reactions: [{ count: 5, emoji: { id: null, name: '🦊' } }, { count: 2, emoji: { id: null, name: '🙌' } }] }),
-];
 
 /* ── Mur des soutiens ─────────────────────────────────────────────────
  * VIDE, comme en vrai à ce jour : ces captures vont sur les stores et le
@@ -136,13 +95,13 @@ const QUEUE: QueueItemView[] = [
     // Mêmes clés et mêmes formats que le journal réel (controller.ts,
     // journal()) : la capture montre ce que l'utilisateur lira, dans sa langue.
     log: [
-      demoLog('09:10:02', 'log.channel_start', { channel: 'vespry' }),
-      demoLog('09:10:04', 'log.batch', { channel: 'vespry', count: 100 }),
-      demoLog('09:10:09', 'log.media', { channel: 'vespry', kind: t('stat.images'), count: 12 }),
-      demoLog('09:10:21', 'log.channel_done', { channel: 'vespry', total: 1204 }),
+      demoLog('09:10:02', 'log.channel_start', { channel: tr('croquis', 'sketches') }),
+      demoLog('09:10:04', 'log.batch', { channel: tr('croquis', 'sketches'), count: 100 }),
+      demoLog('09:10:09', 'log.media', { channel: tr('croquis', 'sketches'), kind: t('stat.images'), count: 12 }),
+      demoLog('09:10:21', 'log.channel_done', { channel: tr('croquis', 'sketches'), total: 1204 }),
       demoLog('09:11:33', 'log.channel_start', { channel: tr('général', 'general') }),
       demoLog('09:13:50', 'log.channel_done', { channel: tr('général', 'general'), total: 6902 }),
-      demoLog('09:15:12', 'log.channel_done', { channel: 'roadmap', total: 4374 }),
+      demoLog('09:15:12', 'log.channel_done', { channel: tr('planning', 'schedule'), total: 4374 }),
       demoLog('09:15:40', 'log.package_ready', { size: formatMegabytes(184_600_000) }),
     ],
     zipReady: true,
@@ -184,6 +143,7 @@ const listeners = new Set<() => void>();
 const FakeController = {
   ready: true,
   error: null as string | null,
+  halt: null,
   guilds: GUILDS,
   queue: QUEUE,
   purgeQueue: [] as unknown[],
@@ -202,7 +162,7 @@ const FakeController = {
   async estimate(): Promise<number | null> { return 12_480; },
   async listRuns(): Promise<unknown[]> { return []; },
   async deleteRun(): Promise<void> {},
-  async preview(): Promise<RawMessage[]> { return PREVIEW.slice().reverse(); },
+  async preview(): Promise<RawMessage[]> { return DEMO.messages.slice().reverse(); },
   async enqueue(): Promise<void> {},
   async getDonors(): Promise<DonorFeed | null> { return DONORS; },
   async startCheckout(): Promise<string | null> { return null; },

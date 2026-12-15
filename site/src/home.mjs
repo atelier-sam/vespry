@@ -3,7 +3,13 @@
  * dans la même grille de pixels que la mascotte de l'extension ; la carte de la
  * chouette est lue dans ../../src/ui/owl.ts, jamais recopiée.
  */
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { H } from './home-strings.mjs';
+import { CHANNEL, conversation, explorer } from './sample.mjs';
+
+/** Une capture remplacée sous le même nom resterait un jour dans le cache des visiteurs. */
+const imageVersion = (name) => createHash('sha256').update(readFileSync(new URL(`../public/img/${name}`, import.meta.url))).digest('hex').slice(0, 8);
 
 /** Chouette animée : pupilles et paupières à part, déplacées par cases entières. */
 export function owlSvg(rows, palette, cls = '') {
@@ -23,8 +29,11 @@ export function owlSvg(rows, palette, cls = '') {
       } else body += rect(x, y, palette[c]);
     }
   }
+  // Ailes : deux poses alternées en vol, invisibles le reste du temps.
+  const wing = (cells) => cells.map(([x, y, w, h, c]) => rect(x, y, c, w, h) + rect(14 - x - w, y, c, w, h)).join('');
+  const wings = `<g class="owl-wings"><g>${wing([[-2, 4, 3, 4, palette.b], [-4, 2, 3, 3, palette.b], [-6, 0, 3, 3, '#B3A6E6']])}</g><g>${wing([[-2, 6, 3, 4, palette.b], [-4, 8, 3, 3, palette.b], [-6, 10, 3, 2, '#B3A6E6']])}</g></g>`;
   return `<svg class="owl-live ${cls}" viewBox="-1 -1 ${rows[0].length + 2} ${rows.length + 2}" shape-rendering="crispEdges" aria-hidden="true">
-  ${rim}${body}
+  ${wings}${rim}${body}
   <g class="owl-pupils">${pupils.map(([x, y]) => rect(x, y, palette.p)).join('')}</g>
   <g class="owl-lids">${pupils.map(([x, y]) => rect(x - 1, y - 1, palette.f, 3, 3) + rect(x - 1, y, palette.o, 3, 1)).join('')}</g>
 </svg>`;
@@ -40,49 +49,10 @@ export function homePage(l, { T, stores, page, owl, guide, support, footerLinks,
   const lazy = ' loading="lazy" decoding="async"';
   const faq = h.faq.items.map(([q, a]) => [q, a.replace('{ban}', guide('ban')).replace('{support}', support)]);
 
-  const channels = [['vespry', 1204], ['general', 6480], ['roadmap', 2310], ['design', 2486]];
+  const fr = l === 'fr';
+  const channels = [[CHANNEL[l], 1204], [fr ? 'général' : 'general', 6480], ['animation', 2310], [fr ? 'musique' : 'music', 2486]];
   const total = channels.reduce((s, [, n]) => s + n, 0);
-
-  const key = (k) => `<span class="k">"${k}"</span>`;
-  const str = (s) => `<span class="s">"${esc(s)}"</span>`;
-  const json = `{
-  ${key('guild')}: { ${key('name')}: ${str('Studio Kitsune')} },
-  ${key('channel')}: { ${key('name')}: ${str('vespry')}, ${key('typeName')}: ${str('GUILD_TEXT')} },
-  ${key('messageCount')}: 1204,
-  ${key('messages')}: [{
-    ${key('typeName')}: ${str('REPLY')},
-    ${key('timestamp')}: ${str('2026-05-20T09:04:00Z')},
-    ${key('author')}: { ${key('username')}: ${str('tanuki')} },
-    ${key('content')}: ${str(h.zip.line)},
-    ${key('attachments')}: [{
-      ${key('localPath')}: ${str('media/vespry/image-2.png')}
-    }]
-  }]
-}`;
-  const csv = [
-    ['AuthorID', 'Author', 'Date', 'Content'],
-    ['417…208', 'Tanuki', '2026-05-20T09:04:00Z', h.zip.line],
-    ['385…114', 'Sora', '2026-05-20T09:06:00Z', h.zip.line2],
-  ];
-  const txt = `Studio Kitsune · #vespry
-1204 messages
-============================================================
-
-[2026-05-20 09:04] Tanuki
-  ${h.zip.reply} Kitsune : ${h.whole.chat[0][1].slice(0, 44)}
-${h.zip.line}
-  [image : image-2.png → media/vespry/image-2.png]
-
-[2026-05-20 09:06] Sora
-${h.zip.line2}`;
-
-  const files = [['html', 'html/vespry.html'], ['json', 'json/vespry.json'], ['csv', 'csv/vespry.csv'], ['txt', 'txt/vespry.txt']];
-  const view = {
-    html: `<div class="page" tabindex="0"><strong>#vespry</strong><p>Studio Kitsune · ${num(1204)} ${d.messages}</p><ol>${h.whole.chat.map(([who, text], i) => `<li><span aria-hidden="true">${who[0]}</span><b>${who}<time>2026-05-20 09:0${i + 3}</time></b>${i === 1 ? `<q>${h.whole.chat[0][0]} ${h.whole.chat[0][1]}</q>` : ''}<p>${text}</p></li>`).join('')}</ol></div>`,
-    json: `<pre tabindex="0">${json}</pre>`,
-    csv: `<div class="sheet" tabindex="0"><table><thead><tr>${csv[0].map((c) => `<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${csv.slice(1).map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`,
-    txt: `<pre tabindex="0">${esc(txt)}</pre>`,
-  };
+  const chat = conversation(l, h.whole.ui);
 
   const I = h.install;
   const btn = (href, label, kind) => `<a class="btn${kind ? ` btn--${kind}` : ''}" href="${href}">${label}</a>`;
@@ -92,14 +62,16 @@ ${h.zip.line2}`;
           ${live ? btn(url, I.add.replace('{b}', name), 'ink') : btn(stores.releases, I.manual, 'line')}
         </li>`;
   const mark = (v) => {
-    const yes = /^(Yes|Oui|Built in|Incluses|Automatic|Automatique)$/.test(v);
+    const yes = /^(Yes|Oui|Built in|Incluses|Automatic|Automatique)\b/.test(v);
     const no = /^(No|Non)$/.test(v);
     return `<td${yes ? ' class="yes"' : no ? ' class="no"' : ''}>${v}</td>`;
   };
 
+  const rows = (list) => list.map((r) => `<tr><th scope="row">${r[0]}</th>${r.slice(1).map(mark).join('')}</tr>`).join('');
+
   const body = `<main id="top">
   <section class="hero" aria-labelledby="hero-h">
-    <canvas class="sky" data-sky="dusk" aria-hidden="true"></canvas>
+    <div class="sky" data-sky="dusk" aria-hidden="true"></div>
     <div class="wrap hero__grid">
       <div class="hero__text">
         <h1 id="hero-h">${h.h1}</h1>
@@ -134,49 +106,50 @@ ${h.zip.line2}`;
   <section class="band zip" id="features" aria-labelledby="zip-h">
     <div class="wrap">
       <div class="head"><h2 id="zip-h">${h.zip.h2}</h2><p>${h.zip.p}</p></div>
-      <div class="zip__box">
-        <div class="tree" role="tablist" aria-label="${h.zip.tree}" aria-orientation="vertical">
-          <p class="tree__root" role="presentation">studio-kitsune.zip</p>
-          ${files.map(([id, path], i) => `<button role="tab" type="button" id="tab-${id}" aria-controls="file-${id}" aria-selected="${i === 0}"${i ? ' tabindex="-1"' : ''}><span>${path.split('/')[0]}/</span>${path.split('/')[1]}</button>`).join('\n          ')}
-          <p class="tree__rest" role="presentation">media/ video/ audio/ files/<br>INDEX.md manifest.json</p>
-        </div>
-        <div class="zip__view">
-          ${files.map(([id]) => `<div role="tabpanel" id="file-${id}" aria-labelledby="tab-${id}"><p class="zip__note">${h.zip.notes[id]}</p><div class="file file--${id}">${view[id]}</div></div>`).join('\n          ')}
-        </div>
-      </div>
+      ${explorer(l, h.zip)}
     </div>
   </section>
 
   <section class="band panel" aria-labelledby="app-h">
     <div class="wrap">
       <div class="head"><h2 id="app-h">${h.app.h2}</h2><p>${h.app.p} <a href="${guide('export-channel')}">${h.app.link}</a></p></div>
-      <img class="panel__img" src="/img/panel-${l}.webp" width="1920" height="1257" alt="${esc(h.app.alt)}"${lazy}>
+      <div class="panel__box" data-perch><img class="panel__img" src="/img/panel-${l}.webp?v=${imageVersion(`panel-${l}.webp`)}" width="1920" height="1254" alt="${esc(h.app.alt)}"${lazy}></div>
     </div>
   </section>
 
-  <section class="band whole" id="saved" data-mode="vespry" aria-labelledby="whole-h">
+  <section class="whole" id="saved" aria-labelledby="whole-h">
     <div class="wrap whole__grid">
-      <div>
+      <div class="whole__text">
         <h2 id="whole-h">${h.whole.h2}</h2>
         <p>${h.whole.p}</p>
-        <div class="switch" role="radiogroup" aria-labelledby="whole-h">
-          <label><input type="radio" name="mode" value="discord"><span>${h.whole.a}</span></label>
-          <label><input type="radio" name="mode" value="vespry" checked><span>${h.whole.b}</span></label>
+        <div class="switch" data-switch hidden><button type="button" data-to="0">${h.whole.a}</button><button type="button" data-to="1" aria-pressed="true">${h.whole.b}</button></div>
+        <table class="tally"><thead><tr><td></td><th scope="col">${h.whole.a}</th><th scope="col">${h.whole.b}</th></tr></thead>
+          <tbody>${h.whole.kinds.map(([k, label]) => `<tr data-kind="${k}"><th scope="row">${label}</th><td>${k === 'message' ? chat.yours : k === 'voice' || k === 'video' ? h.whole.link : 0}</td><td data-n="${chat.tally[k]}">${chat.tally[k]}</td></tr>`).join('')}</tbody></table>
+      </div>
+      <div class="whole__track">
+        <div class="win" data-perch>
+          <div class="win__bar"><b># ${CHANNEL[l]}</b><span>Studio Kitsune</span></div>
+          <div class="win__view" data-hidden="${esc(h.whole.hidden)}"><ol class="chat">
+${chat.html}
+          </ol><div class="scan" aria-hidden="true"><b>${h.whole.b}</b><b>${h.whole.a}</b></div></div>
         </div>
       </div>
-      <ol class="chat">
-        ${h.whole.chat.map(([who, text, you], i) => `<li class="${you ? 'is-you' : 'is-other'}" style="--i:${i}"><span class="chat__av" data-who="${who}"></span><div><b>${who}${you ? ` <small>(${h.whole.you})</small>` : ''}</b><p>${text}</p></div>${you ? '' : `<span class="chat__gone" aria-hidden="true">${h.whole.hidden}</span>`}</li>`).join('\n        ')}
-      </ol>
     </div>
   </section>
 
   <section class="band versus" id="compare" aria-labelledby="compare-h">
     <div class="wrap">
       <div class="head"><h2 id="compare-h">${h.compare.h2}</h2></div>
-      <div class="table-wrap" tabindex="0" role="region" aria-labelledby="compare-h"><table class="compare">
+      <div class="table-wrap" data-perch tabindex="0" role="region" aria-labelledby="compare-h"><table class="compare">
         <thead><tr>${h.compare.head.map((x) => (x ? `<th scope="col">${x}</th>` : '<td></td>')).join('')}</tr></thead>
-        <tbody>${h.compare.rows.map((r) => `<tr><th scope="row">${r[0]}</th>${r.slice(1).map(mark).join('')}</tr>`).join('')}</tbody>
+        <tbody>${rows(h.compare.rows)}</tbody>
       </table></div>
+      <details class="more"><summary class="btn btn--ghost"><span>${h.compare.more.replace('{n}', h.compare.full.reduce((n, g) => n + g.rows.length, 0))}</span><span>${h.compare.less}</span></summary>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="${h.compare.h2}"><table class="compare">
+          <thead><tr>${h.compare.head.map((x) => (x ? `<th scope="col">${x}</th>` : '<td></td>')).join('')}</tr></thead>
+          ${h.compare.full.map((g) => `<tbody><tr class="compare__group"><th scope="rowgroup" colspan="4">${g.name}</th></tr>${rows(g.rows)}</tbody>`).join('')}
+        </table></div>
+      </details>
       <p class="compare__foot">${h.compare.note} <a href="${guide('alternative')}">${h.compare.link}</a></p>
     </div>
   </section>
@@ -184,7 +157,7 @@ ${h.zip.line2}`;
   <section class="band install" id="install" aria-labelledby="install-h">
     <div class="wrap">
       <div class="head"><h2 id="install-h">${I.h2}</h2><p>${I.p.replace('{v}', stores.version)}</p></div>
-      <ul class="browsers">
+      <ul class="browsers" data-perch>
         ${row(['firefox'], 'Firefox', stores.firefox.live, stores.firefox.url, '')}
         ${row(['chrome'], 'Chrome', stores.chrome.live, stores.chrome.url, I.chromeWait)}
         ${row(['microsoft-edge'], 'Edge', stores.edge.live, stores.edge.url, I.edgeWait)}
@@ -197,19 +170,22 @@ ${h.zip.line2}`;
   <section class="band faq" id="questions" aria-labelledby="faq-h">
     <div class="wrap faq__grid">
       <h2 id="faq-h">${h.faq.h2}</h2>
-      <div>${faq.map(([q, a]) => `<div class="faq__item"><h3>${q}</h3><p>${a}</p></div>`).join('')}</div>
+      <div data-perch>${faq.map(([q, a]) => `<div class="faq__item"><h3>${q}</h3><p>${a}</p></div>`).join('')}</div>
     </div>
   </section>
 </main>
 
 <footer class="dawn" aria-labelledby="close-h">
-  <canvas class="sky" data-sky="dawn" aria-hidden="true"></canvas>
+  <div class="sky" data-sky="dawn" aria-hidden="true"></div>
   <div class="wrap dawn__cta">
     ${owl('owl-live--sleep')}
     <h2 id="close-h">${h.closeH}</h2>
     <p>${stores.chrome.live ? h.closePLive : h.closeP}</p>
-    ${btn('#install', t.cta).replace('<a ', '<a data-install ')}
+    <div class="dawn__btns"><button class="btn" type="button" data-play hidden>${h.game.play}</button>${btn('#install', t.cta, 'ghost').replace('<a ', '<a data-install ')}</div>
   </div>
+  <div class="game" data-game hidden data-strings="${esc(JSON.stringify(h.game))}"><canvas tabindex="0" aria-label="${esc(h.game.label)}"></canvas>
+    <div class="game__hud"><b data-score></b><div class="blocks"><i></i></div><button class="btn btn--icon" type="button" data-quit aria-label="${h.game.quit}"><svg viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h2v2h2v2h2V3h2V1h2v2H9v2H7v2h2v2h2v2H9V9H7V7H5v2H3v2H1V9h2V7h2V5H3V3H1z"/></svg></button></div>
+    <div class="game__end" hidden><p data-result role="status"></p><div class="dawn__btns"><button class="btn" type="button" data-again>${h.game.again}</button>${btn('#install', t.cta, 'ghost').replace('<a ', '<a data-install ')}</div></div></div>
   <div class="foot"><div class="wrap">${footerLinks(l)}</div></div>
 </footer>`;
 

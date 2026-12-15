@@ -175,6 +175,8 @@
   "exp.attachment": "liite",
   "exp.sticker": "tarra",
   "exp.embed": "upotus",
+  "exp.forwarded": "välitetty",
+  "exp.thread": "ketju",
   "exp.reactions": "reaktiot",
   "exp.system_label": "järjestelmä",
   "exp.system_message": "järjestelmäviesti (tyyppi {n})",

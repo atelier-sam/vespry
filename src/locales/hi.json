@@ -175,6 +175,8 @@
   "exp.attachment": "अनुलग्नक",
   "exp.sticker": "स्टिकर",
   "exp.embed": "एम्बेड",
+  "exp.forwarded": "फ़ॉरवर्ड किया गया",
+  "exp.thread": "थ्रेड",
   "exp.reactions": "प्रतिक्रियाएं",
   "exp.system_label": "सिस्टम",
   "exp.system_message": "सिस्टम संदेश (प्रकार {n})",

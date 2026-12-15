@@ -38,6 +38,11 @@ export function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
+/** Extrait d'une ligne (message cité) : le texte sans ses marques de mise en forme. */
+export function stripMarks(text: string): string {
+  return text.replace(/(\*\*|__|~~|```|`)/g, '').replace(/(^|\s)[*_](\S[^*_\n]*)[*_](?=\s|[.,;:!?]|$)/g, '$1$2');
+}
+
 /**
  * Remplace les balises Discord brutes par du texte lisible.
  * Utilise les noms résolus si disponibles, repli sur les labels génériques.

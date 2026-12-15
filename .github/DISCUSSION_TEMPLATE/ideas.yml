@@ -46,6 +46,6 @@ body:
     attributes:
       label: Vespry version
       description: Shown in the extension popup.
-      placeholder: "1.1.1"
+      placeholder: "1.2.0"
     validations:
       required: false

@@ -11,6 +11,7 @@
  *   node scripts/publier-stores.mjs firefox <version>         envoie à Firefox Add-ons
  *   node scripts/publier-stores.mjs firefox-fiche             nom, résumé, description et site de la fiche Firefox
  *   node scripts/publier-stores.mjs firefox-images            remplace les images de la fiche Firefox
+ *   node scripts/publier-stores.mjs firefox-editeur           présentation, site et logo de l'éditeur chez Firefox
  *   node scripts/publier-stores.mjs fiche-texte chrome|edge [langue]   texte à coller dans la fiche
  *   node scripts/publier-stores.mjs chrome <version>          envoie au Chrome Web Store
  *
@@ -218,6 +219,22 @@ async function firefoxImages() {
   }
 }
 
+/** Fiche publique de l'éditeur : qui publie, et où le trouver. */
+async function firefoxEditeur() {
+  const compte = 'https://addons.mozilla.org/api/v5/accounts/account/20313986/';
+  const formulaire = new FormData();
+  formulaire.set('homepage', 'https://atelier-sam.fr');
+  formulaire.set('location', 'Poitiers, France');
+  // Mozilla refuse tout lien dans la présentation : le site a son propre champ.
+  formulaire.set('biography', [
+    'L’Atelier de Sam is a repair workshop in Poitiers, France. It also makes free, open-source tools.',
+    'L’Atelier de Sam est un atelier de réparation à Poitiers. Il fabrique aussi des outils libres et gratuits.',
+  ].join('\n\n'));
+  formulaire.set('picture_upload', new Blob([readFileSync(join(RACINE, 'docs/publishing/images/editeur.png'))], { type: 'image/png' }), 'editeur.png');
+  const fiche = await appeler(compte, { method: 'PATCH', body: formulaire, headers: enTeteAmo() });
+  console.log(`éditeur : ${fiche.name} ; site ${fiche.homepage} ; logo ${fiche.picture_url ? 'oui' : 'NON'}`);
+}
+
 // ─── Chrome Web Store ───────────────────────────────────────────
 
 async function enTeteCws() {
@@ -271,10 +288,10 @@ async function etat() {
 }
 
 const [commande, ...args] = process.argv.slice(2);
-const COMMANDES = { etat, firefox, 'firefox-fiche': firefoxFiche, 'firefox-images': firefoxImages, 'fiche-texte': ficheTexte, chrome };
+const COMMANDES = { etat, firefox, 'firefox-fiche': firefoxFiche, 'firefox-images': firefoxImages, 'firefox-editeur': firefoxEditeur, 'fiche-texte': ficheTexte, chrome };
 const avecVersion = commande === 'firefox' || commande === 'chrome';
 if (!COMMANDES[commande] || (avecVersion && !/^\d+\.\d+\.\d+$/.test(args[0] ?? ''))) {
-  console.error('usage : publier-stores.mjs etat | firefox <version> | firefox-fiche | firefox-images | fiche-texte chrome|edge [langue] | chrome <version>');
+  console.error('usage : publier-stores.mjs etat | firefox <version> | firefox-fiche | firefox-images | firefox-editeur | fiche-texte chrome|edge [langue] | chrome <version>');
   process.exit(2);
 }
 try {

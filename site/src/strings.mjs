@@ -1,5 +1,5 @@
 /**
- * Textes de l'interface du site, anglais et français. Les guides vivent dans
+ * Textes communs du site, anglais et français (accueil : home-strings.mjs). Les guides vivent dans
  * content/guides/<langue>/ (markdown), la confidentialité dans PRIVACY*.md à
  * la racine du dépôt (une seule source, jamais recopiée ici).
  */
@@ -12,72 +12,6 @@ export const T = {
     cta: 'Get Vespry',
     other: 'Français',
     navGroups: ['Exporting', 'Before you start'],
-    home: {
-      title: 'Vespry: export and back up Discord chats',
-      desc: 'Free browser extension that saves Discord servers, channels and DMs as a .zip on your computer, in HTML, JSON, CSV or TXT, and resumes after a crash.',
-      h1: 'Export and back up Discord chats',
-      lead: 'A free extension that saves servers, channels and DMs as a .zip on your computer. No message limit.',
-      collage: 'A Discord channel exported to an HTML page, the list of ticked channels and the totals of a finished export, in Vespry',
-      app: {
-        h2: 'Tick channels, read them, export',
-        p: 'The panel opens over Discord in your own tab. Your servers and DMs are on the left, a preview sits in the middle, and the dates, formats and media are on the right.',
-        link: 'Export a channel, step by step',
-        alt: 'The Vespry panel over Discord: four channels ticked in the server Studio Kitsune, a preview of the messages and the export settings',
-      },
-      resume: {
-        h2: 'A closed tab costs you nothing',
-        p: 'Every batch of messages is written to disk as it arrives. If the browser crashes or the network drops, the export starts again from the last batch.',
-        facts: ['The next export fetches only the new messages', 'A daily or weekly backup runs while a Discord tab is open'],
-        link: 'How resuming works',
-        alt: 'A finished export in Vespry with its live log and its totals: 12,480 messages, 312 images and 18 videos',
-      },
-      statement: 'Discord’s own data export contains only the messages you wrote. Vespry saves <strong>the whole conversation</strong>, with the replies, the images and the voice messages.',
-      statementLabel: 'What gets saved',
-      formats: {
-        h2: 'Four formats in one export',
-        cards: [
-          ['HTML and TXT to read', 'The HTML page looks like the original chat and opens offline, pictures included. TXT is the same text with nothing around it.'],
-          ['JSON and CSV to work with', 'The JSON follows a public schema, for a script or an AI tool. The CSV opens in any spreadsheet.'],
-        ],
-        chatAlt: 'The channel #vespry exported as an HTML page, with avatars, replies and reactions',
-        jsonAlt: 'The start of a JSON channel file exported by Vespry',
-      },
-      compare: {
-        h2: 'Vespry beside the other free tools',
-        head: ['', 'Vespry', 'DiscordChatExporter', 'Discrub'],
-        rows: [
-          ['What it is', 'Extension', 'Desktop app', 'Extension'],
-          ['Resumes after a crash', 'Yes', 'No', 'Yes'],
-          ['Scheduled backups', 'Built in', 'With cron', 'No'],
-          ['New messages only', 'Automatic', 'By hand', 'By hand'],
-          ['Encrypted .zip', 'Yes', 'No', 'No'],
-        ],
-        note: 'Checked on 15 December 2026.',
-        link: 'Read the full comparison',
-      },
-      install: {
-        h2: 'Get Vespry for your browser',
-        p: 'Version {v}. Free, with no account to create.',
-        live: 'In the store now. Your browser keeps it up to date.',
-        chromeWait: 'Google is reviewing it. Until then, install the .zip by hand in two minutes.',
-        edgeWait: 'Coming after Chrome. The same .zip works in Edge, Brave, Opera and Arc.',
-        add: 'Add to {b}',
-        manual: 'Download the .zip',
-        steps: 'Installing by hand: unzip the file, open chrome://extensions, turn on Developer mode, click Load unpacked and pick the folder.',
-      },
-      faq: {
-        h2: 'Questions',
-        items: [
-          ['Can Discord ban me for this?', 'It can. Discord’s terms forbid automating a user account, and people have reported sanctions since March 2026. Vespry reads slowly and stops at the first refusal, which lowers the risk without removing it. <a href="{ban}">What we know about bans</a>'],
-          ['Where do my messages go?', 'Into the file you download. Vespry has no server that receives them, and you can lock the .zip with an AES-256 password.'],
-          ['Can it bring back deleted messages?', 'No. It saves what is on Discord at the moment you export.'],
-          ['Is it really free?', 'Yes, all of it, with no message limit. The code is public under the MIT licence, and <a href="{support}">donations</a> pay for the work.'],
-        ],
-      },
-      closeH: 'Keep your Discord history',
-      closeP: 'Free, for Firefox today and by hand on Chrome.',
-      closePLive: 'Free, for Firefox and Chrome.',
-    },
     footer: {
       lede: 'Discord chats, saved on your computer.',
       project: 'Project', source: 'Source code', changelog: 'Changelog', report: 'Report a bug', format: 'File format',
@@ -108,72 +42,6 @@ export const T = {
     cta: 'Installer Vespry',
     other: 'English',
     navGroups: ['Exporter', 'Avant de commencer'],
-    home: {
-      title: 'Vespry : exporter et sauvegarder Discord',
-      desc: 'Extension gratuite qui enregistre tes serveurs, salons et messages privés Discord dans un .zip sur ton ordinateur, en HTML, JSON, CSV ou TXT, et qui reprend après un plantage.',
-      h1: 'Exporte tes salons Discord',
-      lead: 'Une extension gratuite qui enregistre serveurs, salons et messages privés dans un .zip sur ton ordinateur. Sans limite de messages.',
-      collage: 'Un salon Discord exporté en page HTML, la liste des salons cochés et les totaux d’un export terminé, dans Vespry',
-      app: {
-        h2: 'Coche tes salons, relis, exporte',
-        p: 'Le panneau s’ouvre par-dessus Discord, dans ton onglet. Tes serveurs et tes messages privés sont à gauche, l’aperçu au milieu, et les dates, formats et médias à droite.',
-        link: 'Exporter un salon, pas à pas',
-        alt: 'Le panneau Vespry par-dessus Discord : quatre salons cochés dans le serveur Studio Kitsune, l’aperçu des messages et les réglages d’export',
-      },
-      resume: {
-        h2: 'Un onglet fermé ne te coûte rien',
-        p: 'Chaque paquet de messages est écrit sur le disque dès qu’il arrive. Si le navigateur plante ou si le réseau coupe, l’export repart du dernier paquet.',
-        facts: ['L’export suivant ne prend que les nouveaux messages', 'Une sauvegarde par jour ou par semaine tourne tant qu’un onglet Discord est ouvert'],
-        link: 'Comment marche la reprise',
-        alt: 'Un export terminé dans Vespry avec son journal et ses totaux : 12 480 messages, 312 images et 18 vidéos',
-      },
-      statement: 'L’export officiel de Discord ne contient que les messages que tu as écrits. Vespry enregistre <strong>toute la conversation</strong>, avec les réponses, les images et les messages vocaux.',
-      statementLabel: 'Ce qui est enregistré',
-      formats: {
-        h2: 'Quatre formats dans un seul export',
-        cards: [
-          ['HTML et TXT pour lire', 'La page HTML ressemble à la discussion d’origine et s’ouvre hors ligne, images comprises. Le TXT garde le texte seul.'],
-          ['JSON et CSV pour travailler', 'Le JSON suit un format public, pour un script ou un outil d’IA. Le CSV s’ouvre dans n’importe quel tableur.'],
-        ],
-        chatAlt: 'Le salon #vespry exporté en page HTML, avec les avatars, les réponses et les réactions',
-        jsonAlt: 'Le début d’un fichier JSON de salon exporté par Vespry',
-      },
-      compare: {
-        h2: 'Vespry à côté des autres outils gratuits',
-        head: ['', 'Vespry', 'DiscordChatExporter', 'Discrub'],
-        rows: [
-          ['Ce que c’est', 'Extension', 'Logiciel', 'Extension'],
-          ['Reprend après un plantage', 'Oui', 'Non', 'Oui'],
-          ['Sauvegardes planifiées', 'Incluses', 'Avec cron', 'Non'],
-          ['Nouveaux messages seuls', 'Automatique', 'À la main', 'À la main'],
-          ['.zip chiffré', 'Oui', 'Non', 'Non'],
-        ],
-        note: 'Vérifié le 15 décembre 2026.',
-        link: 'Lire la comparaison complète',
-      },
-      install: {
-        h2: 'Installe Vespry dans ton navigateur',
-        p: 'Version {v}. Gratuite, sans compte à créer.',
-        live: 'En ligne dans la boutique. Ton navigateur la tient à jour.',
-        chromeWait: 'Google l’examine. En attendant, le .zip s’installe à la main en deux minutes.',
-        edgeWait: 'Après Chrome. Le même .zip marche dans Edge, Brave, Opera et Arc.',
-        add: 'Ajouter à {b}',
-        manual: 'Télécharger le .zip',
-        steps: 'À la main : décompresse le fichier, ouvre chrome://extensions, active le mode développeur, clique sur « Charger l’extension non empaquetée » et choisis le dossier.',
-      },
-      faq: {
-        h2: 'Questions',
-        items: [
-          ['Discord peut-il me bannir pour ça ?', 'Oui, c’est possible. Ses conditions interdisent d’automatiser un compte, et des personnes signalent des sanctions depuis mars 2026. Vespry lit lentement et s’arrête au premier refus : le risque baisse, il ne disparaît pas. <a href="{ban}">Ce qu’on sait des bannissements</a>'],
-          ['Où vont mes messages ?', 'Dans le fichier que tu télécharges. Aucun serveur Vespry ne les reçoit, et tu peux protéger le .zip par un mot de passe AES-256.'],
-          ['Peut-il retrouver des messages supprimés ?', 'Non. Il enregistre ce qui est sur Discord au moment de l’export.'],
-          ['C’est vraiment gratuit ?', 'Oui, en entier et sans limite de messages. Le code est public sous licence MIT, et <a href="{support}">les dons</a> paient le travail.'],
-        ],
-      },
-      closeH: 'Garde ton historique Discord',
-      closeP: 'Gratuit, dans Firefox dès maintenant et à la main dans Chrome.',
-      closePLive: 'Gratuit, dans Firefox et Chrome.',
-    },
     footer: {
       lede: 'Tes conversations Discord, sur ton ordinateur.',
       project: 'Projet', source: 'Code source', changelog: 'Nouveautés', report: 'Signaler un bug', format: 'Format des fichiers',

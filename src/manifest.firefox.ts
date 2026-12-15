@@ -28,13 +28,15 @@ declare const process: { env: Record<string, string | undefined> };
  */
 export default defineManifest({
   manifest_version: 3,
-  name: 'Vespry — Discord Export',
+  // Nom et résumé traduits : c'est CE que les stores affichent et indexent
+  // (Chrome et Edge lisent la fiche courte dans le paquet). Textes et limites :
+  // `public/_locales/`, garde `store-strings.test.ts`.
+  name: '__MSG_extName__',
+  default_locale: 'en',
   // Cf. `src/manifest.ts` : `VESPRY_BUILD_VERSION` permet aux builds de dev
   // d'avoir une version unique pour déclencher la mise à jour de l'extension.
   version: process.env.VESPRY_BUILD_VERSION || pkg.version,
-  description:
-    'Crash-proof, AI-ready Discord chat exporter. Resumes after a crash, '
-    + 'outputs a package an AI agent can analyze.',
+  description: '__MSG_extDescription__',
 
   // `browser_specific_settings` est REQUIS pour publier sur addons.mozilla.org.
   // L'id reste stable d'une release à l'autre (identifie l'extension côté AMO).
@@ -64,7 +66,7 @@ export default defineManifest({
 
   action: {
     default_popup: 'src/popup/popup.html',
-    default_title: 'Vespry — Discord Export',
+    default_title: '__MSG_extName__',
   },
 
   // Event page MV3 côté Firefox : `scripts` + `persistent: false`. Pas de

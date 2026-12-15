@@ -1,6 +1,6 @@
 # Politique de confidentialité — Vespry
 
-**Dernière mise à jour : 6 novembre 2026** (version 1.1.0).
+**Dernière mise à jour : 15 décembre 2026** (version 1.1.1).
 English version: [PRIVACY.en.md](PRIVACY.en.md).
 
 Vespry est une extension de navigateur (Chrome, Edge, Firefox) qui exporte
@@ -34,6 +34,16 @@ d'analyse, aucun cookie posé par Vespry.
 | Médias (images, vidéos, audio, fichiers) | CDN Discord (liens signés) | IndexedDB, puis le `.zip` | Inclure les médias dans l'archive | Idem |
 | Mot de passe de l'archive (optionnel) | Saisi par toi | IndexedDB, **pendant l'export seulement** | Pouvoir reprendre l'export après une coupure et chiffrer l'archive à la fin | **Effacé dès l'archive chiffrée fabriquée.** Une archive chiffrée n'est ensuite jamais refaite en clair : il faut relancer l'export |
 | Préférences (thème, mode Avancé, rythme, modèle de nom de fichier, planning, choix de télémétrie) | Tes réglages | `chrome.storage.local` | Les retrouver d'une session à l'autre | Jusqu'à « Réinitialiser Vespry » ou la désinstallation |
+
+## Usage limité
+
+L'usage que fait Vespry des informations qu'il lit respecte les
+[règles du Chrome Web Store sur les données utilisateur](https://developer.chrome.com/docs/webstore/program-policies/limited-use),
+y compris l'exigence d'usage limité (« Limited Use »). Ta session Discord et
+tes messages servent uniquement à fabriquer l'export que tu as demandé. Ils ne
+sont jamais vendus, jamais transmis à qui que ce soit, jamais utilisés pour de
+la publicité ou une décision de crédit, et personne chez Vespry ne peut les
+lire.
 
 ## Sorties réseau (les seules)
 

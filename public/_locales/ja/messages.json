@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "Vespry — Discord エクスポート＆バックアップ"
+  },
+  "extDescription": {
+    "message": "Discord のメッセージ、DM、サーバーを HTML・JSON・CSV・TXT で保存。データは自分の PC に残り、中断しても続きから再開。"
+  }
+}

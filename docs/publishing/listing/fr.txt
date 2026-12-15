@@ -1,0 +1,38 @@
+Vespry enregistre tes conversations Discord dans un fichier .zip sur ton ordinateur : serveurs, salons, fils, forums, messages privés et groupes, avec leurs images, vidéos, messages vocaux et fichiers.
+
+La demande de données officielle de Discord ne contient que les messages que tu as écrits. Vespry garde toute la conversation, réponses comprises.
+
+COMMENT ÇA MARCHE
+1. Ouvre discord.com et connecte-toi comme d'habitude.
+2. Clique sur le bouton Vespry et coche les salons à garder.
+3. Choisis tes formats et lance. Le .zip arrive dans tes téléchargements.
+
+CE QUE TU OBTIENS
+• Du HTML lisible dans n'importe quel navigateur, présenté comme la discussion d'origine
+• Du JSON au format documenté, pour les scripts et les outils d'IA
+• Du CSV pour un tableur, du TXT pour une lecture simple
+• Plusieurs formats en un seul export, médias inclus : l'archive s'ouvre même hors ligne
+
+PENSÉ POUR LES LONGS EXPORTS
+• L'avancement est écrit sur le disque au fur et à mesure. Si un onglet se ferme ou si le navigateur plante, l'export reprend où il en était.
+• Un nouvel export ne récupère que les messages publiés depuis le précédent.
+• Une sauvegarde quotidienne ou hebdomadaire se lance seule tant qu'un onglet Discord est ouvert.
+
+GARDE CE QUI T'INTÉRESSE
+• Période, auteur, mot-clé, mentions, messages épinglés, images, vidéos, liens
+• Filtres combinés avec ET, OU et SAUF
+• Aperçu d'un salon, avec sélection message par message
+• Mot de passe AES-256 sur le .zip, en option
+
+TES DONNÉES
+Vespry lit ta session Discord et tes messages, puisque c'est ce qu'il exporte. Ta session ne quitte jamais ton navigateur. Tes messages vont dans le fichier que tu télécharges, et nulle part ailleurs. Pas de compte, pas de pistage, aucun serveur Vespry ne reçoit tes messages. Le code est public (licence MIT) : https://github.com/atelier-sam/vespry
+
+AVANT D'EXPORTER
+Les conditions de Discord interdisent d'automatiser un compte utilisateur, et depuis mars 2026 des personnes signalent des sanctions après avoir utilisé un outil d'export. Par défaut, Vespry va lentement, un salon à la fois avec des pauses régulières, et s'arrête au premier refus. Le risque baisse, il ne disparaît pas, et aucun outil ne peut promettre le contraire. Vespry te le dit avant ton premier export et attend ton accord.
+
+PRIX
+Gratuit, sans limite de messages. S'il a sauvé quelque chose qui compte pour toi, tu peux laisser un don.
+
+Interface en 15 langues : anglais, français, allemand, espagnol, italien, portugais, néerlandais, polonais, finnois, turc, russe, japonais, coréen, chinois et hindi.
+
+Vespry est un projet indépendant, sans lien avec Discord Inc. et sans son approbation.

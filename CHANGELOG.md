@@ -3,7 +3,13 @@
 Versionnage sémantique (semver). La version affichée dans le header de
 l'overlay et le popup vient de `package.json`.
 
-## Non publié
+## [1.1.1] — 2026-12-15 — fiche des stores
+
+### Stores
+- Nom « Vespry — Discord Export & Backup », et nom + résumé **traduits dans les
+  15 langues** (`public/_locales/`) : les stores affichent et indexent la fiche
+  dans la langue du visiteur. Les noms tiennent dans 45 caractères (limite
+  d'Edge), les résumés dans 132 (limite de Chrome).
 
 ### Signaler un problème
 - Le bouton ouvre le **formulaire de bug** du dépôt (étiquette `bug` posée

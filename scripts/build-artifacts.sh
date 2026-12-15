@@ -60,7 +60,8 @@ node -e "const l=require('$WORK/lint.json'); if (l.errors.length) { console.erro
 # 4. Empaquetage.
 rm -rf "$OUT"; mkdir -p "$OUT"
 ( cd "$WORK/src/dist" && zip -qrX "$OUT/vespry-$VERSION.zip" . )
-( cd "$WORK/src" && npx web-ext build --source-dir=dist-firefox --artifacts-dir="$OUT" --overwrite-dest >/dev/null )
+# Nom imposé : web-ext le dérive sinon du nom de l'extension, qui est traduit et peut changer.
+( cd "$WORK/src" && npx web-ext build --source-dir=dist-firefox --artifacts-dir="$OUT" --filename="vespry_discord_export-$VERSION.zip" --overwrite-dest >/dev/null )
 cp "$WORK/source.zip" "$OUT/vespry-source-$VERSION.zip"
 
 # 5. Contrôles : version du manifeste = version du paquet, empreintes.

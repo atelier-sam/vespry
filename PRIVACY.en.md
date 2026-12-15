@@ -1,6 +1,6 @@
 # Privacy policy — Vespry
 
-**Last updated: 6 November 2026** (version 1.1.0).
+**Last updated: 15 December 2026** (version 1.1.1).
 Version française : [PRIVACY.md](PRIVACY.md) (the French version prevails in
 case of discrepancy).
 
@@ -34,6 +34,15 @@ Vespry.
 | Media (images, videos, audio, files) | Discord CDN (signed links) | IndexedDB, then the `.zip` | Include media in the archive | Same |
 | Archive password (optional) | Typed by you | IndexedDB, **during the export only** | Resume the export after an interruption and encrypt the archive at the end | **Erased as soon as the encrypted archive is built.** An encrypted archive is then never rebuilt unencrypted: run the export again |
 | Preferences (theme, Advanced mode, pace, file name template, schedule, telemetry choice) | Your settings | `chrome.storage.local` | Keep them between sessions | Until "Reset Vespry" or uninstall |
+
+## Limited Use
+
+Vespry's use of the information it reads complies with the
+[Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/limited-use),
+including the Limited Use requirements. Your Discord session and messages are
+used only to build the export you asked for. They are never sold, never
+transferred to anyone, never used for advertising or credit decisions, and
+nobody at Vespry can read them.
 
 ## Network traffic (the only traffic)
 

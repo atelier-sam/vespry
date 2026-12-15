@@ -107,14 +107,16 @@ libellé de palier change dans `src/locales`.
 
 ## 5. Mise en ligne — actions de Sam (externes)
 
-1. **Release Gitea** : tag annoté `vX.Y.Z` poussé (Gitea + miroir GitHub),
-   Release créée par l'API Gitea avec les zips de `release/<v>/` et
-   `SHA256SUMS` en pièces jointes. `release.yml` (GitHub Actions) reste sur le
-   miroir mais n'est plus sur le chemin : on n'attend pas sa sortie.
-   **Release miroir GitHub** par l'API (`gh api repos/atelier-sam/vespry/releases`,
-   jamais `gh release` ni Actions), mêmes pièces jointes, notes en anglais qui
-   commencent par les liens des fiches store dès qu'elles existent : c'est la
-   page que voient les visiteurs GitHub, et le lien « release » du README.
+1. **Release Gitea** : tag annoté `vX.Y.Z` poussé sur Gitea SEULEMENT, Release
+   créée par l'API Gitea avec les zips de `release/<v>/` et `SHA256SUMS` en
+   pièces jointes.
+   **Miroir GitHub** : un robot y publie `main` et les étiquettes en une à deux
+   minutes ; tout envoi direct est refusé. Attendre que l'étiquette y soit
+   (`git ls-remote https://github.com/atelier-sam/vespry.git refs/tags/vX.Y.Z`),
+   puis créer la Release sur cette étiquette existante, mêmes pièces jointes,
+   notes en anglais qui commencent par les liens des fiches : c'est la page que
+   voient les visiteurs, et le lien « release » du README. Si l'étiquette
+   n'arrive pas, lire les tickets du dépôt Gitea : le robot y dit son refus.
 2. **Chrome Web Store** — ✅ 1.1.1 soumise le 15/12/2026, publication
    automatique à l'acceptation. ID `fmlkibelgdmndpeafnjkcijdohphjcpb`.
 3. **Microsoft Edge** — compte Partner Center (gratuit), **même zip**, logo

@@ -43,7 +43,7 @@ le script).
 
 - **Nom** et **description courte** : `public/_locales/<langue>/messages.json`
   (dans le paquet, traduits).
-- **Description longue** : `listing/en.txt` et `listing/fr.txt`. Images promo :
+- **Description longue** : `listing/description.<langue>.md`, rendu par `publier-stores.mjs`. Images promo :
   `docs/brand/store-*.jpg` (rendues par `scripts/brand/store-tiles.mjs`).
 - **Justifications de permissions** : tableaux dans `chrome.md` / `edge.md`.
 - **Déclaration données** : *Authentication information* + *Personal
@@ -77,6 +77,24 @@ Dans `docs/screenshots/en/` et `fr/` : `overlay.png`, `advanced.png`,
 `multi-select.png`, `export-done.png`, `html-export.png` (la démo et
 l'interface suivent la langue ; mur des soutiens vide, comme en vrai).
 `docs/screenshots/logo-300.png` : tuile Edge 300×300.
+
+### Fiches détaillées et images des boutiques
+
+- `listing/description.<langue>.md` : texte commun, dans les langues de
+  `public/_locales`. `listing/permissions.<firefox|chrome>.<langue>.md` : la
+  liste des autorisations, dans les mots de chaque navigateur.
+- `images/index.html?n=1..5&l=en|fr` compose les cinq images 1280×800 à partir
+  des captures réelles de `images/src/`. Servir la RACINE du dépôt en HTTP
+  local, ouvrir la page et la photographier à 1280×800 vers `images/<l>-<n>.png`.
+
+```sh
+node scripts/publier-stores.mjs firefox-fiche              # nom, résumé, description, site
+node scripts/publier-stores.mjs firefox-images             # images et légendes
+node scripts/publier-stores.mjs fiche-texte chrome fr      # texte brut à coller (Chrome, Edge)
+```
+
+Chrome verrouille la fiche pendant un examen, et l'API ne sait pas la modifier :
+coller les textes dans la console une fois la version acceptée.
 
 ### Images du README (bannière, boutons de don)
 

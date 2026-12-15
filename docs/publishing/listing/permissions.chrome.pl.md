@@ -1,0 +1,4 @@
+- Odczytywanie i zmienianie twoich danych w witrynie discord.com i na serwerach obrazów Discorda: aby pokazać panel, odczytać twoje wiadomości i zapisać je razem z obrazami. Vespry nie działa na żadnej innej witrynie.
+- Odczytywanie historii przeglądania: tak {{browser}} opisuje dostęp do kart. Vespry używa go, aby znaleźć twoją otwartą kartę Discorda. Nie czyta ani twojej historii, ani twoich innych kart.
+- Zarządzanie pobranymi plikami: aby zapisać plik .zip.
+- Wyświetlanie powiadomień: aby dać ci znać, gdy eksport się skończy albo zatrzyma.

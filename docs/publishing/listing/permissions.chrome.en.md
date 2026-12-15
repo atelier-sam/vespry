@@ -1,0 +1,4 @@
+- Read and change your data on discord.com and Discord's image servers: to show the panel, read your messages and save them with their pictures. Vespry works on no other site.
+- Read your browsing history: this is how {{browser}} words access to tabs. Vespry uses it to find your open Discord tab. It does not read your history or your other tabs.
+- Manage your downloads: to save the .zip.
+- Display notifications: to tell you when an export is finished or has stopped.

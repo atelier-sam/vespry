@@ -1,0 +1,4 @@
+- Deine Daten auf discord.com und Discords Bildservern lesen und ändern: um das Panel anzuzeigen, deine Nachrichten zu lesen und mit ihren Bildern zu speichern. Vespry arbeitet auf keiner anderen Website.
+- Deinen Browserverlauf lesen: so beschreibt {{browser}} den Zugriff auf Tabs. Vespry nutzt ihn, um deinen offenen Discord-Tab zu finden. Es liest weder deinen Verlauf noch deine anderen Tabs.
+- Deine Downloads verwalten: um die .zip zu speichern.
+- Benachrichtigungen anzeigen: um dir Bescheid zu geben, wenn ein Export fertig ist oder angehalten wurde.

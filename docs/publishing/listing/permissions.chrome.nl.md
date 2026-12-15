@@ -1,0 +1,4 @@
+- Je gegevens op discord.com en op de afbeeldingsservers van Discord lezen en wijzigen: om het paneel te tonen, je berichten te lezen en met hun afbeeldingen op te slaan. Vespry werkt op geen enkele andere site.
+- Je browsegeschiedenis lezen: zo omschrijft {{browser}} de toegang tot tabbladen. Vespry gebruikt dit om je open Discord-tabblad te vinden. Het leest niet je geschiedenis en ook niet je andere tabbladen.
+- Je downloads beheren: om de .zip op te slaan.
+- Meldingen weergeven: om je te waarschuwen als een export klaar is of is gestopt.

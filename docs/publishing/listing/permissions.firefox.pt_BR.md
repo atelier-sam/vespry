@@ -1,0 +1,5 @@
+- Acessar seus dados para discord.com: para mostrar o painel, ler suas mensagens e salvá-las. É o único site em que o Vespry trabalha.
+- Acessar as abas do navegador: para encontrar sua aba do Discord aberta, ou abrir uma pelo menu. O Vespry não lê suas outras abas.
+- Baixar arquivos: para salvar o .zip. O Firefox também menciona o histórico de downloads. O Vespry não olha para ele.
+- Exibir notificações: para avisar você quando uma exportação terminar ou parar.
+- Opcional, os servidores de imagens do Discord: para colocar as imagens e os arquivos no arquivo compactado.

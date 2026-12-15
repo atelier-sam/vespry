@@ -1,0 +1,5 @@
+- Käytä tietojasi sivustolla discord.com: paneelin näyttämiseen, viestiesi lukemiseen ja tallentamiseen. Tämä on ainoa sivusto, jolla Vespry toimii.
+- Käytä selaimen välilehtiä: avoimen Discord-välilehtesi löytämiseen tai uuden avaamiseen valikosta. Vespry ei lue muita välilehtiäsi.
+- Lataa tiedostoja: .zip-tiedoston tallentamiseen. Firefoxin sanamuodossa mainitaan myös latausten historia. Vespry ei katso sitä.
+- Näytä ilmoituksia: kertomaan, kun vienti on valmis tai pysähtynyt.
+- Valinnainen, Discordin kuvapalvelimet: kuvien ja tiedostojen lisäämiseen arkistoon.

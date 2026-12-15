@@ -1,0 +1,4 @@
+- Lire et modifier tes données sur discord.com et les serveurs d'images de Discord : pour afficher le panneau, lire tes messages et les enregistrer avec leurs images. Vespry ne travaille sur aucun autre site.
+- Lire ton historique de navigation : c'est ainsi que {{browser}} décrit l'accès aux onglets. Vespry s'en sert pour trouver ton onglet Discord. Il ne lit ni ton historique, ni tes autres onglets.
+- Gérer tes téléchargements : pour enregistrer le .zip.
+- Afficher des notifications : pour te prévenir quand un export est fini ou arrêté.

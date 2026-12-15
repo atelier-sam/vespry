@@ -9,7 +9,9 @@
  * Usage :
  *   node scripts/publier-stores.mjs etat                      état dans chaque store
  *   node scripts/publier-stores.mjs firefox <version>         envoie à Firefox Add-ons
- *   node scripts/publier-stores.mjs firefox-fiche             nom et résumé de la fiche Firefox
+ *   node scripts/publier-stores.mjs firefox-fiche             nom, résumé, description et site de la fiche Firefox
+ *   node scripts/publier-stores.mjs firefox-images            remplace les images de la fiche Firefox
+ *   node scripts/publier-stores.mjs fiche-texte chrome|edge [langue]   texte à coller dans la fiche
  *   node scripts/publier-stores.mjs chrome <version>          envoie au Chrome Web Store
  *
  * Secrets lus dans l'environnement, jamais en argument :
@@ -17,7 +19,7 @@
  *   CWS_SERVICE_ACCOUNT             JSON du compte de service Google
  */
 import { createHash, createHmac, createSign, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -29,6 +31,7 @@ const CWS = 'https://chromewebstore.googleapis.com';
 const CWS_ELEMENT =
   'publishers/670d8c1b-123f-48e5-a885-4c15b2d8ad8d/items/fmlkibelgdmndpeafnjkcijdohphjcpb';
 const DEPOT = 'https://github.com/atelier-sam/vespry';
+const SITE = 'https://vespry.atelier-sam.fr';
 
 const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
 const b64 = (x) => Buffer.from(typeof x === 'string' ? x : JSON.stringify(x)).toString('base64url');
@@ -120,23 +123,99 @@ const LANGUES_AMO = {
   pl: 'pl', fi: 'fi', tr: 'tr', ru: 'ru', ja: 'ja', ko: 'ko', zh_CN: 'zh-CN',
 };
 
+const FICHE = join(RACINE, 'docs/publishing/listing');
+
 /**
- * Aligne le nom de la fiche sur celui du paquet (`public/_locales`), dans les
- * langues que la fiche sert déjà. Le résumé reste propre à AMO (250
- * caractères, contre 132 dans le manifeste) : seul l'anglais est posé ici.
+ * Description longue d'une boutique. Les textes sont communs ; la liste des
+ * autorisations ne l'est pas, parce que chaque navigateur les nomme autrement
+ * et que l'utilisateur compare avec ce qu'il lit à l'installation.
+ * Rend `null` si la langue n'est pas traduite.
+ */
+function description(langue, { navigateur, famille }) {
+  const texte = join(FICHE, `description.${langue}.md`);
+  const droits = join(FICHE, `permissions.${famille}.${langue}.md`);
+  if (!existsSync(texte) || !existsSync(droits)) return null;
+  const rendu = readFileSync(texte, 'utf8')
+    .replace('{{permissions}}', () => readFileSync(droits, 'utf8').trim())
+    .replaceAll('{{browser}}', navigateur)
+    .trim();
+  const reste = rendu.match(/\{\{[^}]*\}\}/);
+  if (reste) throw new Error(`description ${langue} : ${reste[0]} non remplacé`);
+  return rendu;
+}
+
+/**
+ * Chrome et Edge n'affichent que du texte brut : sans cette conversion, les
+ * astérisques du Markdown seraient visibles sur la fiche.
+ */
+function enTexteBrut(markdown) {
+  return markdown
+    .replace(/^\*\*(.+)\*\*$/gm, (_, titre) => titre.toLocaleUpperCase())
+    .replace(/^\*(.+?)\* /gm, '$1\n')
+    .replace(/^- /gm, '• ');
+}
+
+/** Écrit sur la sortie standard le texte à coller dans la fiche Chrome ou Edge. */
+async function ficheTexte(navigateur, langue = 'en') {
+  const noms = { chrome: 'Chrome', edge: 'Edge' };
+  if (!noms[navigateur]) throw new Error('usage : fiche-texte chrome|edge [langue]');
+  const texte = description(langue, { navigateur: noms[navigateur], famille: 'chrome' });
+  if (!texte) throw new Error(`fiche ${langue} absente`);
+  const brut = enTexteBrut(texte);
+  // Limites du champ : 16 000 caractères chez Google, 10 000 chez Microsoft.
+  const limite = navigateur === 'edge' ? 10_000 : 16_000;
+  if (brut.length > limite) throw new Error(`${brut.length} caractères, limite ${limite}`);
+  console.log(brut);
+}
+
+/**
+ * Aligne la fiche sur le dépôt : nom (celui du paquet), résumé anglais,
+ * description des langues traduites, page d'accueil. Le résumé reste propre à
+ * AMO (250 caractères, contre 132 dans le manifeste).
  */
 async function firefoxFiche() {
   const fiche = await amo(`/addon/${AMO_MODULE}/`);
   const name = {};
+  const textes = {};
   for (const [dossier, langue] of Object.entries(LANGUES_AMO)) {
     if (!(langue in fiche.summary)) continue;
     const messages = JSON.parse(readFileSync(join(RACINE, 'public', '_locales', dossier, 'messages.json'), 'utf8'));
     name[langue] = messages.extName.message;
+    const texte = description(dossier, { navigateur: 'Firefox', famille: 'firefox' });
+    if (texte) textes[langue] = texte;
   }
-  const summary = { 'en-US': readFileSync(join(RACINE, 'docs/publishing/listing/firefox-summary.en.txt'), 'utf8').trim() };
-  const apres = await amoJson(`/addon/${AMO_MODULE}/`, 'PATCH', { name, summary });
-  for (const [langue, nom] of Object.entries(apres.name)) console.log(`${langue} : ${nom}`);
-  console.log(`résumé en-US : ${apres.summary['en-US']}`);
+  const summary = { 'en-US': readFileSync(join(FICHE, 'firefox-summary.en.txt'), 'utf8').trim() };
+  const homepage = { 'en-US': SITE, fr: `${SITE}/fr/` };
+  const apres = await amoJson(`/addon/${AMO_MODULE}/`, 'PATCH', {
+    name, summary, homepage, description: textes,
+  });
+  for (const [langue, nom] of Object.entries(apres.name)) {
+    console.log(`${langue} : ${nom} (description : ${apres.description?.[langue]?.length ?? 0} caractères)`);
+  }
+}
+
+/**
+ * Remplace les images de la fiche. Les neuves sont envoyées AVANT de retirer
+ * les anciennes : un échec en route laisse une fiche trop fournie, jamais vide.
+ * AMO ne sert qu'un jeu d'images pour toutes les langues ; seules les légendes
+ * sont traduites.
+ */
+async function firefoxImages() {
+  const dossier = join(RACINE, 'docs/publishing/images');
+  const legendes = JSON.parse(readFileSync(join(dossier, 'captions.json'), 'utf8'));
+  const anciennes = (await amo(`/addon/${AMO_MODULE}/`)).previews;
+  for (const [i, caption] of legendes.entries()) {
+    const formulaire = new FormData();
+    formulaire.set('image', new Blob([readFileSync(join(dossier, `en-${i + 1}.png`))], { type: 'image/png' }), `en-${i + 1}.png`);
+    formulaire.set('position', String(i));
+    const image = await amo(`/addon/${AMO_MODULE}/previews/`, { method: 'POST', body: formulaire });
+    await amoJson(`/addon/${AMO_MODULE}/previews/${image.id}/`, 'PATCH', { caption });
+    console.log(`image ${i + 1} envoyée (${image.id})`);
+  }
+  for (const { id } of anciennes) {
+    await amo(`/addon/${AMO_MODULE}/previews/${id}/`, { method: 'DELETE' });
+    console.log(`ancienne image ${id} retirée`);
+  }
 }
 
 // ─── Chrome Web Store ───────────────────────────────────────────
@@ -191,15 +270,15 @@ async function etat() {
   } else console.log('chrome : compte de service absent');
 }
 
-const [commande, version] = process.argv.slice(2);
-const COMMANDES = { etat, firefox, 'firefox-fiche': firefoxFiche, chrome };
+const [commande, ...args] = process.argv.slice(2);
+const COMMANDES = { etat, firefox, 'firefox-fiche': firefoxFiche, 'firefox-images': firefoxImages, 'fiche-texte': ficheTexte, chrome };
 const avecVersion = commande === 'firefox' || commande === 'chrome';
-if (!COMMANDES[commande] || (avecVersion && !/^\d+\.\d+\.\d+$/.test(version ?? ''))) {
-  console.error('usage : publier-stores.mjs etat | firefox <version> | firefox-fiche | chrome <version>');
+if (!COMMANDES[commande] || (avecVersion && !/^\d+\.\d+\.\d+$/.test(args[0] ?? ''))) {
+  console.error('usage : publier-stores.mjs etat | firefox <version> | firefox-fiche | firefox-images | fiche-texte chrome|edge [langue] | chrome <version>');
   process.exit(2);
 }
 try {
-  await COMMANDES[commande](version);
+  await COMMANDES[commande](...args);
 } catch (erreur) {
   console.error(`✗ ${erreur.message}`);
   process.exit(1);

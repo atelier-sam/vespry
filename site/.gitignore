@@ -1,0 +1,5 @@
+dist/
+node_modules/
+.taste-skill/
+shots/
+.wrangler/

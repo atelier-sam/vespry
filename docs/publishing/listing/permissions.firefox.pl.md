@@ -1,0 +1,5 @@
+- Dostęp do twoich danych w witrynie discord.com: aby pokazać panel, odczytać twoje wiadomości i je zapisać. To jedyna witryna, na której działa Vespry.
+- Dostęp do kart przeglądarki: aby znaleźć twoją otwartą kartę Discorda albo otworzyć ją z menu. Vespry nie czyta twoich innych kart.
+- Pobieranie plików: aby zapisać plik .zip. Firefox wspomina też o historii pobierania. Vespry do niej nie zagląda.
+- Wyświetlanie powiadomień: aby dać ci znać, gdy eksport się skończy albo zatrzyma.
+- Opcjonalnie, serwery obrazów Discorda: aby umieścić obrazy i pliki w archiwum.

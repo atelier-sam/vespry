@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<!-- Images des fiches de boutique, 1280 x 800. Ouvrir ?n=1..5&l=en|fr puis photographier la page
+     (voir ../CHECKLIST.md). Les captures de src/ sont celles du vrai produit, rognées ici. -->
+<html><head><meta charset="utf-8"><style>
+@font-face{font-family:Mona;src:url(/site/public/fonts/mona-sans-latin.woff2);font-weight:200 900}
+*{box-sizing:border-box;margin:0}
+body{width:1280px;height:800px;overflow:hidden;background:#dfdedb;color:#26251e;font-family:Mona,sans-serif;position:relative;-webkit-font-smoothing:antialiased}
+h1{font-weight:560;font-size:62px;line-height:1.04;letter-spacing:-.035em;text-wrap:balance}
+p.s{font-size:25px;line-height:1.4;margin-top:18px;color:#4a4940;text-wrap:pretty}
+.brand{position:absolute;top:44px;right:64px;display:flex;gap:10px;align-items:center;font-size:24px;font-weight:540}
+.brand img{width:34px;image-rendering:pixelated}
+.top{position:absolute;left:64px;top:52px;width:900px}
+.crop{background-repeat:no-repeat;border-radius:14px;box-shadow:0 18px 50px #26251e33}
+.abs{position:absolute}
+ul{list-style:none;padding:0;margin-top:34px;display:grid;gap:16px;font-size:25px;line-height:1.35}
+li{display:flex;gap:14px;text-wrap:balance}li::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:#2456d6;margin-top:13px}
+.dark{background:#26251e;color:#f1f0ec}.dark .grid{display:grid;grid-template-columns:1fr 1fr;gap:0 56px;position:absolute;left:64px;right:64px;top:270px}
+.dark .grid div{border-top:1px solid #ffffff33;padding:30px 0 0;height:225px}.dark b{display:block;font-size:38px;font-weight:540;letter-spacing:-.02em}.dark span{display:block;font-size:25px;line-height:1.4;color:#c9c7bf;margin-top:8px;text-wrap:balance}
+</style></head><body><script>
+const q=new URLSearchParams(location.search),n=+q.get('n')||1,l=q.get('l')||'en',fr=l==='fr',t=(e,f)=>fr?f:e;
+// Rognage : x, y, w, h en pixels de la capture (2560 x 1600) ; W = largeur affichée.
+const crop=(f,x,y,w,h,W,st)=>{const k=W/w;return `<div class="crop abs" style="width:${W}px;height:${Math.round(h*k)}px;background-image:url(src/${l}/${f}.webp);background-size:${2560*k}px;background-position:${-x*k}px ${-y*k}px;${st}"></div>`};
+const brand='<div class="brand"><img src="/site/public/img/owl.png">Vespry</div>';
+const P={
+1:()=>`<div class="top"><h1>${t('Save your Discord chats to your own computer','Garde tes conversations Discord sur ton ordinateur')}</h1><p class="s">${t('Servers, channels, DMs and their files, in one .zip.','Serveurs, salons, messages privés et fichiers, dans un seul .zip.')}</p></div>${crop('multi-select',180,80,2200,1060,1152,'left:64px;top:284px')}`,
+2:()=>`<div class="abs" style="left:64px;top:190px;width:520px"><h1>${t('Choose what goes in the archive','Choisis ce que tu gardes')}</h1><ul style="gap:20px"><li>${t('By author, keyword, mention or date','Par auteur, mot-clé, mention ou date')}</li><li>${t('With or without images, videos, audio and files','Avec ou sans images, vidéos, audio et fichiers')}</li><li>${t('HTML, JSON, CSV or text, several at once','HTML, JSON, CSV ou texte, plusieurs à la fois')}</li></ul></div>${crop('advanced',1757,188,623,712,600,'right:64px;top:57px')}`,
+3:()=>`<div class="top"><h1>${t('Read it offline, like the original chat','Relis tout hors ligne, comme dans Discord')}</h1><p class="s">${t('The HTML export opens in any browser, pictures included.','L’export HTML s’ouvre dans n’importe quel navigateur, images comprises.')}</p></div>${crop('html-export',400,fr?528:484,1760,790,1152,'left:64px;top:284px')}`,
+4:()=>`<div class="top"><h1>${t('If the browser crashes, the export carries on','Si le navigateur plante, l’export reprend')}</h1><p class="s">${t('Every batch of messages is saved as it arrives. The next export only fetches what is new.','Chaque paquet de messages est enregistré dès qu’il arrive. L’export suivant ne prend que les nouveaux.')}</p></div><div class="abs" style="left:64px;top:336px;width:1152px;height:282px;background:#1f1b29;border-radius:14px;box-shadow:0 18px 50px #26251e33"></div>${crop('export-done',216,980,2130,62,1120,'left:80px;top:356px;box-shadow:none;border-radius:0')}${crop('export-done',226,1118,1442,212,1112,'left:84px;top:416px;box-shadow:none;border-radius:0')}<p class="s abs" style="left:64px;top:660px">${t('Daily or weekly backups, if you want them.','Une sauvegarde par jour ou par semaine, si tu veux.')}</p>`,
+5:()=>{document.body.className='dark';return `<div class="top"><h1>${t('Your messages go to your computer and nowhere else','Tes messages vont sur ton ordinateur, et nulle part ailleurs')}</h1></div><div class="grid">${[[t('No account to create','Aucun compte à créer'),t('You use the Discord tab you are already signed in to.','Vespry passe par ton onglet Discord, déjà connecté.')],[t('No ads, no tracking','Ni publicité, ni pistage'),t('No Vespry server receives your messages.','Aucun serveur Vespry ne reçoit tes messages.')],[t('Open source','Code ouvert'),t('MIT licence. Anyone can read the code on GitHub.','Licence MIT. Tout le monde peut lire le code sur GitHub.')],[t('Password on the .zip','Mot de passe sur le .zip'),t('Optional, with AES-256 encryption.','Facultatif, avec un chiffrement AES-256.')]].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('')}</div>`}};
+// À l'image 2, la capture occupe le coin droit : le nom passe à gauche.
+document.write(P[n]()+(n===2?brand.replace('class="brand"','class="brand" style="right:auto;left:64px"'):brand));
+</script></body></html>

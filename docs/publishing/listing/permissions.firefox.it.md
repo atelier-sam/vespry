@@ -1,0 +1,5 @@
+- Accedere ai tuoi dati per discord.com: per mostrare il pannello, leggere i tuoi messaggi e salvarli. È l'unico sito su cui lavora Vespry.
+- Accedere alle schede del browser: per trovare la tua scheda Discord aperta, o aprirne una dal menu. Vespry non legge le tue altre schede.
+- Scaricare file: per salvare lo .zip. Firefox parla anche della cronologia dei download. Vespry non la guarda.
+- Mostrare notifiche: per avvisarti quando un export è finito o si è fermato.
+- Facoltativo, i server di immagini di Discord: per mettere le immagini e i file nell'archivio.

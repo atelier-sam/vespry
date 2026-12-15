@@ -1,0 +1,47 @@
+---
+id: alternative
+slug: alternative-discordchatexporter
+group: 1
+nav: Comparer les outils
+navline: Vespry et ses concurrents
+title: Une alternative à DiscordChatExporter, sans jeton à copier
+desc: Vespry, DiscordChatExporter, Discrub et les extensions payantes comparés en décembre 2026, avec ce que chacun fait mieux et les limites des versions gratuites.
+next: [ban, export-channel, resume]
+---
+DiscordChatExporter est un bon logiciel et il reste la référence. On cherche autre chose pour deux raisons : il faut y copier le jeton de son compte, et un export arrêté repart de zéro. Vespry est une extension : il travaille dans l'onglet où tu es déjà connecté, et il reprend.
+
+Je fabrique Vespry. J'ai vérifié cette comparaison le 15 décembre 2026, dans la documentation et le code de chaque projet.
+
+| | Vespry | DiscordChatExporter | Discrub |
+|---|---|---|---|
+| Ce que c'est | Extension | Logiciel, ligne de commande | Extension, application web |
+| Jeton à copier | Non | Oui | Non |
+| Reprend après un plantage | Oui | Non | Oui |
+| Nouveaux messages seuls | Automatique | À la main, par date | À la main, par date |
+| Sauvegardes planifiées | Incluses | Avec cron ou le Planificateur | Non |
+| Formats | HTML, JSON, CSV, TXT | HTML, JSON, CSV, TXT | HTML, JSON, CSV, TXT |
+| .zip chiffré | Oui | Non | Non |
+| Aperçu avant l'export | Oui | Non | Oui |
+| Licence | MIT | MIT | Code visible, tous droits réservés |
+| Prix | Gratuit | Gratuit | Gratuit, options décoratives |
+
+## Quand choisir DiscordChatExporter
+
+Si tu veux une ligne de commande, un serveur sans navigateur ou un compte de bot. Exporter avec un bot accepté par le serveur est la seule méthode que les règles de Discord permettent, et DiscordChatExporter le fait bien. Vespry ne le fait pas.
+
+## Quand choisir Discrub
+
+Si tu veux aussi faire le ménage. Il modifie et supprime des messages en masse, retire des réactions, et ouvre le paquet de données que Discord t'envoie.
+
+## Les extensions payantes
+
+Deux extensions bien placées dans la boutique Chrome se disent gratuites et s'arrêtent vite :
+
+- **DiscordSuite** exporte 300 messages gratuits, en tout et pour toujours. Ensuite, c'est 4,99 $ par mois ou 24,99 $ par an. Elle crée des PDF et des fichiers Excel, ce que Vespry ne fait pas.
+- **DiscordKit** exporte 200 messages gratuits par tâche. Ensuite, c'est 8,99 $ par mois ou 47,99 $ par an.
+
+Vespry n'a ni limite ni version payante. [Les dons](@support) le financent.
+
+## Le même risque pour tous
+
+Tout outil de cette page qui passe par ton propre compte va contre les conditions de Discord. [Ce qu'on sait des bannissements](@ban) vaut aussi pour Vespry.

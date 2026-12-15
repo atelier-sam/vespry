@@ -1,0 +1,4 @@
+- Ler e alterar os teus dados em discord.com e nos servidores de imagens do Discord: para mostrar o painel, ler as tuas mensagens e guardá-las com as respetivas imagens. O Vespry não trabalha em nenhum outro site.
+- Ler o teu histórico de navegação: é assim que o {{browser}} descreve o acesso aos separadores. O Vespry usa-o para encontrar o teu separador do Discord aberto. Não lê nem o teu histórico nem os teus outros separadores.
+- Gerir as tuas transferências: para guardar o .zip.
+- Mostrar notificações: para te avisar quando uma exportação terminar ou parar.

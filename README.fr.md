@@ -8,6 +8,8 @@
 
 <br/>
 
+**[Site et guides](https://vespry.atelier-sam.fr/fr/)** · [Ce qu’on sait des bannissements](https://vespry.atelier-sam.fr/fr/guides/risque-bannissement-export-discord/)
+
 [![Chrome Web Store](https://img.shields.io/badge/Chrome_Web_Store-en_examen-7b6cf0?logo=googlechrome&logoColor=white)](#-installation)
 [![Microsoft Edge Add-ons](https://img.shields.io/badge/Edge_Add--ons-bient%C3%B4t-7b6cf0?logo=microsoftedge&logoColor=white)](#-installation)
 [![Firefox Add-ons](https://img.shields.io/amo/v/vespry-discord-export?label=Firefox%20Add-ons&color=7b6cf0&logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/fr/firefox/addon/vespry-discord-export/)

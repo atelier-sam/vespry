@@ -1,0 +1,5 @@
+- discord.com için verilerinize erişin: paneli göstermek, mesajlarını okumak ve kaydetmek için. Vespry'nin çalıştığı tek site budur.
+- Tarayıcı sekmelerine erişin: açık Discord sekmeni bulmak ya da menüden yeni bir tane açmak için. Vespry diğer sekmelerini okumaz.
+- Dosyaları indirin: .zip dosyasını kaydetmek için. Firefox'un ifadesi indirme geçmişinden de söz eder. Vespry ona bakmaz.
+- Bildirimleri görüntüleyin: bir dışa aktarma bittiğinde veya durduğunda haber vermek için.
+- İsteğe bağlı, Discord'un görsel sunucuları: görselleri ve dosyaları arşive koymak için.

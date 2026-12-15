@@ -1,0 +1,14 @@
+# Site public de Vespry : fichiers statiques seuls, aucun code côté serveur.
+# Publier : node build.mjs, puis wrangler deploy (voir README.md).
+name = "vespry-site"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+[assets]
+directory = "./dist"
+not_found_handling = "404-page"
+html_handling = "force-trailing-slash"
+
+[[routes]]
+pattern = "vespry.atelier-sam.fr"
+custom_domain = true

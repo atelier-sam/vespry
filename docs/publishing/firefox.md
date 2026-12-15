@@ -100,12 +100,11 @@ Vérifications manuelles à faire avant chaque release :
 
 ### Mises à jour
 
-Bumps de version via `package.json` puis :
+Après `scripts/build-artifacts.sh`, clés d'API dans l'environnement :
 
 ```sh
-npm run build:firefox
-npm run firefox:package
-# upload du nouveau zip dans Developer Hub > Vespry > New Version
+node scripts/publier-stores.mjs firefox X.Y.Z   # paquet, code source, notes
+node scripts/publier-stores.mjs firefox-fiche   # nom et résumé de la fiche
 ```
 
 L'id de l'addon reste constant (`vespry@atelier-sam.github.io`,

@@ -41,14 +41,14 @@ le script).
 
 ## 3. Métadonnées de fiche — prêtes à coller
 
-- **Nom** : `Vespry — Discord Export` (vient du manifest).
-- **Description courte** : champ `description` du manifest.
-- **Description longue** : sections « Why Vespry » + « Discreet mode » +
-  « Features » du `README.md` (anglais), « Pourquoi Vespry » + « Mode
-  discret » + « Fonctionnalités » de `README.fr.md` pour la fiche française.
+- **Nom** et **description courte** : `public/_locales/<langue>/messages.json`
+  (dans le paquet, traduits).
+- **Description longue** : `listing/en.txt` et `listing/fr.txt`. Images promo :
+  `docs/brand/store-*.jpg` (rendues par `scripts/brand/store-tiles.mjs`).
 - **Justifications de permissions** : tableaux dans `chrome.md` / `edge.md`.
-- **Déclaration données** : cocher uniquement *Authentication information* +
-  *Personal communications* (cohérent sur les 3 stores).
+- **Déclaration données** : *Authentication information* + *Personal
+  communications* ; sur Chrome aussi *Website content* (images et fichiers des
+  messages).
 - **Politique de confidentialité (URL)** :
   `https://github.com/atelier-sam/vespry/blob/main/PRIVACY.en.md` (la version française `PRIVACY.md` fait foi)
   (⚠️ ancre GitHub avec tiret initial car le titre porte un emoji).
@@ -97,8 +97,8 @@ libellé de palier change dans `src/locales`.
    jamais `gh release` ni Actions), mêmes pièces jointes, notes en anglais qui
    commencent par les liens des fiches store dès qu'elles existent : c'est la
    page que voient les visiteurs GitHub, et le lien « release » du README.
-2. **Chrome Web Store** — compte dev (5 $ une fois), upload `vespry-<v>.zip`,
-   coller les métadonnées §3, soumettre. Review 2-7 j.
+2. **Chrome Web Store** — ✅ 1.1.1 soumise le 15/12/2026, publication
+   automatique à l'acceptation. ID `fmlkibelgdmndpeafnjkcijdohphjcpb`.
 3. **Microsoft Edge** — compte Partner Center (gratuit), **même zip**, logo
    300×300, justifications par permission, soumettre. Review 1-3 j.
 4. **Mozilla AMO** — compte dev (gratuit), upload du zip Firefox **+ zip
@@ -119,12 +119,11 @@ libellé de palier change dans `src/locales`.
   d'accueil du dépôt GitHub est passé de la page de dons à la fiche AMO, seule
   installation par un store à cette date ; il ira sur la fiche Chrome Web
   Store quand elle existera (la plupart des visiteurs sont sous Chromium).
-- `scripts/publier-stores.sh` (à écrire après la première acceptation dans
-  chaque store) : envoie le zip d'une version taguée aux trois stores par
-  leurs API, pour que chaque release Gitea parte en mise à jour sans geste
-  manuel.
-- Mettre en place l'upload automatisé CWS (API + OAuth) dans la CI une fois le
-  compte dev créé — cf. `chrome.md` § Mises à jour ultérieures.
+- **Versions suivantes** : `scripts/publier-stores.mjs` envoie les zips de
+  `release/<v>/` par les API de Firefox et de Chrome, après contrôle des
+  empreintes (commandes en tête du script). Firefox prouvé le 15/12/2026 avec
+  la 1.1.1 ; côté Chrome, seule la lecture d'état est prouvée (l'envoi est
+  impossible pendant un examen). Edge à ajouter quand le compte existera.
 
 ## 7. Vitrine GitHub — ✅ 2026-11-08
 

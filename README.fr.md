@@ -8,7 +8,7 @@
 
 <br/>
 
-[![Chrome Web Store](https://img.shields.io/badge/Chrome_Web_Store-bient%C3%B4t-7b6cf0?logo=googlechrome&logoColor=white)](#-installation)
+[![Chrome Web Store](https://img.shields.io/badge/Chrome_Web_Store-en_examen-7b6cf0?logo=googlechrome&logoColor=white)](#-installation)
 [![Microsoft Edge Add-ons](https://img.shields.io/badge/Edge_Add--ons-bient%C3%B4t-7b6cf0?logo=microsoftedge&logoColor=white)](#-installation)
 [![Firefox Add-ons](https://img.shields.io/amo/v/vespry-discord-export?label=Firefox%20Add-ons&color=7b6cf0&logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/fr/firefox/addon/vespry-discord-export/)
 <br/>
@@ -210,7 +210,7 @@ pourcentage sur l'icône. Un export interrompu reprend.
 | Type | extension de navigateur | appli desktop, ligne de commande | extension, appli web | appli desktop + script dans l'onglet Discord |
 | Reprise après interruption | ✅ | ❌ | ✅ | partielle |
 | Requêtes émises depuis ton onglet Discord | ✅ | ❌ | ❌ | ✅ lit ce que charge le client |
-| Rythme intégré, arrêt au premier refus de Discord | ✅ | ❌ relance | partiel | ❌ |
+| Rythme intégré, arrêt au premier refus de Discord | ✅ | attend puis relance | partiel | ❌ |
 | Export incrémental (nouveaux messages seulement) | ✅ automatique | manuel (`--after`) | manuel (plage de dates) | ✅ |
 | Plusieurs formats en un export | ✅ | ❌ | ❌ | — |
 | Formats | JSON, HTML, CSV, TXT | JSON, HTML, CSV, TXT | JSON, HTML, CSV, TXT | SQLite + visionneuse HTML |
@@ -224,16 +224,16 @@ pourcentage sur l'icône. Un export interrompu reprend.
 | Chiffrement zip AES-256 | ✅ | ❌ | ❌ | — |
 | Modèles de nom de fichier | ✅ | ✅ | ❌ | — |
 | Suppression en masse de messages | ✅ | ❌ | ✅ | — |
-| Langues de l'interface | 15 | 5 (appli), anglais (ligne de commande) | 2 | — |
+| Langues de l'interface | 15 | 5 (appli), anglais (ligne de commande) | 3 | — |
 | Gratuit | ✅ | ✅ | ✅ (options payantes) | ✅ |
 | Licence | MIT | MIT | code visible, tous droits réservés | MIT |
 | Télémétrie | aucune (signalement de format opt-in, désactivé) | aucune | aucune | — |
 
-<sub>Vérifié le 8 novembre 2026 sur DiscordChatExporter 2.48, Discrub 2.2.8 et
+<sub>Vérifié le 15 décembre 2026 sur DiscordChatExporter 2.48, Discrub 2.2.12 et
 Discord History Tracker v47.4, d'après leur documentation et leur code source.
 — : sans objet ou non vérifié. Les extensions freemium du Chrome Web Store ne
 sont pas dans le tableau : celles que nous avons regardées limitent la version
-gratuite (quota par jour, ou 50 à 100 messages) et appellent elles-mêmes l'API
+gratuite (quelques centaines de messages, ou un quota par jour) et appellent elles-mêmes l'API
 Discord avec ton jeton. Une erreur ? [Ouvre une issue](https://github.com/atelier-sam/vespry/issues).</sub>
 
 <br/>
@@ -243,8 +243,9 @@ Discord avec ton jeton. Une erreur ? [Ouvre une issue](https://github.com/atelie
 **Depuis les stores** (recommandé, mises à jour automatiques) :
 
 - **Firefox** (ordinateur et Android) : [Vespry sur Firefox Add-ons](https://addons.mozilla.org/fr/firefox/addon/vespry-discord-export/).
-- **Chrome Web Store** et **Microsoft Edge Add-ons** : en cours. Les badges du
-  haut y mèneront dès que chaque store aura validé Vespry.
+- **Chrome Web Store** : envoyé le 15 décembre 2026, en examen chez Google.
+  **Microsoft Edge Add-ons** : ensuite. Les badges du haut y mèneront dès que
+  chaque store aura validé Vespry.
 
 **À la main, en attendant** : télécharge la dernière
 [version publiée](https://github.com/atelier-sam/vespry/releases/latest).

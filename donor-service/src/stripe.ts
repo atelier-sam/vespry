@@ -46,6 +46,14 @@ export interface CheckoutParams {
    * Prime sur celle du projet.
    */
   returnUrl?: string;
+  /**
+   * Formulaire de paiement affiché DANS la page du site au lieu d'une
+   * redirection. Le paiement par carte s'y termine sans quitter la page ;
+   * `returnUrl` ne sert qu'aux moyens de paiement qui imposent un aller-retour.
+   */
+  embedded?: boolean;
+  /** Langue du formulaire embarqué (`fr`, `en`…). */
+  locale?: string;
 }
 
 /** Ajoute `donation=<état>` à l'adresse de retour d'un projet. */
@@ -69,7 +77,12 @@ export function checkoutSessionBody(p: CheckoutParams): string {
   const project = p.project ?? VESPRY;
   body.set('line_items[0][price_data][product_data][name]', project.label);
   const back = p.returnUrl ?? project.returnUrl;
-  if (back) {
+  if (p.embedded) {
+    body.set('ui_mode', 'embedded_page');
+    body.set('redirect_on_completion', 'if_required');
+    body.set('return_url', withDonationState(back ?? project.site ?? p.origin, 'ok'));
+    if (p.locale) body.set('locale', p.locale);
+  } else if (back) {
     // Page du client ou du projet : le donateur y revient, quel que soit `via`.
     body.set('success_url', withDonationState(back, 'ok'));
     body.set('cancel_url', withDonationState(back, 'cancel'));
@@ -90,8 +103,8 @@ export function checkoutSessionBody(p: CheckoutParams): string {
 }
 
 /**
- * Crée une session Stripe Checkout. Renvoie l'URL de paiement, ou null si
- * Stripe refuse la requête.
+ * Crée une session Stripe Checkout. Renvoie l'URL de paiement (page hébergée)
+ * ou le secret client (formulaire embarqué), ou null si Stripe refuse.
  */
 export async function createCheckoutSession(
   secretKey: string,
@@ -106,8 +119,9 @@ export async function createCheckoutSession(
     body: checkoutSessionBody(p),
   });
   if (!res.ok) return null;
-  const data = (await res.json()) as { url?: unknown };
-  return typeof data.url === 'string' ? data.url : null;
+  const data = (await res.json()) as { url?: unknown; client_secret?: unknown };
+  const value = p.embedded ? data.client_secret : data.url;
+  return typeof value === 'string' ? value : null;
 }
 
 /** Découpe l'en-tête `Stripe-Signature` : `t=...,v1=...`. */

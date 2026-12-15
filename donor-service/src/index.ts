@@ -4,7 +4,9 @@
  * Routes :
  *   GET  /donors           → flux public (DonorFeed), CORS ouvert, cache 60 s.
  *                            `?project=<id>` : mur d'un autre projet (défaut vespry).
- *   POST /checkout         → crée une session Stripe Checkout → { url }.
+ *   GET  /donate           → renvoie vers la page de soutien du site.
+ *   POST /checkout         → crée une session Stripe Checkout → { url },
+ *                            ou { clientSecret } avec `embedded: true`.
  *                            `project` (facultatif, liste fermée de projects.ts).
  *   POST /stripe/webhook   → ingestion Stripe (auth : signature HMAC).
  *   GET  /checkout/success → page de retour (don réussi).
@@ -23,8 +25,8 @@ import { parseKofi } from './kofi';
 import { cleanText, MAX_MESSAGE, MAX_NAME } from './moderation';
 import { DEFAULT_CENTS, donatePage, parseDonateForm, presetFromQuery } from './donate-page';
 import { cancelPage, successPage } from './pages';
-import { DEFAULT_PROJECT, resolveProject, resolveReturnUrl } from './projects';
-import { handleSchemaReport } from './schema-reports';
+import { DEFAULT_PROJECT, resolveProject, resolveReturnUrl, VESPRY } from './projects';
+import { handleSchemaReport, listReportedFields } from './schema-reports';
 import {
   createCheckoutSession,
   parseStripeEvent,
@@ -135,6 +137,8 @@ async function handleCheckout(req: Request, env: Env): Promise<Response> {
     isPublic?: unknown;
     project?: unknown;
     returnUrl?: unknown;
+    embedded?: unknown;
+    locale?: unknown;
   } | null;
   if (!parsed || !validAmount(parsed.amountCents)) {
     return json({ error: 'invalid amount' }, 400);
@@ -144,7 +148,8 @@ async function handleCheckout(req: Request, env: Env): Promise<Response> {
   const returnUrl = resolveReturnUrl(parsed.returnUrl);
   if (returnUrl === null) return json({ error: 'invalid returnUrl' }, 400);
   const isPublic = parsed.isPublic === true;
-  const url = await createCheckoutSession(env.STRIPE_SECRET_KEY, {
+  const embedded = parsed.embedded === true;
+  const result = await createCheckoutSession(env.STRIPE_SECRET_KEY, {
     amountCents: parsed.amountCents,
     // Coupé en longueur ici ; le filtre de modération s'applique au webhook.
     donorName:
@@ -159,9 +164,10 @@ async function handleCheckout(req: Request, env: Env): Promise<Response> {
     origin: new URL(req.url).origin,
     project,
     ...(returnUrl ? { returnUrl } : {}),
+    ...(embedded ? { embedded, locale: parsed.locale === 'fr' ? 'fr' : 'en' } : {}),
   });
-  if (!url) return json({ error: 'stripe error' }, 502);
-  return json({ url });
+  if (!result) return json({ error: 'stripe error' }, 502);
+  return json(embedded ? { clientSecret: result } : { url: result });
 }
 
 const HTML_HEADERS = { 'Content-Type': 'text/html; charset=utf-8' };
@@ -174,6 +180,21 @@ async function feedOrNull(env: Env): Promise<Awaited<ReturnType<typeof getFeed>>
   } catch {
     return null;
   }
+}
+
+/**
+ * Page de soutien du site : la seule page de don depuis le 15/12/2026. Les
+ * anciens liens (README, bouton Sponsor, versions installées) y arrivent avec
+ * leur montant. `?here=1` garde l'ancienne page, secours si le site tombe.
+ */
+export function siteSupportUrl(req: Request): string | null {
+  const from = new URL(req.url);
+  if (from.searchParams.has('here')) return null;
+  const fr = /^\s*fr\b/i.test(req.headers.get('Accept-Language') ?? '');
+  const to = new URL(fr ? '/fr/soutenir/' : '/support/', VESPRY.site);
+  const amount = from.searchParams.get('amount');
+  if (amount && /^\d{1,4}$/.test(amount)) to.searchParams.set('amount', amount);
+  return to.toString();
 }
 
 /** `GET /donate` : page de don publique (lien du README et bouton Sponsor de GitHub). */
@@ -282,7 +303,12 @@ export default {
       Object.entries(CORS).forEach(([k, v]) => res.headers.set(k, v));
       return res;
     }
+    if (req.method === 'GET' && pathname === '/schema-reports') {
+      return listReportedFields(env);
+    }
     if (req.method === 'GET' && pathname === '/donate') {
+      const site = siteSupportUrl(req);
+      if (site) return Response.redirect(site, 302);
       return handleDonatePage(req, env);
     }
     if (req.method === 'POST' && pathname === '/donate') {

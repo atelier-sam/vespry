@@ -124,8 +124,16 @@ describe('donatePage', () => {
 });
 
 describe('worker — routes /donate', () => {
-  it('GET /donate : page HTML, même si le mur est en panne', async () => {
-    const res = await worker.fetch(req('https://x.test/donate?amount=3'), env());
+  it('GET /donate : mène à la page de soutien du site, dans la langue, montant gardé', async () => {
+    const fr = await worker.fetch(req('https://x.test/donate?amount=3', undefined, 'fr-FR,fr;q=0.9'), env());
+    expect(fr.status).toBe(302);
+    expect(fr.headers.get('Location')).toBe('https://vespry.atelier-sam.fr/fr/soutenir/?amount=3');
+    const en = await worker.fetch(req('https://x.test/donate?amount=<b>'), env());
+    expect(en.headers.get('Location')).toBe('https://vespry.atelier-sam.fr/support/');
+  });
+
+  it('GET /donate?here=1 : ancienne page de secours, même si le mur est en panne', async () => {
+    const res = await worker.fetch(req('https://x.test/donate?here=1&amount=3'), env());
     expect(res.status).toBe(200);
     expect(res.headers.get('Content-Type')).toContain('text/html');
     expect(await res.text()).toMatch(/value="300" data-label="€3" checked/);
@@ -169,6 +177,41 @@ describe('worker — routes /donate', () => {
       env({ STRIPE_SECRET_KEY: undefined }),
     );
     expect(res.status).toBe(503);
+  });
+});
+
+describe('paiement dans la page du site', () => {
+  const post = (body: unknown) => worker.fetch(req('https://x.test/checkout', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  }), env());
+  const site = 'https://vespry.atelier-sam.fr/fr/soutenir/';
+
+  it('rend le secret client, sans adresse de redirection', async () => {
+    const stripe = vi.fn(async () => new Response(JSON.stringify({ url: null, client_secret: 'cs_test_secret_1' })));
+    vi.stubGlobal('fetch', stripe);
+    const res = await post({ amountCents: 500, embedded: true, locale: 'fr', returnUrl: site });
+    expect(await res.json()).toEqual({ clientSecret: 'cs_test_secret_1' });
+    const body = new URLSearchParams(String((stripe.mock.calls[0] as unknown as [string, RequestInit])[1].body));
+    expect(body.get('ui_mode')).toBe('embedded_page');
+    expect(body.get('redirect_on_completion')).toBe('if_required');
+    expect(body.get('return_url')).toBe(`${site}?donation=ok`);
+    expect(body.get('locale')).toBe('fr');
+    // Stripe refuse ces deux champs avec un formulaire embarqué.
+    expect(body.has('success_url')).toBe(false);
+    expect(body.has('cancel_url')).toBe(false);
+  });
+
+  it('contrôle positif : sans `embedded`, l\'extension reçoit toujours une adresse', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ url: 'https://checkout.stripe.com/x' }))));
+    expect(await (await post({ amountCents: 500 })).json()).toEqual({ url: 'https://checkout.stripe.com/x' });
+  });
+
+  it('retour vers un autre site : refusé', async () => {
+    const stripe = vi.fn();
+    vi.stubGlobal('fetch', stripe);
+    const res = await post({ amountCents: 500, embedded: true, returnUrl: 'https://evil.example/' });
+    expect(res.status).toBe(400);
+    expect(stripe).not.toHaveBeenCalled();
   });
 });
 

@@ -47,7 +47,7 @@ describe('resolveProject', () => {
   });
 
   it('projet inscrit : accepté avec son libellé', () => {
-    expect(resolveProject('vespry')).toEqual({ id: 'vespry', label: 'Soutien à Vespry' });
+    expect(resolveProject('vespry')).toEqual({ id: 'vespry', label: 'Soutien à Vespry', site: 'https://vespry.atelier-sam.fr/' });
   });
 
   it('inconnu, mauvais type ou clé héritée de l\'objet : refusé', () => {
@@ -99,7 +99,7 @@ describe('page de retour demandée par le client', () => {
   });
 
   it('origines permises = celles des projets inscrits, et seulement elles', () => {
-    expect([...returnOrigins()]).toEqual(['https://code.atelier-sam.fr']);
+    expect([...returnOrigins()]).toEqual(['https://vespry.atelier-sam.fr', 'https://code.atelier-sam.fr']);
   });
 
   it('sur l\'établi : acceptée, chemin, requête et fragment gardés', () => {

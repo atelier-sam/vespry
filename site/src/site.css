@@ -93,14 +93,14 @@ b, strong { font-weight: 600; }
 .demo__bar { display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 20px; background: var(--night); font-size: 16px; }
 .pill { font: 600 13px/1 var(--mono); padding: 6px 8px; background: #3a2f63; color: var(--rim); }
 [data-state="done"] .pill { background: #1f4a3a; color: var(--green); }
-.demo__body { display: grid; grid-template-columns: 208px 1fr; height: 276px; }
+.demo__body { display: grid; grid-template-columns: 208px 1fr; height: 280px; } /* 12 lignes de 22 px + 16 : aucune ligne coupée en haut */
 .demo__channels { background: var(--alt); padding: 16px; display: grid; align-content: start; gap: 18px; }
 .demo__channels li { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; font-size: 15px; line-height: 1.3; color: var(--soft); }
 .demo__channels b { font: 400 13px/1.5 var(--mono); }
 .demo__channels [data-on="now"] { color: var(--text); } .demo__channels [data-on="done"] b { color: var(--green); }
 .demo__channels i { grid-column: 1 / -1; height: 4px; background: var(--bg); overflow: hidden; }
 .demo__channels i::after { content: ""; display: block; height: 100%; background: var(--rim); transform: scaleX(var(--p, 1)); transform-origin: 0 0; }
-.demo__log { overflow: hidden; padding: 16px 20px; display: flex; align-items: flex-end; font: 400 14px/1.6 var(--mono); color: var(--soft); }
+.demo__log { overflow: hidden; padding: 0 20px 16px; display: flex; align-items: flex-end; font: 400 14px/22px var(--mono); color: var(--soft); }
 .demo__log li { white-space: nowrap; } .demo__log .ok { color: var(--green); } .demo__log .info { color: var(--beak); }
 .demo__foot { padding: 16px 20px 18px; background: var(--night); }
 /* Avancement en cases : le remplissage avance par blocs entiers. */
@@ -131,7 +131,7 @@ b, strong { font-weight: 600; }
 .zip__view { min-width: 0; padding: 24px 32px 32px; }
 .zip__view [role="tabpanel"] + [role="tabpanel"] { margin-top: 32px; } .js .zip__view [role="tabpanel"] { margin: 0; }
 .zip__note { margin-bottom: 20px; }
-.file { height: 440px; overflow: auto; background: var(--night); }
+.file { height: 528px; overflow: auto; background: var(--night); }
 .js .file { animation: load 320ms steps(11); } /* le fichier s'affiche ligne à ligne, comme un vieux terminal */
 @keyframes load { from { clip-path: inset(0 0 100%); } }
 .page { padding: 28px 32px; } .page > strong { font-size: 24px; } .page > p { font-size: 15px; color: var(--soft); margin-bottom: 20px; }
@@ -203,7 +203,7 @@ b, strong { font-weight: 600; }
   .nav__bar { gap: 8px; height: 64px; } .nav__actions { margin-left: auto; } .nav__toggle { display: block; }
   .nav__links { display: none; position: absolute; inset: 64px 0 auto; padding: 12px 20px 24px; background: var(--night); flex-direction: column; } .menu-open .nav__links { display: flex; } .nav__links a { min-height: 56px; padding: 0; font-size: 20px; color: var(--text); border-top: 1px solid var(--line); }
   .hero { padding: 32px 0 110px; } .hero__lead { font-size: 19px; }
-  .demo__body { grid-template-columns: minmax(0, 1fr); height: auto; } .demo__channels { grid-template-columns: 1fr 1fr; gap: 12px 20px; } .demo__log { height: 176px; font-size: 13px; } .demo__perch { right: 20px; } .demo__ctl { flex-wrap: wrap; } .demo__ctl p { margin: 0; width: 100%; }
+  .demo__body { grid-template-columns: minmax(0, 1fr); height: auto; } .demo__channels { grid-template-columns: 1fr 1fr; gap: 12px 20px; } .demo__log { height: 176px; font-size: 13px; line-height: 20px; } .demo__perch { right: 20px; } .demo__ctl { flex-wrap: wrap; } .demo__ctl p { margin: 0; width: 100%; }
   .demo__dead strong { font-size: 40px; }
   .zip__box { grid-template-columns: minmax(0, 1fr); } .tree { padding: 16px; } .zip__view { padding: 20px 16px 16px; } .file { height: 320px; } .file pre { font-size: 13px; padding: 16px; } .page { padding: 20px 16px; }
   /* La capture entière serait illisible à cette largeur : on cadre la liste des salons et l'aperçu. */

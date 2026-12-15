@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { codeBlockBody, renderInlineHtml } from './markdown';
+import { codeBlockBody, renderInlineHtml, stripMarks } from './markdown';
 
 const MENTIONS = { user: '@member', role: '@role', channel: '#channel' };
 
@@ -24,5 +24,15 @@ describe('blocs de code', () => {
   });
   it('contrôle positif : sans langue, le bloc est rendu tel quel', () => {
     expect(renderInlineHtml('```\nline 1\nline 2```', MENTIONS)).toContain('<pre>line 1\nline 2</pre>');
+  });
+});
+
+describe('extrait d\'un message cité', () => {
+  it('retire les marques de mise en forme, garde le texte', () => {
+    expect(stripMarks('Première image du **niveau de la forêt** et `seed`')).toBe('Première image du niveau de la forêt et seed');
+    expect(stripMarks('un *mot* penché')).toBe('un mot penché');
+  });
+  it('ne touche pas aux noms à tirets bas', () => {
+    expect(stripMarks('voir mon_fichier_final.png')).toBe('voir mon_fichier_final.png');
   });
 });

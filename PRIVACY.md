@@ -1,6 +1,6 @@
 # Politique de confidentialité — Vespry
 
-**Dernière mise à jour : 15 décembre 2026** (version 1.1.1).
+**Dernière mise à jour : 15 décembre 2026** (version 1.2.0).
 English version: [PRIVACY.en.md](PRIVACY.en.md).
 
 Vespry est une extension de navigateur (Chrome, Edge, Firefox) qui exporte
@@ -60,7 +60,9 @@ Vespry ne transmet ton jeton à aucun serveur.
 
 ### 2. Stripe (seulement si tu fais un don)
 
-Le bouton **Soutenir Vespry** ouvre une page de paiement Stripe Checkout.
+Le bouton **Soutenir Vespry** ouvre une page de paiement Stripe Checkout. Sur
+le site, le formulaire de Stripe s'affiche dans la page de soutien ; son script
+n'est chargé qu'au moment où tu cliques sur « Donner ».
 Vespry ne voit jamais ta carte : Stripe la collecte directement. Si tu ne
 donnes pas, rien n'est envoyé à Stripe. Politique de Stripe :
 https://stripe.com/fr/privacy
@@ -78,15 +80,15 @@ envoyé au service Vespry contient strictement :
 {
   "version": "1.1.0",
   "locale": "fr-FR",
-  "fields": ["message.voice_notes_v2", "..."]
+  "fields": ["voice_notes_v2", "..."]
 }
 ```
 
 **Jamais envoyé** : le jeton, un contenu de message, un identifiant
 d'utilisateur, de serveur ou de salon, un nom, un identifiant
-d'installation. Le service n'enregistre pas ton adresse IP ; il ouvre une
-issue GitHub publique par nouvelle combinaison de champs, pour prioriser les
-mises à jour. Code : `src/engine/schema-report.ts` (extension) et
+d'installation. Le service n'enregistre pas ton adresse IP. Il publie la liste
+des noms de champs signalés, et un ticket GitHub public s'ouvre pour les
+nouveaux, pour prioriser les mises à jour. Code : `src/engine/schema-report.ts` (extension) et
 `donor-service/src/schema-reports.ts` (service).
 
 ### 4. Mur des soutiens et crédits

@@ -53,6 +53,8 @@ export interface RawChannel {
   parent_id?: Snowflake | null;
   position?: number;
   guild_id?: Snowflake;
+  /** Fils : nombre de messages annoncé par Discord. */
+  message_count?: number;
   /** Présent sur les DM / group DM. */
   recipients?: RawUser[];
   /**
@@ -122,6 +124,8 @@ export interface RawEmbed {
   thumbnail?: RawEmbedMedia;
   image?: RawEmbedMedia;
   video?: RawEmbedMedia;
+  /** Ajouté par Discord à l'automne 2026. */
+  audio?: RawEmbedMedia;
   author?: RawEmbedAuthor;
   footer?: RawEmbedFooter;
   fields?: RawEmbedField[];
@@ -176,6 +180,16 @@ export interface RawComponent {
   emoji?: { name?: string };
   /** Options pour les select menus statiques. */
   options?: { label: string; description?: string }[];
+  /** Composants V2 : texte (10), média (11), galerie (12), fichier (13). */
+  content?: string;
+  media?: RawEmbedMedia;
+  items?: { media?: RawEmbedMedia; description?: string }[];
+  file?: RawEmbedMedia;
+  name?: string;
+  /** Section (9) : image ou bouton posé à côté du texte. */
+  accessory?: RawComponent;
+  /** Conteneur (17) : couleur de la barre. */
+  accent_color?: number | null;
 }
 
 /** Une réponse à un sondage Discord (option proposée). */
@@ -220,6 +234,8 @@ export interface RawMessage {
   mention_everyone?: boolean;
   message_reference?: RawMessageReference;
   referenced_message?: RawMessage | null;
+  /** Message transféré : le contenu d'origine est ici, `content` est vide. */
+  message_snapshots?: { message: Partial<RawMessage> }[];
   sticker_items?: { id: Snowflake; name: string; format_type: number }[];
   /** Thread démarré depuis ce message — sert à découvrir les fils. */
   thread?: RawChannel;

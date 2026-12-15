@@ -62,15 +62,16 @@ describe('collectAssets', () => {
     expect(collectAssets(m, NONE)).toHaveLength(0);
   });
 
-  it('collecte les images et vidéos d\'embed', () => {
+  it('collecte les images, vidéos et audios d\'embed', () => {
     const m = msg({
       embeds: [
         { thumbnail: { url: 'https://cdn/e.png' } },
         { video: { url: 'https://cdn/v.mp4' } },
+        { audio: { url: 'https://cdn/a.mp3' } },
       ],
     });
     const got = collectAssets(m, ALL_MEDIA);
-    expect(got.map((a) => a.kind).sort()).toEqual(['image', 'video']);
+    expect(got.map((a) => a.kind).sort()).toEqual(['audio', 'image', 'video']);
   });
 
   it('collecte les stickers rasterisables comme images', () => {

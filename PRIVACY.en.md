@@ -1,6 +1,6 @@
 # Privacy policy — Vespry
 
-**Last updated: 15 December 2026** (version 1.1.1).
+**Last updated: 15 December 2026** (version 1.2.0).
 Version française : [PRIVACY.md](PRIVACY.md) (the French version prevails in
 case of discrepancy).
 
@@ -59,7 +59,9 @@ Vespry never sends your token to any server.
 
 ### 2. Stripe (only if you donate)
 
-The **Support Vespry** button opens a Stripe Checkout payment page. Vespry
+The **Support Vespry** button opens a Stripe Checkout payment page. On the
+website, Stripe's form appears inside the support page, and its script loads
+only when you click "Give". Vespry
 never sees your card: Stripe collects it directly. If you do not donate,
 nothing is sent to Stripe. Stripe's policy: https://stripe.com/privacy
 
@@ -76,14 +78,14 @@ strictly:
 {
   "version": "1.1.0",
   "locale": "en-US",
-  "fields": ["message.voice_notes_v2", "..."]
+  "fields": ["voice_notes_v2", "..."]
 }
 ```
 
 **Never sent**: the token, any message content, any user, server or channel
 identifier, any name, any installation identifier. The service does not
-store your IP address; it opens one public GitHub issue per new combination
-of fields, to prioritise updates. Code: `src/engine/schema-report.ts`
+store your IP address. It publishes the list of reported field names, and a
+public GitHub issue opens for the new ones, to prioritise updates. Code: `src/engine/schema-report.ts`
 (extension) and `donor-service/src/schema-reports.ts` (service).
 
 ### 4. Supporters wall and credits

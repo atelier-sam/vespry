@@ -175,6 +175,8 @@
   "exp.attachment": "anexo",
   "exp.sticker": "figurinha",
   "exp.embed": "embed",
+  "exp.forwarded": "encaminhado",
+  "exp.thread": "tópico",
   "exp.reactions": "reações",
   "exp.system_label": "sistema",
   "exp.system_message": "mensagem do sistema (tipo {n})",

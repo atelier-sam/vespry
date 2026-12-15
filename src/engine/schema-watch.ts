@@ -24,7 +24,9 @@ const KNOWN_MESSAGE_FIELDS = new Set<string>([
   // champs renvoyés par Discord qu'on stocke sans rien rendre dessus :
   'application_id', 'application', 'activity', 'interaction',
   'interaction_metadata', 'guild_id', 'member', 'role_subscription_data',
-  'resolved', 'position', 'nonce', 'message_snapshots',
+  'resolved', 'position', 'nonce', 'message_snapshots', 'actor',
+  'lobby_member', 'mention_channels', 'purchase_notification',
+  'shared_client_theme', 'stickers',
 ]);
 
 const seenUnknowns = new Set<string>();

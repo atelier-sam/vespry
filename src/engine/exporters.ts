@@ -19,8 +19,10 @@
  * Les exporteurs vivent dans un sous-dossier du zip (`html/`, `csv/`, `txt/`),
  * d'où le préfixe `../` vers les médias rangés à la racine.
  */
+import { ComponentType, componentMediaUrls, componentTexts, snapshotsOf } from './message-parts';
 import type {
   RawAttachment,
+  RawChannel,
   RawComponent,
   RawEmbed,
   RawMessage,
@@ -31,6 +33,7 @@ import type { MentionLabels, ResolvedMentions } from '../ui/markdown';
 import {
   humanize as humanizeMentions,
   renderInlineHtml,
+  stripMarks,
 } from '../ui/markdown';
 
 /** Construit la table des mentions résolues depuis `message.mentions[]`. */
@@ -48,12 +51,16 @@ function resolvedFrom(m: RawMessage): ResolvedMentions {
  * qui s'applique (les fichiers générés sont lus par lui-même).
  */
 export interface ExportLabels {
+  /** Langue des fichiers produits (attribut `lang`, dates longues, tailles). */
+  locale: string;
   messages: string;
   edited: string;
   replyTo: string;
   attachment: string;
   sticker: string;
   embed: string;
+  forwarded: string;
+  thread: string;
   reactions: string;
   systemLabel: string;
   /** Libellé d'un message système sans contenu, p.ex. « message système (type 7) ». */
@@ -85,16 +92,21 @@ export interface ExportContext {
   /** url d'origine → chemin du média dans le zip (`media/slug/fichier`). */
   urlToPath: Map<string, string>;
   labels: ExportLabels;
+  /** Identifiant d'un salon ou d'un fil → son fichier HTML, pour lier les fils. */
+  channelFiles?: Map<string, string>;
 }
 
 /** Libellés anglais — fallback minimal pour les tests qui n'instancient pas `t()`. */
 export const ENGLISH_LABELS: ExportLabels = {
+  locale: 'en',
   messages: 'messages',
   edited: 'edited',
   replyTo: 'in reply to',
   attachment: 'attachment',
   sticker: 'sticker',
   embed: 'embed',
+  forwarded: 'forwarded',
+  thread: 'thread',
   reactions: 'reactions',
   systemLabel: 'system',
   systemMessage: (type) => `system message (type ${type})`,
@@ -126,6 +138,27 @@ function fmtDate(iso: string): string {
   );
 }
 
+/** Jour d'un message, pour les séparateurs : même fuseau que `fmtDate`. */
+function dayKey(iso: string): string {
+  return fmtDate(iso).slice(0, 10);
+}
+
+/** Date longue d'un séparateur de jour (« 20 mai 2026 »). */
+function fmtDay(iso: string, locale: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(d);
+}
+
+/** Taille lisible d'un fichier (« 2,4 Mo »). Vide si Discord ne la donne pas. */
+function fmtSize(bytes: number | undefined, locale: string): string {
+  if (!bytes || bytes < 0) return '';
+  const [value, unit] = bytes < 1_000_000
+    ? [bytes / 1000, 'kilobyte'] as const
+    : [bytes / 1_000_000, 'megabyte'] as const;
+  return new Intl.NumberFormat(locale, { style: 'unit', unit, maximumFractionDigits: 1 }).format(value);
+}
+
 /** Nom affichable d'un auteur. */
 function authorName(m: RawMessage): string {
   return m.author.global_name ?? m.author.username;
@@ -137,11 +170,12 @@ function isEdited(m: RawMessage): boolean {
 }
 
 /**
- * Type Discord de message « normal » : 0 = standard, 19 = réponse.
+ * Types Discord d'un message « normal » : 0 = standard, 19 = réponse,
+ * 20 et 23 = réponse d'une application à une commande ou à un menu.
  * Tout le reste (arrivée de membre, boost, épinglage…) est un message système.
  */
 function isSystem(m: RawMessage): boolean {
-  return m.type !== 0 && m.type !== 19;
+  return ![0, 19, 20, 23].includes(m.type);
 }
 
 /**
@@ -149,8 +183,8 @@ function isSystem(m: RawMessage): boolean {
  * partagé `ui/markdown` pour que mentions et i18n soient cohérentes entre
  * l'aperçu de l'extension et les fichiers exportés.
  */
-function humanize(text: string, mentions: MentionLabels): string {
-  return humanizeMentions(text, mentions);
+function humanize(text: string, mentions: MentionLabels, from?: RawMessage): string {
+  return humanizeMentions(text, mentions, from && resolvedFrom(from));
 }
 
 /** Résumé d'une réaction : `:emoji: ×N`. */
@@ -159,7 +193,7 @@ function reactionText(r: RawReaction): string {
 }
 
 /** URL CDN d'un sticker selon son format (3 = Lottie, non affichable). */
-function stickerUrl(id: string, formatType: number): string | null {
+export function stickerUrl(id: string, formatType: number): string | null {
   if (formatType === 3) return null;
   return `https://media.discordapp.net/stickers/${id}.${formatType === 4 ? 'gif' : 'png'}`;
 }
@@ -177,7 +211,7 @@ export function toTxt(ctx: ExportContext, messages: RawMessage[]): string {
   ];
   for (const m of messages) {
     if (isSystem(m)) {
-      out.push(`--- [${L.systemLabel}] ${humanize(m.content, L.mentions) || L.systemMessage(m.type)} ---`, '');
+      out.push(`--- [${L.systemLabel}] ${humanize(m.content, L.mentions, m) || L.systemMessage(m.type)} ---`, '');
       continue;
     }
     const edited = isEdited(m) ? ` (${L.edited})` : '';
@@ -185,60 +219,93 @@ export function toTxt(ctx: ExportContext, messages: RawMessage[]): string {
     // Message cité en réponse.
     const ref = m.referenced_message;
     if (ref) {
-      const snippet = humanize(ref.content, L.mentions).split('\n')[0] ?? '';
+      const snippet = replySnippet(ref, L.mentions).split('\n')[0] ?? '';
       out.push(`  ↪ ${L.replyTo} ${authorName(ref)} : ${snippet.slice(0, 80)}`);
     }
-    if (m.content.trim()) {
-      for (const line of humanize(m.content, L.mentions).split('\n')) out.push(line);
+    out.push(...txtBody(m, ctx));
+    for (const snapshot of snapshotsOf(m)) {
+      out.push(`  ↗ ${L.forwarded} :`, ...txtBody(snapshot, ctx).map((line) => `  ${line}`));
     }
-    for (const a of m.attachments) {
-      const local = mediaHref(a.url, ctx.urlToPath);
-      // Sam (2026-05-19) : précise le TYPE d'attachment dans le TXT
-      // (image/video/audio/file) au lieu d'un uniforme « attachment ».
-      const ct = a.content_type ?? '';
-      const ext = a.url;
-      let typeLabel = L.attachment;
-      if (ct.startsWith('image/') || /\.(png|jpe?g|gif|webp|avif)(\?|$)/i.test(ext)) {
-        typeLabel = 'image';
-      } else if (ct.startsWith('video/') || /\.(mp4|mov|webm|mkv|m4v)(\?|$)/i.test(ext)) {
-        typeLabel = 'video';
-      } else if (ct.startsWith('audio/') || /\.(mp3|ogg|oga|wav|m4a|flac|opus)(\?|$)/i.test(ext)) {
-        typeLabel = 'audio';
-      } else {
-        typeLabel = 'file';
-      }
-      out.push(`  [${typeLabel} : ${a.filename}${local ? ` → ${local}` : ''}]`);
-    }
-    for (const s of m.sticker_items ?? []) {
-      out.push(`  [${L.sticker} : ${s.name}]`);
-    }
-    for (const e of m.embeds) {
-      if (e.title || e.description) {
-        out.push(`  [${L.embed} : ${humanize(e.title ?? e.description ?? '', L.mentions)}]`);
-      }
-    }
-    if (m.poll) {
-      const counts = pollCountByAnswerId(m.poll);
-      out.push(`  [${L.poll}] ${m.poll.question.text ?? ''}`);
-      for (const a of m.poll.answers) {
-        const c = counts.get(a.answer_id);
-        const v = c !== undefined ? ` (${L.pollVotes(c)})` : '';
-        out.push(`    - ${a.poll_media.text ?? ''}${v}`);
-      }
-    }
-    for (const c of flattenComponents(m.components ?? [])) {
-      if (c.type === 2) {
-        out.push(`  [bouton: ${(c.emoji?.name ? c.emoji.name + ' ' : '') + (c.label ?? '')}]`);
-      } else {
-        out.push(`  [menu: ${c.placeholder ?? ''}]`);
-      }
-    }
+    if (m.thread?.name) out.push(`  [${L.thread} : ${threadText(m.thread, L)}]`);
     if (m.reactions && m.reactions.length > 0) {
       out.push(`  [${L.reactions} : ${m.reactions.map(reactionText).join('  ')}]`);
     }
     out.push('');
   }
   return out.join('\n');
+}
+
+/** Résumé d'un fil : nom et nombre de messages. */
+function threadText(thread: RawChannel, L: ExportLabels): string {
+  const count = thread.message_count;
+  return `${thread.name ?? ''}${count ? ` (${count} ${L.messages})` : ''}`;
+}
+
+/** Extrait d'un message cité ; sans texte, le nom de son premier fichier. */
+function replySnippet(ref: RawMessage, mentions: MentionLabels): string {
+  const text = [ref, ...snapshotsOf(ref)].map((m) => stripMarks(humanize(m.content, mentions, m))).join(' ').trim();
+  const file = ref.attachments[0]?.filename ?? ref.sticker_items?.[0]?.name;
+  return text || (file ? `📎 ${file}` : '');
+}
+
+/** Corps d'un message en texte : contenu, fichiers, embeds, sondage, composants. */
+function txtBody(m: RawMessage, ctx: ExportContext): string[] {
+  const L = ctx.labels;
+  const out: string[] = [];
+  if (m.content.trim()) {
+    for (const line of humanize(m.content, L.mentions, m).split('\n')) out.push(line);
+  }
+  for (const a of m.attachments) {
+    const local = mediaHref(a.url, ctx.urlToPath);
+    // Sam (2026-05-19) : précise le TYPE d'attachment dans le TXT
+    // (image/video/audio/file) au lieu d'un uniforme « attachment ».
+    const ct = a.content_type ?? '';
+    const ext = a.url;
+    let typeLabel = L.attachment;
+    if (ct.startsWith('image/') || /\.(png|jpe?g|gif|webp|avif)(\?|$)/i.test(ext)) {
+      typeLabel = 'image';
+    } else if (ct.startsWith('video/') || /\.(mp4|mov|webm|mkv|m4v)(\?|$)/i.test(ext)) {
+      typeLabel = 'video';
+    } else if (ct.startsWith('audio/') || /\.(mp3|ogg|oga|wav|m4a|flac|opus)(\?|$)/i.test(ext)) {
+      typeLabel = 'audio';
+    } else {
+      typeLabel = 'file';
+    }
+    // Sans copie locale, le lien d'origine : le lecteur doit toujours
+    // pouvoir retrouver le fichier, pas seulement son nom.
+    out.push(`  [${typeLabel} : ${a.filename} → ${local ?? a.url}]`);
+  }
+  for (const s of m.sticker_items ?? []) {
+    const cdn = stickerUrl(s.id, s.format_type);
+    out.push(`  [${L.sticker} : ${s.name}${cdn ? ` → ${mediaOrCdn(cdn, ctx.urlToPath)}` : ''}]`);
+  }
+  for (const e of m.embeds) {
+    if (e.title || e.description) {
+      out.push(`  [${L.embed} : ${humanize(e.title ?? e.description ?? '', L.mentions)}${e.url ? ` → ${e.url}` : ''}]`);
+    }
+    const img = e.image?.url ?? e.thumbnail?.url;
+    if (img) out.push(`  [image → ${mediaOrCdn(img, ctx.urlToPath)}]`);
+    if (e.audio?.url) out.push(`  [audio → ${mediaOrCdn(e.audio.url, ctx.urlToPath)}]`);
+  }
+  if (m.poll) {
+    const counts = pollCountByAnswerId(m.poll);
+    out.push(`  [${L.poll}] ${m.poll.question.text ?? ''}`);
+    for (const a of m.poll.answers) {
+      const c = counts.get(a.answer_id);
+      const v = c !== undefined ? ` (${L.pollVotes(c)})` : '';
+      out.push(`    - ${a.poll_media.text ?? ''}${v}`);
+    }
+  }
+  for (const text of componentTexts(m.components)) out.push(...humanize(text, L.mentions).split('\n'));
+  for (const url of componentMediaUrls(m.components)) out.push(`  [${L.attachment} → ${mediaOrCdn(url, ctx.urlToPath)}]`);
+  for (const c of flattenComponents(m.components ?? [])) {
+    if (c.type === 2) {
+      out.push(`  [bouton: ${(c.emoji?.name ? c.emoji.name + ' ' : '') + (c.label ?? '')}]`);
+    } else {
+      out.push(`  [menu: ${c.placeholder ?? ''}]`);
+    }
+  }
+  return out;
 }
 
 // ─────────────────────────────── CSV ───────────────────────────────
@@ -249,11 +316,31 @@ function csvCell(value: string): string {
   return value;
 }
 
-/** Liste des pièces jointes pour une cellule CSV. */
+/**
+ * Tous les fichiers d'un message pour une cellule CSV : pièces jointes,
+ * stickers, images d'aperçu. Chemin dans le zip, sinon lien d'origine.
+ */
 function attachmentsCell(m: RawMessage, urlToPath: Map<string, string>): string {
-  return m.attachments
-    .map((a) => mediaHref(a.url, urlToPath) ?? a.filename)
-    .join(' | ');
+  const urls = [m, ...snapshotsOf(m)].flatMap((x) => messageFileUrls(x));
+  return urls.map((u) => mediaOrCdn(u, urlToPath)).join(' | ');
+}
+
+/** Adresses des fichiers visibles d'un message (avatars et emojis exclus). */
+function messageFileUrls(m: RawMessage): string[] {
+  return [
+    ...m.attachments.map((a) => a.url),
+    ...(m.sticker_items ?? []).map((s) => stickerUrl(s.id, s.format_type)),
+    ...m.embeds.flatMap((e) => [e.image?.url ?? e.thumbnail?.url, e.audio?.url]),
+    ...componentMediaUrls(m.components),
+  ].filter((u): u is string => Boolean(u));
+}
+
+/** Tout le texte d'un message : le sien, ses composants, ce qu'il transfère. */
+function messageText(m: RawMessage, L: ExportLabels): string {
+  const own = (x: RawMessage): string => [x.content, ...componentTexts(x.components)]
+    .filter((s) => s.trim()).map((s) => humanize(s, L.mentions, x)).join('\n');
+  return [own(m), ...snapshotsOf(m).map((x) => `↗ ${L.forwarded} : ${own(x)}`)]
+    .filter(Boolean).join('\n');
 }
 
 /**
@@ -262,32 +349,11 @@ function attachmentsCell(m: RawMessage, urlToPath: Map<string, string>): string 
  * réactions, et un indicateur « édité ».
  */
 export function toCsv(ctx: ExportContext, messages: RawMessage[]): string {
-  // Colonnes : ID + nom + type du salon en tête pour que la concaténation
-  // multi-salons reste exploitable (filtres / TCD Excel). `Edited` distinct
-  // de Date (Vespry est seul à le distinguer vs DCE/Discrub).
-  const header = [
-    'ChannelID', 'Channel', 'ChannelType',
-    'AuthorID', 'Author', 'Date', 'Edited', 'Content', 'Attachments', 'Reactions',
-  ];
-  const rows = [header.join(',')];
-  for (const m of messages) {
-    rows.push([
-      csvCell(ctx.channel.id),
-      csvCell(ctx.channel.name),
-      csvCell(String(ctx.channel.type)),
-      csvCell(m.author.id),
-      csvCell(authorName(m)),
-      csvCell(m.timestamp),
-      csvCell(isEdited(m) ? 'yes' : ''),
-      csvCell(humanize(m.content, ctx.labels.mentions)),
-      csvCell(attachmentsCell(m, ctx.urlToPath)),
-      csvCell((m.reactions ?? []).map(reactionText).join(' ')),
-    ].join(','));
-  }
+  const rows = messages.map((m) => csvMessage(ctx, m)).join('');
   // BOM UTF-8 (`﻿`) en tête : sans lui, Excel sous Windows interprète
   // le fichier en latin-1 et casse accents/emojis. Aucun coût côté Numbers,
   // LibreOffice, Google Sheets, awk/grep (BOM ignoré ou stripé).
-  return `﻿${rows.join('\r\n')}\r\n`;
+  return `\uFEFF${csvHeader()}${rows}`;
 }
 
 // ─────────────────────────────── HTML ───────────────────────────────
@@ -367,8 +433,13 @@ function avatarChip(m: RawMessage, urlToPath?: Map<string, string>): string {
 }
 
 /** Une pièce jointe en HTML : image / vidéo / audio inline, sinon lien. */
-function renderAttachment(a: RawAttachment, urlToPath: Map<string, string>): string {
+function renderAttachment(a: RawAttachment, urlToPath: Map<string, string>, locale: string): string {
   const href = mediaOrCdn(a.url, urlToPath);
+  // Fichier du zip : lire sa première image ne coûte rien. Lien distant :
+  // on n'appelle pas le réseau avant un clic.
+  const preload = urlToPath.has(a.url) ? 'metadata' : 'none';
+  const size = fmtSize(a.size, locale);
+  const meta = size ? ` <span class="att-size">${esc(size)}</span>` : '';
   const ct = a.content_type ?? '';
   const isImage = ct.startsWith('image/')
     || /\.(png|jpe?g|gif|webp|avif)(\?|$)/i.test(a.url);
@@ -383,7 +454,7 @@ function renderAttachment(a: RawAttachment, urlToPath: Map<string, string>): str
     || /\.(mp4|mov|webm|mkv|m4v)(\?|$)/i.test(a.url);
   if (isVideo) {
     const type = ct || 'video/mp4';
-    return `<video class="att-video" controls preload="none">`
+    return `<video class="att-video" controls preload="${preload}">`
       + `<source src="${esc(href)}" type="${esc(type)}">`
       + `<a href="${esc(href)}">📎 ${esc(a.filename)}</a></video>`;
   }
@@ -391,11 +462,35 @@ function renderAttachment(a: RawAttachment, urlToPath: Map<string, string>): str
     || /\.(mp3|ogg|oga|wav|m4a|flac|opus)(\?|$)/i.test(a.url);
   if (isAudio) {
     const type = ct || 'audio/mpeg';
-    return `<audio class="att-audio" controls preload="none">`
+    return `<div class="att-voice">${renderWaveform(a)}<audio class="att-audio" controls preload="${preload}">`
       + `<source src="${esc(href)}" type="${esc(type)}">`
-      + `<a href="${esc(href)}">📎 ${esc(a.filename)}</a></audio>`;
+      + `</audio><a href="${esc(href)}">${esc(a.filename)}</a>${meta}</div>`;
   }
-  return `<a class="att-file" href="${esc(href)}">📎 ${esc(a.filename)}</a>`;
+  return `<a class="att-file" href="${esc(href)}">📎 ${esc(a.filename)}${meta}</a>`;
+}
+
+/**
+ * Forme d'onde d'un message vocal. Discord l'envoie en base64, un octet par
+ * barre ; on la regroupe en 48 barres, comme à l'écran.
+ */
+function renderWaveform(a: RawAttachment): string {
+  if (!a.waveform) return '';
+  let bytes: number[];
+  try {
+    bytes = Array.from(atob(a.waveform), (c) => c.charCodeAt(0));
+  } catch {
+    return ''; // valeur illisible : le lecteur audio reste là
+  }
+  if (bytes.length === 0) return '';
+  const bars = Math.min(48, bytes.length);
+  const rects = Array.from({ length: bars }, (_, i) => {
+    const slice = bytes.slice(Math.floor((i * bytes.length) / bars), Math.floor(((i + 1) * bytes.length) / bars));
+    const h = Math.max(2, Math.round((Math.max(...slice) / 255) * 28));
+    return `<rect x="${i * 5}" y="${(30 - h) / 2}" width="3" height="${h}" rx="1.5"/>`;
+  }).join('');
+  const secs = Math.round(a.duration_secs ?? 0);
+  const time = secs ? `<span>${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}</span>` : '';
+  return `<div class="wave"><svg viewBox="0 0 ${bars * 5} 30" width="${bars * 5}" height="30" aria-hidden="true">${rects}</svg>${time}</div>`;
 }
 
 /** Un sticker en HTML (Lottie ignoré, faute d'image statique). */
@@ -448,6 +543,9 @@ function renderEmbed(
   if (img) {
     parts.push(`<img class="embed-img" src="${esc(mediaOrCdn(img, urlToPath))}" alt="" loading="lazy">`);
   }
+  if (e.audio?.url) {
+    parts.push(`<audio class="att-audio" controls preload="none" src="${esc(mediaOrCdn(e.audio.url, urlToPath))}"></audio>`);
+  }
   if (e.footer?.text) {
     parts.push(`<div class="embed-footer">${esc(e.footer.text)}</div>`);
   }
@@ -461,7 +559,7 @@ function renderReply(
   mentions: MentionLabels,
   forwarded: boolean,
 ): string {
-  const snippet = humanize(ref.content, mentions).replace(/\n/g, ' ').slice(0, 200);
+  const snippet = replySnippet(ref, mentions).replace(/\n/g, ' ').slice(0, 200);
   const cls = forwarded ? 'reply forward' : 'reply';
   const arrow = forwarded ? '↗' : '↪';
   return (
@@ -509,8 +607,9 @@ function flattenComponents(components: RawComponent[]): RawComponent[] {
   const out: RawComponent[] = [];
   const walk = (list: RawComponent[]): void => {
     for (const c of list) {
-      if (c.type === 1 && c.components) walk(c.components);
-      else if (c.type === 2 || (c.type >= 3 && c.type <= 8)) out.push(c);
+      if (c.components) walk(c.components);
+      if (c.accessory) walk([c.accessory]);
+      if (c.type === 2 || (c.type >= 3 && c.type <= 8)) out.push(c);
     }
   };
   walk(components);
@@ -537,12 +636,42 @@ function renderComponent(c: RawComponent): string {
   return `<span class="comp-menu-label">▾ ${ph || '·'}</span>`;
 }
 
+/** Rend un composant V2 (conteneur, texte, galerie…) ou un bouton / menu. */
+function renderComponentTree(c: RawComponent, ctx: ExportContext): string {
+  const inner = (): string => (c.components ?? []).map((x) => renderComponentTree(x, ctx)).join('');
+  const image = (url: string | undefined): string => (url && /^https?:/i.test(url)
+    ? `<img class="att-img" src="${esc(mediaOrCdn(url, ctx.urlToPath))}" alt="" loading="lazy">` : '');
+  switch (c.type) {
+    case ComponentType.ActionRow:
+      return `<div class="components">${inner()}</div>`;
+    case ComponentType.Section:
+      return `<div class="comp-section"><div>${inner()}</div>${c.accessory ? renderComponentTree(c.accessory, ctx) : ''}</div>`;
+    case ComponentType.TextDisplay:
+      return `<div class="content">${renderContent(c.content ?? '', ctx.labels.mentions, undefined, ctx.urlToPath)}</div>`;
+    case ComponentType.Thumbnail:
+      return image(c.media?.url);
+    case ComponentType.MediaGallery:
+      return `<div class="gallery">${(c.items ?? []).map((i) => image(i.media?.url)).join('')}</div>`;
+    case ComponentType.File: {
+      const url = c.file?.url;
+      if (!url || !/^https?:/i.test(url)) return '';
+      return `<a class="att-file" href="${esc(mediaOrCdn(url, ctx.urlToPath))}">📎 ${esc(c.name ?? ctx.labels.attachment)}</a>`;
+    }
+    case ComponentType.Separator:
+      return '<hr class="comp-sep">';
+    case ComponentType.Container: {
+      const color = typeof c.accent_color === 'number'
+        ? ` style="border-color:#${c.accent_color.toString(16).padStart(6, '0')}"` : '';
+      return `<div class="embed"${color}>${inner()}</div>`;
+    }
+    default:
+      return c.type >= 2 && c.type <= 8 ? renderComponent(c) : inner();
+  }
+}
+
 /** Rend l'ensemble des composants d'un message. Null si vide. */
-function renderComponents(components: RawComponent[] | undefined): string | null {
-  if (!components || components.length === 0) return null;
-  const flat = flattenComponents(components);
-  if (flat.length === 0) return null;
-  return `<div class="components">${flat.map(renderComponent).join('')}</div>`;
+function renderComponents(components: RawComponent[] | undefined, ctx: ExportContext): string | null {
+  return (components ?? []).map((c) => renderComponentTree(c, ctx)).join('') || null;
 }
 
 /**
@@ -640,7 +769,23 @@ const HTML_STYLE = HTML_STYLE_POLL + `
     border-radius: 8px; background: #0f0c16;
   }
   .att-audio { max-width: 380px; }
-  .att-img { max-width: 380px; max-height: 300px; border-radius: 8px;
+  .att-voice { font-size: 13px; } .att-voice a { color: #ab9ff0; }
+  .wave { display: flex; align-items: center; gap: 10px; margin-top: 6px; color: #c8c2da; }
+  .wave svg { fill: #ab9ff0; min-width: 0; flex: 0 1 auto; }
+  .forwarded { border-left: 3px solid #4a4458; padding: 2px 0 2px 12px; margin-top: 4px; }
+  .forwarded-label { font-size: 12px; font-weight: 600; font-style: italic; color: #9991b3; }
+  .thread { display: inline-block; margin-top: 6px; padding: 8px 12px; border-radius: 8px;
+    background: #221d2e; color: #c8c2da; font-size: 13px; text-decoration: none; }
+  .thread b { color: #ab9ff0; }
+  .gallery { display: flex; flex-wrap: wrap; gap: 6px; } .gallery .att-img { max-width: min(250px, 100%); }
+  .comp-section { display: flex; justify-content: space-between; gap: 16px; }
+  .comp-section .att-img { max-width: 85px; }
+  .comp-sep { border: 0; border-top: 1px solid #3a3348; margin: 8px 0; }
+  .att-size { color: #9991b3; font-size: 12px; }
+  .day { display: flex; align-items: center; gap: 12px; margin: 22px 0 12px;
+    color: #9991b3; font-size: 12px; font-weight: 600; }
+  .day::before, .day::after { content: ""; flex: 1; height: 1px; background: #3a3348; }
+  .att-img { max-width: min(380px, 100%); max-height: 300px; border-radius: 8px;
     margin-top: 6px; display: block; }
   .att-file { display: inline-block; margin-top: 4px; padding: 6px 10px;
     background: #2a2536; border-radius: 6px; color: #ab9ff0;
@@ -731,8 +876,28 @@ const HTML_STYLE = HTML_STYLE_POLL + `
 
 /** Rend un message système : ligne centrée et discrète. */
 function renderSystemMessage(m: RawMessage, labels: ExportLabels): string {
-  const label = humanize(m.content, labels.mentions).trim() || labels.systemMessage(m.type);
+  const label = humanize(m.content, labels.mentions, m).trim() || labels.systemMessage(m.type);
   return `<div class="sys">${esc(label)} · ${esc(fmtDate(m.timestamp))}</div>`;
+}
+
+/** Corps d'un message : le même pour un message et pour ce qu'il transfère. */
+function renderBody(m: RawMessage, ctx: ExportContext): string {
+  const L = ctx.labels;
+  const parts: string[] = [];
+  if (m.content.trim()) {
+    parts.push(`<div class="content">${renderContent(m.content, L.mentions, resolvedFrom(m), ctx.urlToPath)}</div>`);
+  }
+  for (const a of m.attachments) parts.push(renderAttachment(a, ctx.urlToPath, L.locale));
+  for (const s of m.sticker_items ?? []) parts.push(renderSticker(s, ctx.urlToPath, L));
+  for (const e of m.embeds) {
+    if (e.title || e.description || e.author?.name || e.image?.url || e.audio?.url) {
+      parts.push(renderEmbed(e, ctx.urlToPath, L.mentions));
+    }
+  }
+  if (m.poll) parts.push(renderPoll(m.poll, L));
+  const components = renderComponents(m.components, ctx);
+  if (components) parts.push(components);
+  return parts.join('');
 }
 
 /** Rend un message normal (par défaut ou réponse). */
@@ -755,19 +920,20 @@ function renderMessage(m: RawMessage, grouped: boolean, ctx: ExportContext): str
       + `<span class="time">${esc(fmtDate(m.timestamp))}</span>${edited}</div>`,
     );
   }
-  if (m.content.trim()) {
-    parts.push(`<div class="content">${renderContent(m.content, L.mentions, resolvedFrom(m), ctx.urlToPath)}</div>`);
+  parts.push(renderBody(m, ctx));
+  for (const snapshot of snapshotsOf(m)) {
+    parts.push(
+      `<div class="forwarded"><div class="forwarded-label">↗ ${esc(L.forwarded)}</div>`
+      + `${renderBody(snapshot, ctx)}<div class="time">${esc(fmtDate(snapshot.timestamp))}</div></div>`,
+    );
   }
-  for (const a of m.attachments) parts.push(renderAttachment(a, ctx.urlToPath));
-  for (const s of m.sticker_items ?? []) parts.push(renderSticker(s, ctx.urlToPath, L));
-  for (const e of m.embeds) {
-    if (e.title || e.description || e.author?.name || e.image?.url) {
-      parts.push(renderEmbed(e, ctx.urlToPath, L.mentions));
-    }
+  if (m.thread?.name) {
+    const file = ctx.channelFiles?.get(m.thread.id);
+    const text = `<b>${esc(m.thread.name)}</b>${m.thread.message_count ? ` · ${m.thread.message_count} ${esc(L.messages)}` : ''}`;
+    parts.push(file
+      ? `<a class="thread" href="${esc(encodeURI(file))}" title="${esc(L.thread)}">🧵 ${text}</a>`
+      : `<span class="thread" title="${esc(L.thread)}">🧵 ${text}</span>`);
   }
-  if (m.poll) parts.push(renderPoll(m.poll, L));
-  const components = renderComponents(m.components);
-  if (components) parts.push(components);
   if (m.reactions && m.reactions.length > 0) {
     parts.push(renderReactions(m.reactions, ctx.urlToPath));
   }
@@ -781,40 +947,10 @@ function renderMessage(m: RawMessage, grouped: boolean, ctx: ExportContext): str
  * les messages système coupent le groupement.
  */
 export function toHtml(ctx: ExportContext, messages: RawMessage[]): string {
-  const blocks: string[] = [];
-  for (let i = 0; i < messages.length; i += 1) {
-    const m = messages[i];
-    if (!m) continue;
-    if (isSystem(m)) {
-      blocks.push(renderSystemMessage(m, ctx.labels));
-      continue;
-    }
-    const prev = messages[i - 1];
-    const grouped = Boolean(
-      prev
-      && !isSystem(prev)
-      && prev.author.id === m.author.id
-      && !m.referenced_message
-      && Date.parse(m.timestamp) - Date.parse(prev.timestamp) < 7 * 60_000,
-    );
-    blocks.push(renderMessage(m, grouped, ctx));
-  }
-  return `<!doctype html>
-<html lang="fr">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(ctx.guildName)} · #${esc(ctx.channelName)}</title>
-<style>${HTML_STYLE}</style>
-</head>
-<body>
-<div class="wrap">
-<h1>#${esc(ctx.channelName)}</h1>
-<div class="sub">${esc(ctx.guildName)} · ${messages.length} ${esc(ctx.labels.messages)} · ${esc(ctx.labels.exportedBy)}</div>
-${blocks.join('\n')}
-</div>
-</body>
-</html>`;
+  const state = createStreamState();
+  return htmlHeader(ctx, messages.length)
+    + messages.map((m) => htmlMessage(ctx, state, m)).join('')
+    + htmlFooter();
 }
 
 // ─────────────────────── VARIANTES STREAMING ───────────────────────
@@ -846,7 +982,7 @@ export function createStreamState(): StreamState {
 /** Entête HTML : `<!doctype>` jusqu'à `<div class="sub">…`, sans le footer. */
 export function htmlHeader(ctx: ExportContext, messageCount: number): string {
   return `<!doctype html>
-<html lang="fr">
+<html lang="${esc(ctx.labels.locale)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -866,19 +1002,22 @@ export function htmlMessage(
   state: StreamState,
   m: RawMessage,
 ): string {
-  let chunk: string;
+  let chunk = '';
+  const newDay = !state.prev || dayKey(state.prev.timestamp) !== dayKey(m.timestamp);
+  if (newDay) chunk = `<div class="day">${esc(fmtDay(m.timestamp, ctx.labels.locale))}</div>\n`;
   if (isSystem(m)) {
-    chunk = renderSystemMessage(m, ctx.labels);
+    chunk += renderSystemMessage(m, ctx.labels);
   } else {
     const prev = state.prev;
     const grouped = Boolean(
-      prev
+      !newDay
+      && prev
       && !isSystem(prev)
       && prev.author.id === m.author.id
       && !m.referenced_message
       && Date.parse(m.timestamp) - Date.parse(prev.timestamp) < 7 * 60_000,
     );
-    chunk = renderMessage(m, grouped, ctx);
+    chunk += renderMessage(m, grouped, ctx);
   }
   state.prev = m;
   state.index += 1;
@@ -893,8 +1032,12 @@ export function htmlFooter(): string {
 
 // CSV stream ──────────────────────────────────────────────────────────
 
+// ID + nom + type du salon en tête pour que la concaténation multi-salons reste
+// exploitable (filtres / TCD Excel). `Edited` distinct de Date. Une seule
+// définition pour les deux modes : le fichier ne doit pas changer de colonnes
+// selon la mémoire de l'ordinateur.
 const CSV_HEADER =
-  'AuthorID,Author,Date,Edited,Content,Attachments,Reactions\r\n';
+  'ChannelID,Channel,ChannelType,AuthorID,Author,Date,Edited,Content,Attachments,Reactions\r\n';
 
 /** Première ligne CSV — colonnes. À émettre une seule fois par fichier. */
 export function csvHeader(): string {
@@ -904,11 +1047,14 @@ export function csvHeader(): string {
 /** Une ligne CSV pour un message. Inclut le `\r\n` final. */
 export function csvMessage(ctx: ExportContext, m: RawMessage): string {
   return [
+    csvCell(ctx.channel.id),
+    csvCell(ctx.channel.name),
+    csvCell(String(ctx.channel.type)),
     csvCell(m.author.id),
     csvCell(authorName(m)),
     csvCell(m.timestamp),
     csvCell(isEdited(m) ? 'yes' : ''),
-    csvCell(humanize(m.content, ctx.labels.mentions)),
+    csvCell(messageText(m, ctx.labels)),
     csvCell(attachmentsCell(m, ctx.urlToPath)),
     csvCell((m.reactions ?? []).map(reactionText).join(' ')),
   ].join(',') + '\r\n';
@@ -936,7 +1082,8 @@ export function txtMessage(ctx: ExportContext, m: RawMessage): string {
   const single = toTxt(ctx, [m]);
   // L'entête fait quatre `\n` : titre, compteur, séparateur, ligne vide.
   const headerEnd = nthIndex(single, '\n', 4);
-  return headerEnd >= 0 ? single.slice(headerEnd + 1) : single;
+  // Le saut final rend la ligne vide que `join` met entre deux messages en bloc.
+  return `${headerEnd >= 0 ? single.slice(headerEnd + 1) : single}\n`;
 }
 
 /** Position du `n`-ième occurrence d'un caractère, ou -1. */

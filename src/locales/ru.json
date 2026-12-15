@@ -175,6 +175,8 @@
   "exp.attachment": "вложение",
   "exp.sticker": "стикер",
   "exp.embed": "эмбед",
+  "exp.forwarded": "переслано",
+  "exp.thread": "ветка",
   "exp.reactions": "реакции",
   "exp.system_label": "система",
   "exp.system_message": "системное сообщение (тип {n})",

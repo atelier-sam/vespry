@@ -3,6 +3,40 @@
 Versionnage sémantique (semver). La version affichée dans le header de
 l'overlay et le popup vient de `package.json`.
 
+## [1.2.0] — 2026-12-15 — tout ce qu'un message contient
+
+### Export
+- **Messages transférés** : leur texte et leurs fichiers manquaient à l'export
+  (Discord les range dans `message_snapshots`). Ils sont maintenant téléchargés
+  et affichés dans les quatre formats.
+- **Messages d'applications au nouveau format** (composants V2 : textes,
+  galeries, fichiers, sections) : texte et médias gardés.
+- **Audio dans les aperçus de liens** (ajouté par Discord à l'automne) :
+  téléchargé, avec un lecteur dans le HTML.
+- **Messages vocaux** : forme d'onde et durée dans le HTML, au-dessus du lecteur.
+- **Fils** : le message d'origine indique le fil, avec un lien vers son fichier
+  quand il fait partie de l'export.
+- **TXT et CSV** : chemins de tous les fichiers (stickers et images d'aperçus
+  compris), lien d'origine quand un fichier n'a pas été téléchargé, noms des
+  personnes mentionnées au lieu de « @membre ».
+- Réponse à un message sans texte : le nom du fichier cité remplace le vide.
+- HTML : séparateurs de jour, taille des fichiers, lisible sur téléphone.
+
+### Panneau
+- Emojis personnalisés en images dans l'aperçu, transferts et fils visibles,
+  citations sans leurs marques de mise en forme.
+
+### Suivi de Discord
+- **Veille quotidienne** : la description publique de l'API et le client web de
+  Discord sont comparés chaque jour à ce que Vespry sait traiter ; un écart
+  ouvre un ticket GitHub (`docs/maintaining.md`, « Discord watch »).
+- Les champs inconnus signalés par les utilisateurs (option désactivée par
+  défaut) n'arrivaient nulle part : le service n'avait pas de clé GitHub. La
+  veille les lit maintenant elle-même, sans clé.
+
+### Dons
+- Le paiement se fait dans la page de soutien du site, sans redirection.
+
 ## [1.1.1] — 2026-12-15 — fiche des stores
 
 ### Stores

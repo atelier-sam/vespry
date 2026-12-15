@@ -10,6 +10,7 @@
  * Ces assets relèvent de l'identité du message, pas du choix de médias.
  */
 import type { AssetKind, MediaSelection } from './checkpoint-types';
+import { componentMediaUrls, snapshotsOf } from './message-parts';
 import type { RawMessage } from './types';
 
 const IMAGE_EXTS = new Set([
@@ -130,6 +131,11 @@ export function collectAssets(
       const id = hashUrl(embed.video.url);
       add({ assetId: id, url: embed.video.url, kind: 'video', filename: `embed_${id}.${ext || 'mp4'}` });
     }
+    if (embed.audio?.url) {
+      const ext = extOf(embed.audio.url);
+      const id = hashUrl(embed.audio.url);
+      add({ assetId: id, url: embed.audio.url, kind: 'audio', filename: `embed_${id}.${ext || 'mp3'}` });
+    }
     // Icônes d'embed : auteur + pied de page (présentes sur les embeds de bots).
     for (const icon of [embed.author?.icon_url, embed.footer?.icon_url]) {
       if (!icon) continue;
@@ -137,6 +143,14 @@ export function collectAssets(
       const id = hashUrl(icon);
       add({ assetId: id, url: icon, kind: 'image', filename: `embed_${id}.${ext || 'png'}` });
     }
+  }
+
+  // Composants V2 : galeries, vignettes et fichiers n'ont pas d'identifiant.
+  for (const url of componentMediaUrls(message.components)) {
+    const ext = extOf(url);
+    const id = hashUrl(url);
+    const name = /\/([^/?#]+)(?:[?#]|$)/.exec(url.replace(/^https?:\/\/[^/]+/, ''))?.[1];
+    add({ assetId: id, url, kind: classifyExt(ext), filename: name ?? `media_${id}.${ext || 'bin'}` });
   }
 
   for (const sticker of message.sticker_items ?? []) {
@@ -176,6 +190,11 @@ export function collectAssets(
       kind: 'avatar',
       filename: `avatar_${author.id}.${ext}`,
     });
+  }
+
+  // Messages transférés : leurs médias sont aussi ceux de l'export.
+  for (const snapshot of snapshotsOf(message)) {
+    for (const d of collectAssets(snapshot, sel)) out.set(d.assetId, d);
   }
 
   return [...out.values()];

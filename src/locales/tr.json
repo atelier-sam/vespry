@@ -175,6 +175,8 @@
   "exp.attachment": "ek",
   "exp.sticker": "çıkartma",
   "exp.embed": "önizleme kartı",
+  "exp.forwarded": "iletildi",
+  "exp.thread": "alt başlık",
   "exp.reactions": "tepkiler",
   "exp.system_label": "sistem",
   "exp.system_message": "sistem mesajı (tür {n})",

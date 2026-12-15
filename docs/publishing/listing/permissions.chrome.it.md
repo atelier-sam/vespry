@@ -1,0 +1,4 @@
+- Leggere e modificare i tuoi dati su discord.com e sui server di immagini di Discord: per mostrare il pannello, leggere i tuoi messaggi e salvarli con le loro immagini. Vespry non lavora su nessun altro sito.
+- Leggere la cronologia di navigazione: è così che {{browser}} descrive l'accesso alle schede. Vespry lo usa per trovare la tua scheda Discord aperta. Non legge né la tua cronologia né le tue altre schede.
+- Gestire i tuoi download: per salvare lo .zip.
+- Mostrare notifiche: per avvisarti quando un export è finito o si è fermato.

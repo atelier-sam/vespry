@@ -1,0 +1,5 @@
+- Auf deine Daten für discord.com zugreifen: um das Panel anzuzeigen, deine Nachrichten zu lesen und zu speichern. Das ist die einzige Website, auf der Vespry arbeitet.
+- Auf Browser-Tabs zugreifen: um deinen offenen Discord-Tab zu finden oder über das Menü einen zu öffnen. Vespry liest deine anderen Tabs nicht.
+- Dateien herunterladen: um die .zip zu speichern. Firefox erwähnt in seinem Wortlaut auch den Download-Verlauf. Vespry sieht ihn sich nicht an.
+- Benachrichtigungen anzeigen: um dir Bescheid zu geben, wenn ein Export fertig ist oder angehalten wurde.
+- Optional, Discords Bildserver: um die Bilder und Dateien ins Archiv zu legen.

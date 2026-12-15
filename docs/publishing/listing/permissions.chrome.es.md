@@ -1,0 +1,4 @@
+- Leer y cambiar tus datos en discord.com y en los servidores de imágenes de Discord: para mostrar el panel, leer tus mensajes y guardarlos con sus imágenes. Vespry no trabaja en ningún otro sitio.
+- Leer tu historial de navegación: así describe {{browser}} el acceso a las pestañas. Vespry lo usa para encontrar tu pestaña de Discord abierta. No lee ni tu historial ni tus otras pestañas.
+- Gestionar tus descargas: para guardar el .zip.
+- Mostrar notificaciones: para avisarte cuando una exportación ha terminado o se ha detenido.

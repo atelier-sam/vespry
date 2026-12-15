@@ -1,0 +1,4 @@
+- Ler e alterar seus dados em discord.com e nos servidores de imagens do Discord: para mostrar o painel, ler suas mensagens e salvá-las com as imagens. O Vespry não trabalha em nenhum outro site.
+- Ler seu histórico de navegação: é assim que o {{browser}} descreve o acesso às abas. O Vespry usa isso para encontrar sua aba do Discord aberta. Ele não lê nem seu histórico nem suas outras abas.
+- Gerenciar seus downloads: para salvar o .zip.
+- Exibir notificações: para avisar você quando uma exportação terminar ou parar.

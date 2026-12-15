@@ -1,0 +1,5 @@
+- Toegang tot je gegevens voor discord.com: om het paneel te tonen, je berichten te lezen en op te slaan. Dit is de enige site waarop Vespry werkt.
+- Toegang tot browsertabbladen: om je open Discord-tabblad te vinden of er een te openen via het menu. Vespry leest je andere tabbladen niet.
+- Bestanden downloaden: om de .zip op te slaan. Firefox noemt ook de downloadgeschiedenis. Vespry kijkt er niet naar.
+- Meldingen weergeven: om je te waarschuwen als een export klaar is of is gestopt.
+- Optioneel, de afbeeldingsservers van Discord: om de afbeeldingen en bestanden in het archief te zetten.

@@ -1,0 +1,5 @@
+- Aceder aos teus dados para discord.com: para mostrar o painel, ler as tuas mensagens e guardá-las. É o único site em que o Vespry trabalha.
+- Aceder aos separadores do navegador: para encontrar o teu separador do Discord aberto, ou abrir um a partir do menu. O Vespry não lê os teus outros separadores.
+- Transferir ficheiros: para guardar o .zip. O Firefox também menciona o histórico de transferências. O Vespry não o consulta.
+- Mostrar notificações: para te avisar quando uma exportação terminar ou parar.
+- Opcional, os servidores de imagens do Discord: para pôr as imagens e os ficheiros no arquivo.

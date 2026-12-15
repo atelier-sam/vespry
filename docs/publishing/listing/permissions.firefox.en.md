@@ -1,0 +1,5 @@
+- Access your data for discord.com: to show the panel, read your messages and save them. This is the only site Vespry works on.
+- Access browser tabs: to find your open Discord tab, or open one from the menu. Vespry does not read your other tabs.
+- Download files: to save the .zip. Firefox's wording also mentions the download history. Vespry does not look at it.
+- Display notifications: to tell you when an export is finished or has stopped.
+- Optional, Discord's image servers: to put the pictures and files in the archive.

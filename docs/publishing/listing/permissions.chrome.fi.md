@@ -1,0 +1,4 @@
+- Lukea ja muuttaa tietojasi sivustolla discord.com ja Discordin kuvapalvelimilla: paneelin näyttämiseen, viestiesi lukemiseen ja tallentamiseen kuvineen. Vespry ei toimi millään muulla sivustolla.
+- Lukea selaushistoriaasi: näin {{browser}} kuvaa välilehtien käyttöoikeutta. Vespry käyttää sitä avoimen Discord-välilehtesi löytämiseen. Se ei lue historiaasi eikä muita välilehtiäsi.
+- Hallita latauksiasi: .zip-tiedoston tallentamiseen.
+- Näyttää ilmoituksia: kertomaan, kun vienti on valmis tai pysähtynyt.

@@ -1,0 +1,4 @@
+- discord.com ve Discord'un görsel sunucularındaki verilerinizi okuma ve değiştirme: paneli göstermek, mesajlarını okumak ve görselleriyle birlikte kaydetmek için. Vespry başka hiçbir sitede çalışmaz.
+- Tarama geçmişinizi okuma: {{browser}} sekmelere erişimi böyle ifade eder. Vespry bunu açık Discord sekmeni bulmak için kullanır. Geçmişini ya da diğer sekmelerini okumaz.
+- İndirmelerinizi yönetme: .zip dosyasını kaydetmek için.
+- Bildirimleri görüntüleme: bir dışa aktarma bittiğinde veya durduğunda haber vermek için.

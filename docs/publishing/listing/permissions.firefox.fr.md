@@ -1,0 +1,5 @@
+- Accéder à tes données pour discord.com : pour afficher le panneau, lire tes messages et les enregistrer. C'est le seul site où Vespry travaille.
+- Accéder aux onglets du navigateur : pour trouver ton onglet Discord, ou en ouvrir un depuis le menu. Vespry ne lit pas tes autres onglets.
+- Télécharger des fichiers : pour enregistrer le .zip. Firefox parle aussi de l'historique des téléchargements. Vespry ne le regarde pas.
+- Afficher des notifications : pour te prévenir quand un export est fini ou arrêté.
+- Facultatif, les serveurs d'images de Discord : pour mettre les images et les fichiers dans l'archive.

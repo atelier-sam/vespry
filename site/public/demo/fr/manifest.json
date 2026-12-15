@@ -1,0 +1,53 @@
+{
+  "guild": "Studio Kitsune",
+  "guildId": "1100000000000000001",
+  "exportedAt": "2026-12-15T21:14:44.947Z",
+  "options": {
+    "includeThreads": true,
+    "media": {
+      "images": true,
+      "videos": true,
+      "audio": true,
+      "files": true
+    },
+    "zones": [],
+    "zoneMode": "any",
+    "formats": [
+      "json",
+      "html",
+      "csv",
+      "txt"
+    ]
+  },
+  "encrypted": false,
+  "totals": {
+    "channels": 2,
+    "messages": 14,
+    "assetsDownloaded": 16,
+    "assetsFailed": 0
+  },
+  "channels": [
+    {
+      "name": "croquis",
+      "files": [
+        "json/croquis.json",
+        "html/croquis.html",
+        "csv/croquis.csv",
+        "txt/croquis.txt"
+      ],
+      "messages": 11,
+      "media": 16
+    },
+    {
+      "name": "Retours du playtest",
+      "files": [
+        "json/croquis.Retours du playtest.json",
+        "html/croquis.Retours du playtest.html",
+        "csv/croquis.Retours du playtest.csv",
+        "txt/croquis.Retours du playtest.txt"
+      ],
+      "messages": 3,
+      "media": 0
+    }
+  ]
+}

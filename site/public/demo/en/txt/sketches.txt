@@ -1,0 +1,58 @@
+Studio Kitsune · #sketches
+11 messages
+============================================================
+
+[2026-05-19 18:02] Sora
+First picture of the **forest level** 🌙
+  [image : forest.png → ../media/sketches/forest.png]
+  [reactions : renard ×4  🔥 ×3]
+
+[2026-05-19 18:05] Kitsune
+  ↪ in reply to Sora : First picture of the forest level 🌙
+Love it! The lantern :lanterne: could reach a little further.
+
+[2026-05-19 18:12] Nami
+I’m starting from this photo for the animations. This is him on a Monday morning.
+  [image : reference.jpg → ../media/sketches/reference.jpg]
+  [reactions : 😂 ×5]
+
+[2026-05-19 18:13] Kitsune
+  [sticker : Off we go → ../media/sketches/sticker_1100000000000000401.png]
+
+[2026-05-19 18:31] Tanuki
+  [audio : voice-message.ogg → ../audio/sketches/voice-message.ogg]
+  [reactions : 🎧 ×2]
+
+[2026-05-19 18:33] Sora
+  ↪ in reply to Tanuki : 📎 voice-message.ogg
+It’s already stuck in my head :renard:
+
+[2026-05-20 10:10] Tanuki (edited)
+@Kitsune the walk runs on four frames:
+```js
+const frame = Math.floor(time / 166) % 4;
+fox.draw(WALK[frame], x, y);
+```
+  [video : walk.mp4 → ../video/sketches/walk.mp4]
+
+[2026-05-20 10:20] Nami
+  ↗ forwarded :
+  The final palette, eight colours and not one more.
+    [image : palette.png → ../media/sketches/palette.png]
+
+[2026-05-20 11:00] Kitsune
+  [poll] What do we call this game?
+    - Lantern (9 votes)
+    - Up All Night (3 votes)
+    - Kitsunebi (6 votes)
+
+[2026-05-20 11:30] Hibou CI
+  [embed : Build 0.3 is ready to test]
+  [image → ../media/sketches/embed_1028ula.png]
+  [reactions : hibou ×4  ✅ ×2]
+
+[2026-05-20 12:15] Sora
+Six people have played it. Don’t read this if you want the surprise: ||the fox is the one guarding the forest||
+  [file : playtest-notes.md → ../files/sketches/playtest-notes.md]
+  [thread : Playtest feedback (3 messages)]
+

@@ -1,0 +1,110 @@
+{
+ "channel": "sketches",
+ "zipSize": 479090,
+ "files": [
+  {
+   "path": "json/sketches.json",
+   "size": 10411
+  },
+  {
+   "path": "html/sketches.html",
+   "size": 19258
+  },
+  {
+   "path": "csv/sketches.csv",
+   "size": 1859
+  },
+  {
+   "path": "txt/sketches.txt",
+   "size": 1869
+  },
+  {
+   "path": "json/sketches.Playtest feedback.json",
+   "size": 1550
+  },
+  {
+   "path": "html/sketches.Playtest feedback.html",
+   "size": 10692
+  },
+  {
+   "path": "csv/sketches.Playtest feedback.csv",
+   "size": 570
+  },
+  {
+   "path": "txt/sketches.Playtest feedback.txt",
+   "size": 406
+  },
+  {
+   "path": "media/sketches/embed_1028ula.png",
+   "size": 13102
+  },
+  {
+   "path": "media/sketches/forest.png",
+   "size": 14561
+  },
+  {
+   "path": "audio/sketches/voice-message.ogg",
+   "size": 68205
+  },
+  {
+   "path": "media/sketches/reference.jpg",
+   "size": 62268
+  },
+  {
+   "path": "video/sketches/walk.mp4",
+   "size": 260172
+  },
+  {
+   "path": "media/sketches/palette.png",
+   "size": 3039
+  },
+  {
+   "path": "files/sketches/playtest-notes.md",
+   "size": 182
+  },
+  {
+   "path": "avatars/sketches/avatar_1100000000000000201.png",
+   "size": 524
+  },
+  {
+   "path": "avatars/sketches/avatar_1100000000000000202.png",
+   "size": 538
+  },
+  {
+   "path": "avatars/sketches/avatar_1100000000000000203.png",
+   "size": 584
+  },
+  {
+   "path": "avatars/sketches/avatar_1100000000000000204.png",
+   "size": 545
+  },
+  {
+   "path": "avatars/sketches/avatar_1100000000000000205.png",
+   "size": 523
+  },
+  {
+   "path": "emojis/sketches/emoji_renard_1100000000000000301.png",
+   "size": 333
+  },
+  {
+   "path": "emojis/sketches/emoji_lanterne_1100000000000000302.png",
+   "size": 272
+  },
+  {
+   "path": "emojis/sketches/emoji_hibou_1100000000000000303.png",
+   "size": 333
+  },
+  {
+   "path": "media/sketches/sticker_1100000000000000401.png",
+   "size": 941
+  },
+  {
+   "path": "manifest.json",
+   "size": 1051
+  },
+  {
+   "path": "INDEX.md",
+   "size": 1158
+  }
+ ]
+}

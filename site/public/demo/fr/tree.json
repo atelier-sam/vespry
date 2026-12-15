@@ -1,0 +1,110 @@
+{
+ "channel": "croquis",
+ "zipSize": 479235,
+ "files": [
+  {
+   "path": "json/croquis.json",
+   "size": 10452
+  },
+  {
+   "path": "html/croquis.html",
+   "size": 19288
+  },
+  {
+   "path": "csv/croquis.csv",
+   "size": 1874
+  },
+  {
+   "path": "txt/croquis.txt",
+   "size": 1920
+  },
+  {
+   "path": "json/croquis.Retours du playtest.json",
+   "size": 1551
+  },
+  {
+   "path": "html/croquis.Retours du playtest.html",
+   "size": 10690
+  },
+  {
+   "path": "csv/croquis.Retours du playtest.csv",
+   "size": 575
+  },
+  {
+   "path": "txt/croquis.Retours du playtest.txt",
+   "size": 408
+  },
+  {
+   "path": "media/croquis/embed_1028ula.png",
+   "size": 13102
+  },
+  {
+   "path": "media/croquis/foret.png",
+   "size": 14561
+  },
+  {
+   "path": "audio/croquis/voice-message.ogg",
+   "size": 68205
+  },
+  {
+   "path": "media/croquis/reference.jpg",
+   "size": 62268
+  },
+  {
+   "path": "video/croquis/marche.mp4",
+   "size": 260172
+  },
+  {
+   "path": "media/croquis/palette.png",
+   "size": 3039
+  },
+  {
+   "path": "files/croquis/notes-playtest.md",
+   "size": 190
+  },
+  {
+   "path": "avatars/croquis/avatar_1100000000000000201.png",
+   "size": 524
+  },
+  {
+   "path": "avatars/croquis/avatar_1100000000000000202.png",
+   "size": 538
+  },
+  {
+   "path": "avatars/croquis/avatar_1100000000000000203.png",
+   "size": 584
+  },
+  {
+   "path": "avatars/croquis/avatar_1100000000000000204.png",
+   "size": 545
+  },
+  {
+   "path": "avatars/croquis/avatar_1100000000000000205.png",
+   "size": 523
+  },
+  {
+   "path": "emojis/croquis/emoji_renard_1100000000000000301.png",
+   "size": 333
+  },
+  {
+   "path": "emojis/croquis/emoji_lanterne_1100000000000000302.png",
+   "size": 272
+  },
+  {
+   "path": "emojis/croquis/emoji_hibou_1100000000000000303.png",
+   "size": 333
+  },
+  {
+   "path": "media/croquis/sticker_1100000000000000401.png",
+   "size": 941
+  },
+  {
+   "path": "manifest.json",
+   "size": 1052
+  },
+  {
+   "path": "INDEX.md",
+   "size": 1181
+  }
+ ]
+}

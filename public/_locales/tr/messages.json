@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "Vespry — Discord dışa aktarma ve yedek"
+  },
+  "extDescription": {
+    "message": "Discord mesajlarını, DM'leri ve sunucuları HTML, JSON, CSV veya TXT olarak yedekle. Bilgisayarında kalır, çökünce devam eder."
+  }
+}

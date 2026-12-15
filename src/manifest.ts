@@ -25,20 +25,22 @@ declare const process: { env: Record<string, string | undefined> };
  */
 export default defineManifest({
   manifest_version: 3,
-  name: 'Vespry — Discord Export',
+  // Nom et résumé traduits : c'est CE que les stores affichent et indexent
+  // (Chrome et Edge lisent la fiche courte dans le paquet). Textes et limites :
+  // `public/_locales/`, garde `store-strings.test.ts`.
+  name: '__MSG_extName__',
+  default_locale: 'en',
   // `VESPRY_BUILD_VERSION` donne aux builds de dev (cf. scripts/play.mjs) une
   // version unique : Chrome voit alors une « mise à jour » et ré-enregistre
   // l'extension. Sans ça, sur un profil réutilisé, Chrome sert une version
   // en cache et les content scripts cassent. Vide en CI / release.
   version: process.env.VESPRY_BUILD_VERSION || pkg.version,
-  description:
-    'Crash-proof, AI-ready Discord chat exporter. Resumes after a crash, '
-    + 'outputs a package an AI agent can analyze.',
+  description: '__MSG_extDescription__',
   minimum_chrome_version: '110',
 
   action: {
     default_popup: 'src/popup/popup.html',
-    default_title: 'Vespry — Discord Export',
+    default_title: '__MSG_extName__',
   },
 
   background: {

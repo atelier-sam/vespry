@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "Vespry — Eksport i kopia czatów Discord"
+  },
+  "extDescription": {
+    "message": "Eksportuj i zapisuj wiadomości, DM-y i serwery Discord do HTML, JSON, CSV lub TXT. Lokalnie, z wznawianiem po awarii."
+  }
+}

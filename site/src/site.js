@@ -56,7 +56,8 @@ function sky(canvas) {
     const cell = box.width < 700 ? 3 : 4;
     const w = Math.ceil(box.width / cell);
     const h = Math.ceil(box.height / cell);
-    if (!w || !h || (w === W && h === H)) return;
+    // Sans la feuille de style, la taille du canvas suivrait son propre dessin : on ne dessine pas.
+    if (getComputedStyle(canvas).position !== 'absolute' || w < 40 || h < 40 || (w === W && h === H)) return;
     W = w; H = h;
     canvas.width = w; canvas.height = h;
     const img = ctx.createImageData(w, h);
@@ -84,7 +85,7 @@ function sky(canvas) {
           const y = Math.round(base - t + k);
           for (let q = x - half; q <= x + half; q += 1) if (q >= 0 && q < w && y >= 0 && y < h) px[y * w + q] = c;
         }
-        x += Math.round(size * (.28 + r() * .5));
+        x += Math.max(1, Math.round(size * (.28 + r() * .5)));
       }
       for (let y = Math.round(base); y < h; y += 1) px.fill(c, y * w, y * w + w);
     };

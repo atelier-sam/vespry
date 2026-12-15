@@ -1,0 +1,38 @@
+Vespry saves your Discord conversations to a .zip file on your own computer: servers, channels, threads, forums, direct messages and group chats, with their images, videos, voice notes and files.
+
+Discord's own data request only contains the messages you wrote. Vespry keeps the whole conversation, the replies included.
+
+HOW IT WORKS
+1. Open discord.com and sign in as usual.
+2. Click the Vespry button and tick the channels you want.
+3. Choose your formats and start. The .zip lands in your downloads.
+
+WHAT YOU GET
+• HTML you can read in any browser, laid out like the original chat
+• JSON with a documented format, for scripts and AI tools
+• CSV for spreadsheets, TXT for plain reading
+• Several formats in one export, media included, so the archive still opens offline
+
+MADE FOR LONG EXPORTS
+• Progress is written to disk as it goes. If a tab closes or the browser crashes, the export picks up where it stopped.
+• A new export only fetches what was posted since the last one.
+• Daily or weekly backups run by themselves while a Discord tab is open.
+
+CHOOSE WHAT TO KEEP
+• Date range, author, keyword, mentions, pinned messages, images, videos, links
+• Combine filters with AND, OR and NOT
+• Preview a channel and tick single messages
+• Optional AES-256 password on the .zip
+
+YOUR DATA
+Vespry reads your Discord session and your messages, because that is what it exports. Your session never leaves your browser. Your messages go into the file you download and nowhere else. There is no account, no tracking and no Vespry server that receives your messages. The source code is public (MIT licence): https://github.com/atelier-sam/vespry
+
+BEFORE YOU EXPORT
+Discord's terms do not allow automating a user account, and since March 2026 some people have reported sanctions after using export tools. Vespry goes slowly by default, one channel at a time with regular breaks, and stops at the first refusal. That lowers the risk. It does not remove it, and no tool can promise that. Vespry tells you this before your first export and waits for your agreement.
+
+PRICE
+Free, with no limit on messages. If it saved something you care about, you can leave a donation.
+
+Interface in 15 languages: English, French, German, Spanish, Italian, Portuguese, Dutch, Polish, Finnish, Turkish, Russian, Japanese, Korean, Chinese and Hindi.
+
+Vespry is an independent project. It is not affiliated with or endorsed by Discord Inc.

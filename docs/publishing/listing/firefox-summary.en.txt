@@ -1,0 +1,1 @@
+Export, backup and archive your Discord messages (servers, channels, DMs) with attachments to a local zip: HTML, JSON, CSV or TXT. Discreet mode at a human pace, resumes after a crash, 15 languages. Open source.

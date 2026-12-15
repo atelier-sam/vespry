@@ -8,7 +8,7 @@
 
 <br/>
 
-[![Chrome Web Store](https://img.shields.io/badge/Chrome_Web_Store-coming_soon-7b6cf0?logo=googlechrome&logoColor=white)](#-install)
+[![Chrome Web Store](https://img.shields.io/badge/Chrome_Web_Store-in_review-7b6cf0?logo=googlechrome&logoColor=white)](#-install)
 [![Microsoft Edge Add-ons](https://img.shields.io/badge/Edge_Add--ons-coming_soon-7b6cf0?logo=microsoftedge&logoColor=white)](#-install)
 [![Firefox Add-ons](https://img.shields.io/amo/v/vespry-discord-export?label=Firefox%20Add-ons&color=7b6cf0&logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/firefox/addon/vespry-discord-export/)
 <br/>
@@ -205,7 +205,7 @@ that erases all local Vespry data.
 | Type | browser extension | desktop app, CLI | extension, web app | desktop app + script in the Discord tab |
 | Resumes after an interruption | ✅ | ❌ | ✅ | partial |
 | Requests sent from your Discord tab | ✅ | ❌ | ❌ | ✅ reads what the client loads |
-| Built-in pacing, stops at Discord's first refusal | ✅ | ❌ retries | partial | ❌ |
+| Built-in pacing, stops at Discord's first refusal | ✅ | waits and retries | partial | ❌ |
 | Incremental export (new messages only) | ✅ automatic | manual (`--after`) | manual (date range) | ✅ |
 | Several formats in one export | ✅ | ❌ | ❌ | — |
 | Formats | JSON, HTML, CSV, TXT | JSON, HTML, CSV, TXT | JSON, HTML, CSV, TXT | SQLite + HTML viewer |
@@ -219,16 +219,16 @@ that erases all local Vespry data.
 | AES-256 zip encryption | ✅ | ❌ | ❌ | — |
 | File name templates | ✅ | ✅ | ❌ | — |
 | Bulk message delete | ✅ | ❌ | ✅ | — |
-| Interface languages | 15 | 5 (app), English (CLI) | 2 | — |
+| Interface languages | 15 | 5 (app), English (CLI) | 3 | — |
 | Free | ✅ | ✅ | ✅ (paid extras) | ✅ |
 | License | MIT | MIT | source available, all rights reserved | MIT |
 | Telemetry | none (format report opt-in, off) | none | none | — |
 
-<sub>Checked on 8 November 2026 against DiscordChatExporter 2.48, Discrub 2.2.8
+<sub>Checked on 15 December 2026 against DiscordChatExporter 2.48, Discrub 2.2.12
 and Discord History Tracker v47.4, from their documentation and source code.
 — means not applicable or not checked. Freemium exporters on the Chrome Web
-Store were left out: the ones we checked cap the free tier (a daily quota, or
-50 to 100 messages) and call the Discord API themselves with your token.
+Store were left out: the ones we checked cap the free tier (a few hundred
+messages, or a daily quota) and call the Discord API themselves with your token.
 Spotted a mistake? [Open an issue](https://github.com/atelier-sam/vespry/issues).</sub>
 
 <br/>
@@ -238,8 +238,9 @@ Spotted a mistake? [Open an issue](https://github.com/atelier-sam/vespry/issues)
 **From the stores** (recommended, automatic updates):
 
 - **Firefox** (desktop and Android): [Vespry on Firefox Add-ons](https://addons.mozilla.org/firefox/addon/vespry-discord-export/).
-- **Chrome Web Store** and **Microsoft Edge Add-ons**: on their way. The badges
-  at the top will link to them as soon as each store approves Vespry.
+- **Chrome Web Store**: submitted on 15 December 2026, in review at Google.
+  **Microsoft Edge Add-ons**: next. The badges at the top will link to them as
+  soon as each store approves Vespry.
 
 **By hand, in the meantime**: download the latest
 [release](https://github.com/atelier-sam/vespry/releases/latest).

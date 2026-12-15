@@ -99,7 +99,8 @@ function md(src, l) {
 // ---------------------------------------------------------------- fichiers statiques
 await rm(dist, { recursive: true, force: true });
 await cp(join(here, 'public'), dist, { recursive: true });
-// Nom tiré du contenu : ces fichiers sont servis « immutable ».
+// Nom tiré du contenu. Jamais « immutable » : demandé pendant une mise en ligne, le
+// fichier répond 404, et le navigateur garderait ce 404 un an (vu le 15/12/2026).
 const hashed = async (name, ext) => {
   const src = await readFile(join(here, 'src', `${name}.${ext}`), 'utf8');
   const file = `${name}.${createHash('sha256').update(src).digest('hex').slice(0, 10)}.${ext}`;
@@ -107,7 +108,8 @@ const hashed = async (name, ext) => {
   await writeFile(join(dist, 'assets', file), src);
   return file;
 };
-const cssName = await hashed('site', 'css');
+// Le style voyage dans la page : elle ne peut pas arriver sans lui.
+const css = await readFile(join(here, 'src', 'site.css'), 'utf8');
 const jsName = await hashed('site', 'js');
 
 // La chouette vient du code de l'extension : une seule source pour la mascotte.
@@ -186,7 +188,7 @@ ${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" hr
 <meta name="theme-color" content="#181420">
 <link rel="preload" href="/fonts/jersey-10-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/mona-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/${cssName}">
+<style>${css}</style>
 ${schema.map((s) => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', ...s }).replace(/</g, '\\u003c')}</script>`).join('\n')}
 <script type="module" src="/assets/${jsName}"></script>
 </head>
@@ -290,7 +292,7 @@ await writeFile(join(dist, '_headers'), `/*
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
 /assets/site.*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=0, must-revalidate
 /img/*
   Cache-Control: public, max-age=86400
 `);

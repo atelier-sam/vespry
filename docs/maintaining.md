@@ -35,3 +35,19 @@ The form must be on the mirror's default branch before a release that uses it sh
 
 Prefill by URL is a GitHub feature that has regressed before: before each release, open a real *Report a problem*
 link and check that the **Vespry report** box is filled.
+
+## Discord watch
+
+`.github/workflows/discord-watch.yml` runs `scripts/discord-watch/watch.mjs` every day and opens an issue labelled
+`discord-watch` when Discord changes something Vespry depends on. It never signs in to Discord. It compares:
+
+- the [public API spec](https://github.com/discord/discord-api-spec) with `scripts/discord-watch/known.json`: message,
+  channel and component types, the fields of the objects the engine reads, and the routes it calls;
+- the public files of the web client with what `src/content/rest-bridge.ts` looks for in them;
+- the field names reported by users who turned that option on (`GET /schema-reports` of the donation service).
+
+Each change has a stable id written in the issue, so it is reported once, even after the issue is closed. Once handled,
+run `node scripts/discord-watch/watch.mjs --accept` and commit `known.json`. A new message field must also be listed in
+`src/engine/schema-watch.ts` (a test checks it). To test the whole chain, run the workflow by hand with **probe** ticked.
+
+Not covered: changes that only show on real messages, rate limits, and the way Discord treats exports.

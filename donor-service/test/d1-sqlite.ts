@@ -11,6 +11,10 @@ import { DatabaseSync } from 'node:sqlite';
 
 export function sqliteD1(db: DatabaseSync): D1Database {
   return {
+    async exec(sql: string) {
+      db.exec(sql);
+      return { count: 1, duration: 0 };
+    },
     prepare(sql: string) {
       let args: unknown[] = [];
       const stmt = {

@@ -7,8 +7,10 @@
  *
  * Aucun contenu de message ni jeton dans le payload — la vie privée de
  * l'utilisateur reste intacte. La signature `(version + champs triés)` sert
- * de clé d'idempotence : on n'ouvre une issue GitHub qu'une seule fois par
- * cas distinct ; sinon on incrémente juste un compteur.
+ * de clé d'idempotence : un cas déjà connu incrémente juste un compteur.
+ *
+ * Ce service n'ouvre AUCUN ticket et ne détient aucune clé GitHub : la veille
+ * quotidienne (`scripts/discord-watch/`) lit `GET /schema-reports` et s'en charge.
  */
 import { hmacSha256Hex } from './hmac';
 
@@ -55,52 +57,6 @@ async function signatureOf(p: SchemaReportPayload): Promise<string> {
 
 interface Env {
   DB: D1Database;
-  /** PAT GitHub avec scope `issues:write` sur le dépôt Vespry. */
-  GITHUB_TOKEN?: string;
-  /** Dépôt cible des issues, format `owner/repo`. Défaut : atelier-sam/vespry. */
-  GITHUB_REPO?: string;
-}
-
-/** Crée une issue GitHub via l'API. Renvoie son URL, ou null en cas d'échec. */
-async function createGithubIssue(
-  env: Env,
-  payload: SchemaReportPayload,
-): Promise<string | null> {
-  if (!env.GITHUB_TOKEN) return null;
-  const repo = env.GITHUB_REPO ?? 'atelier-sam/vespry';
-  const sorted = [...payload.fields].sort();
-  const title = `[api-watch] Champs Discord inconnus : ${sorted.slice(0, 3).join(', ')}`
-    + (sorted.length > 3 ? '…' : '');
-  const body = [
-    'Rapport automatique envoyé par une instance Vespry (opt-in).',
-    '',
-    `- **Version Vespry** : ${payload.version}`,
-    `- **Locale navigateur** : ${payload.locale}`,
-    '',
-    '### Champs Discord rencontrés mais non rendus',
-    '```',
-    ...sorted,
-    '```',
-    '',
-    'Ces champs sont préservés dans le JSON exporté (forward-compat).',
-    'À investiguer si Vespry devrait les rendre dans l\'aperçu / HTML / TXT.',
-  ];
-  body.push(
-    '',
-    '_Auto-créé via `donor-service /schema-report`. Pas de contenu de messages._',
-  );
-  const r = await fetch(`https://api.github.com/repos/${repo}/issues`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${env.GITHUB_TOKEN}`,
-      Accept: 'application/vnd.github+json',
-      'User-Agent': 'vespry-schema-watch',
-    },
-    body: JSON.stringify({ title, body: body.join('\n'), labels: ['api-watch', 'auto'] }),
-  });
-  if (!r.ok) return null;
-  const data = (await r.json()) as { html_url?: string };
-  return data.html_url ?? null;
 }
 
 /** Crée la table si elle n'existe pas — schéma idempotent. */
@@ -144,9 +100,9 @@ export async function handleSchemaReport(req: Request, env: Env): Promise<Respon
   const now = Date.now();
 
   const existing = await env.DB
-    .prepare('SELECT signature, issue_url FROM schema_reports WHERE signature = ?')
+    .prepare('SELECT signature FROM schema_reports WHERE signature = ?')
     .bind(sig)
-    .first<{ signature: string; issue_url: string | null }>();
+    .first<{ signature: string }>();
 
   if (existing) {
     await env.DB
@@ -159,25 +115,49 @@ export async function handleSchemaReport(req: Request, env: Env): Promise<Respon
     });
   }
 
-  const issueUrl = await createGithubIssue(env, payload);
   await env.DB
     .prepare(
-      'INSERT INTO schema_reports (signature, version, locale, fields, issue_url, created_at, last_seen)'
-      + ' VALUES (?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO schema_reports (signature, version, locale, fields, created_at, last_seen)'
+      + ' VALUES (?, ?, ?, ?, ?, ?)',
     )
     .bind(
       sig,
       payload.version,
       payload.locale,
       JSON.stringify(payload.fields),
-      issueUrl,
       now,
       now,
     )
     .run();
 
-  return new Response(JSON.stringify({ ok: true, issueUrl }), {
+  return new Response(JSON.stringify({ ok: true }), {
     status: 200,
     headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+/** Au-delà, un champ signalé ne dit plus rien de l'API actuelle. */
+const REPORT_WINDOW_MS = 90 * 24 * 3_600_000;
+
+/** GET /schema-reports : noms de champs signalés récemment, du plus au moins vu. */
+export async function listReportedFields(env: Env, now = Date.now()): Promise<Response> {
+  await ensureTable(env.DB);
+  const { results } = await env.DB
+    .prepare('SELECT fields, count FROM schema_reports WHERE last_seen > ? ORDER BY last_seen DESC LIMIT 500')
+    .bind(now - REPORT_WINDOW_MS)
+    .all<{ fields: string; count: number }>();
+  const totals = new Map<string, number>();
+  for (const row of results) {
+    for (const field of JSON.parse(row.fields) as string[]) {
+      totals.set(field, (totals.get(field) ?? 0) + row.count);
+    }
+  }
+  const fields = [...totals]
+    .map(([field, count]) => ({ field, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 100);
+  return new Response(JSON.stringify({ fields }), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300' },
   });
 }

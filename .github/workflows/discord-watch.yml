@@ -1,0 +1,40 @@
+# Chaque jour, compare Discord à ce que Vespry sait traiter et ouvre un ticket
+# s'il y a un écart nouveau. Voir docs/maintaining.md, « Discord watch ».
+name: Discord watch
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+    inputs:
+      probe:
+        description: Open a test issue to check the whole chain
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+  actions: write
+
+concurrency: discord-watch
+
+jobs:
+  watch:
+    if: github.repository == 'atelier-sam/vespry'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      # GitHub coupe les tâches planifiées après 60 jours sans activité du dépôt :
+      # se réactiver remet ce compteur à zéro.
+      - run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/discord-watch.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: node scripts/discord-watch/watch.mjs --issue
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          WATCH_PROBE: ${{ inputs.probe }}

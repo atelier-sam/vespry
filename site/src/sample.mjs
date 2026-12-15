@@ -3,6 +3,7 @@
  * viennent de public/demo/<langue>/, écrits par le vrai moteur
  * (scripts/demo/build.mjs). Rien n'est recopié ici, donc rien ne peut mentir.
  */
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,7 +11,9 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'demo');
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const read = (l, p) => readFileSync(join(root, l, p), 'utf8');
-const url = (l, p) => `/demo/${l}/${p.split('/').map(encodeURIComponent).join('/')}`;
+/** Les pages HTML portent leur empreinte : un navigateur garde en mémoire une ancienne redirection de la même adresse. */
+const version = (l, p) => (p.endsWith('.html') ? `?v=${createHash('sha256').update(read(l, p)).digest('hex').slice(0, 8)}` : '');
+const url = (l, p) => `/demo/${l}/${p.split('/').map(encodeURIComponent).join('/')}${version(l, p)}`;
 /** Salon de la démonstration, dans la langue. */
 export const CHANNEL = { fr: 'croquis', en: 'sketches' };
 

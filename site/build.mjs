@@ -355,7 +355,7 @@ for (const { url } of urls) {
   const html = await readFile(join(dist, url, 'index.html'), 'utf8');
   for (const [, href] of html.matchAll(/href="(\/[^"#]*)(?:#[^"]*)?"/g)) {
     if (/\.(css|js|png|woff2)$/.test(href) || known.has(href)) continue;
-    if (href.startsWith('/demo/') && await access(join(dist, decodeURIComponent(href))).then(() => true, () => false)) continue;
+    if (href.startsWith('/demo/') && await access(join(dist, decodeURIComponent(href.split('?')[0]))).then(() => true, () => false)) continue;
     console.error(`✗ lien mort : ${href} dans ${url}`);
     dead += 1;
   }

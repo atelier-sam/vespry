@@ -7,7 +7,9 @@ workers_dev = false
 [assets]
 directory = "./dist"
 not_found_handling = "404-page"
-html_handling = "force-trailing-slash"
+# Jamais "force-trailing-slash" : `croquis.html` de l'export d'exemple deviendrait `croquis/`, et ses images
+# relatives (`../avatars/…`) partiraient un dossier trop bas. Les dossiers gardent leur barre finale ici aussi.
+html_handling = "auto-trailing-slash"
 
 [[routes]]
 pattern = "vespry.atelier-sam.fr"

@@ -3,6 +3,12 @@
 Versionnage sémantique (semver). La version affichée dans le header de
 l'overlay et le popup vient de `package.json`.
 
+## [1.2.1] — 2026-12-16 — code lisible
+
+- Le paquet n'est plus minifié : le Chrome Web Store avait refusé la 1.1.1 en
+  prenant du code minifié (un polyfill d'une dépendance) pour du code obscurci.
+  Aucun changement de fonctionnement.
+
 ## [1.2.0] — 2026-12-15 — tout ce qu'un message contient
 
 ### Export

@@ -3,6 +3,13 @@
 Versionnage sémantique (semver). La version affichée dans le header de
 l'overlay et le popup vient de `package.json`.
 
+## [1.2.2] — 2026-12-16 — un avis, si on veut
+
+- Après un export terminé, une ligne discrète sous « Export terminé » propose de
+  laisser un avis sur la boutique (Chrome, Firefox). Trois fois au plus, plus
+  jamais après un clic ou « Plus tard ».
+- Images des fiches de boutique refaites depuis la nouvelle interface.
+
 ## [1.2.1] — 2026-12-16 — code lisible
 
 - Le paquet n'est plus minifié : le Chrome Web Store avait refusé la 1.1.1 en

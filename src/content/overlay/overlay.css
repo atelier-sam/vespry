@@ -684,6 +684,18 @@
 }
 .v-thanks:hover { filter: brightness(1.12); }
 .v-thanks:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* Demande d'avis : une ligne sous « Export terminé », plus discrète que lui. */
+.v-review {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 0 12px 8px; font-size: 12px; font-family: var(--font);
+}
+.v-review a { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+.v-review a:hover { color: var(--text); }
+.v-review button {
+  background: none; border: 0; padding: 0; cursor: pointer;
+  color: var(--muted); font: inherit;
+}
+.v-review a:focus-visible, .v-review button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ============ modale d'avertissement ToS Discord (premier export) ============ */
 .v-modal--tos {

@@ -141,6 +141,13 @@ et le message des soutiens qui ont choisi d'apparaître sur le mur public.
 - **Paiement** : Stripe conserve les données du paiement selon ses propres
   obligations légales.
 
+## Le site vespry.atelier-sam.fr
+
+Le site (pas l'extension) compte ses visites avec Umami, hébergé par
+L'Atelier de Sam (`analytics.atelier-sam.fr`) : pages vues, page d'origine,
+pays, type de navigateur, en chiffres agrégés. Pas de cookie, pas d'adresse IP
+conservée, rien de revendu ni partagé. L'extension, elle, n'envoie rien.
+
 ## Cookies
 
 Vespry ne dépose aucun cookie. Cloudflare (devant le service de dons) et

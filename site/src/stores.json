@@ -1,5 +1,5 @@
 {
-  "version": "1.2.0",
+  "version": "1.2.1",
   "firefox": { "live": true, "url": "https://addons.mozilla.org/firefox/addon/vespry-discord-export/" },
   "chrome": { "live": false, "url": "https://chromewebstore.google.com/detail/fmlkibelgdmndpeafnjkcijdohphjcpb" },
   "edge": { "live": false, "url": "" },

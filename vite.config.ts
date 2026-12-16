@@ -3,10 +3,12 @@ import { defineConfig } from 'vitest/config';
 import preact from '@preact/preset-vite';
 import { crx } from '@crxjs/vite-plugin';
 import manifest from './src/manifest';
+import { lisible } from './vite.shared';
 
 // Build d'extension MV3. @crxjs gère les content scripts, le service worker,
 // le HMR et l'émission du manifeste. La config Vitest est colocalisée.
 export default defineConfig({
+  ...lisible,
   plugins: [preact(), crx({ manifest })],
   build: {
     target: 'es2022',

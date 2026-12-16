@@ -30,7 +30,11 @@
  * Référence : https://github.com/gildas-lormeau/zip.js — `encryptionStrength: 3`
  * = AES-256 (1 = AES-128, 2 = AES-192).
  */
-import { BlobReader, BlobWriter, ZipWriter } from '@zip.js/zip.js';
+import { BlobReader, BlobWriter, ZipWriter, configure } from '@zip.js/zip.js';
+
+// Aucun worker : l'alias de build (vite.shared.ts) retire le worker minifié du paquet,
+// et une entrée stockée (`level: 0`) n'a rien à compresser hors du fil principal.
+configure({ useWebWorkers: false });
 
 /** Niveau d'`encryptionStrength` zip.js correspondant à AES-256. */
 const AES_256 = 3 as const;

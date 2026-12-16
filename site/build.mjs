@@ -206,6 +206,7 @@ ${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" hr
 <style>${css}</style>
 ${schema.map((s) => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', ...s }).replace(/</g, '\\u003c')}</script>`).join('\n')}
 <script type="module" src="/assets/${jsName}"></script>
+<script defer src="https://analytics.atelier-sam.fr/script.js" data-website-id="48fb6e28-1b06-4fe5-92cb-8d6e5fc42e65" data-domains="vespry.atelier-sam.fr"></script>
 </head>
 <body${isHome ? '' : ' class="doc"'}>
 ${nav(l, alt, url)}

@@ -3,6 +3,7 @@ import { defineConfig } from 'vitest/config';
 import preact from '@preact/preset-vite';
 import { crx } from '@crxjs/vite-plugin';
 import manifest from './src/manifest.firefox';
+import { lisible } from './vite.shared';
 
 /**
  * Build d'extension MV3 — port Firefox.
@@ -20,9 +21,12 @@ import manifest from './src/manifest.firefox';
  * builds produisent un comportement identique côté UI / content scripts.
  */
 export default defineConfig({
+  ...lisible,
   plugins: [preact(), crx({ manifest, browser: 'firefox' })],
   build: {
     target: 'es2022',
+    // Jamais minifié, comme le build Chrome (refus « code obscurci » du Chrome Web Store, 16/12/2026).
+    minify: false,
     outDir: 'dist-firefox',
     emptyOutDir: true,
   },

@@ -134,6 +134,13 @@ message of supporters who chose to appear on the public wall.
 - **Payment**: Stripe keeps payment data according to its own legal
   obligations.
 
+## The vespry.atelier-sam.fr website
+
+The website (not the extension) counts visits with Umami, hosted by
+L'Atelier de Sam (`analytics.atelier-sam.fr`): page views, referrer, country,
+browser type, as aggregate numbers. No cookie, no IP address kept, nothing sold
+or shared. The extension itself sends nothing.
+
 ## Cookies
 
 Vespry sets no cookie. Cloudflare (in front of the donation service) and

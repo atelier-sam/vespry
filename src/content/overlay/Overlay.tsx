@@ -69,6 +69,7 @@ import {
   renderZipFilename,
 } from '../../ui/zip-filename';
 import { t } from '../../ui/i18n';
+import { REVIEW_KEY, REVIEW_URLS, detectStoreBrowser, parseReviewState, shouldAskReview } from '../../ui/review';
 import { formatDate, formatEuros, formatMessageTime } from '../../ui/locale-format';
 import {
   humanize, renderInlineHtml, stripMarks,
@@ -2641,6 +2642,7 @@ function TaskCard({
           <IconHeart />{t('credits.thanks')}
         </button>
       )}
+      {done && <ReviewAsk />}
       {expanded && (
         <div class="v-details">
           <div class="v-stats">
@@ -2698,6 +2700,38 @@ function ReportLink({
             ? t('report.truncated')
             : label}
     </span>
+  );
+}
+
+/** Une seule demande d'avis par page, même si plusieurs exports se terminent (règles : ui/review.ts). */
+let reviewAskedThisPage = false;
+
+function ReviewAsk(): JSX.Element | null {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (reviewAskedThisPage) return;
+    const browser = detectStoreBrowser(navigator.userAgent, 'browser_specific_settings' in chrome.runtime.getManifest());
+    const candidate = REVIEW_URLS[browser];
+    void chrome.storage.local.get(REVIEW_KEY).then((r) => {
+      const state = parseReviewState(r[REVIEW_KEY]);
+      if (reviewAskedThisPage || !shouldAskReview(state, candidate)) return;
+      reviewAskedThisPage = true;
+      void chrome.storage.local.set({ [REVIEW_KEY]: { ...state, shown: state.shown + 1 } });
+      setUrl(candidate);
+    });
+  }, []);
+  if (!url) return null;
+  const close = (): void => {
+    void chrome.storage.local.get(REVIEW_KEY).then((r) =>
+      chrome.storage.local.set({ [REVIEW_KEY]: { ...parseReviewState(r[REVIEW_KEY]), done: true } }),
+    );
+    setUrl(null);
+  };
+  return (
+    <div class="v-review" role="status">
+      <a href={url} target="_blank" rel="noopener noreferrer" onClick={close}>★ {t('review.ask')}</a>
+      <button type="button" onClick={close}>{t('review.later')}</button>
+    </div>
   );
 }
 

@@ -14,7 +14,7 @@ export const T = {
     navGroups: ['Exporting', 'Before you start'],
     footer: {
       lede: 'Discord chats, saved on your computer.',
-      project: 'Project', source: 'Source code', changelog: 'Changelog', report: 'Report a bug', format: 'File format',
+      project: 'Project', source: 'Source code', changelog: 'Changelog', community: 'Discord server', report: 'Report a bug', format: 'File format',
       privacy: 'Privacy', publisher: 'Published by L’Atelier de Sam',
       photo: 'Fox photograph in the demo: National Park Service, public domain.',
       legal: 'Vespry is independent and is not affiliated with Discord Inc.',
@@ -36,7 +36,7 @@ export const T = {
       wallH: 'The lanterns so far', wallP: 'Each donation counts as one, whatever the amount. At every step the forest gets brighter, and the person who reaches it is named in the extension.',
       tiers: ['First Light', 'Flight of Ten', 'Constellation', 'Half Moon', 'Keeper of the Dusk', 'Midnight Circle', 'Starwatcher', 'Vespry Legend'],
       freeH: 'Help without paying',
-      free: [['{github}', 'Put a star on GitHub', 'It makes Vespry easier to find.'], ['{firefox}', 'Leave a review', 'In the Firefox store, where people decide.'], ['{issues}', 'Report a problem', 'Discord changes often. Tell us what broke.']],
+      free: [['{github}', 'Put a star on GitHub', 'It makes Vespry easier to find.'], ['{firefox}', 'Leave a review', 'In the Firefox store, where people decide.'], ['{discord}', 'Report a problem', 'Discord changes often. Tell us what broke on the Vespry server.']],
       after: 'A donation unlocks nothing: everyone has the same Vespry.',
       ui: {
         give: 'Give {a}', pick: 'Choose an amount', wait: 'Opening the payment…', sum: 'Your donation: {a}', range: 'Enter an amount between €1 and €1,000.',
@@ -56,7 +56,7 @@ export const T = {
     navGroups: ['Exporter', 'Avant de commencer'],
     footer: {
       lede: 'Tes conversations Discord, sur ton ordinateur.',
-      project: 'Projet', source: 'Code source', changelog: 'Nouveautés', report: 'Signaler un bug', format: 'Format des fichiers',
+      project: 'Projet', source: 'Code source', changelog: 'Nouveautés', community: 'Serveur Discord', report: 'Signaler un bug', format: 'Format des fichiers',
       privacy: 'Confidentialité', publisher: 'Édité par L’Atelier de Sam',
       photo: 'Photo du renard dans la démonstration : National Park Service, domaine public.',
       legal: 'Vespry est indépendant et n’a aucun lien avec Discord Inc.',
@@ -78,7 +78,7 @@ export const T = {
       wallH: 'Les lanternes allumées', wallP: 'Chaque don compte pour une lanterne, quel que soit le montant. À chaque étape la forêt s’éclaire, et la personne qui l’atteint est citée dans l’extension.',
       tiers: ['Première Lueur', 'Volée des Dix', 'Constellation', 'Demi-Lune', 'Gardien du Crépuscule', 'Cercle de Minuit', 'Veilleur des Étoiles', 'Légende de Vespry'],
       freeH: 'Aider sans payer',
-      free: [['{github}', 'Mets une étoile sur GitHub', 'Vespry devient plus facile à trouver.'], ['{firefox}', 'Laisse un avis', 'Dans la boutique Firefox, là où les gens choisissent.'], ['{issues}', 'Signale un problème', 'Discord change souvent. Dis-nous ce qui casse.']],
+      free: [['{github}', 'Mets une étoile sur GitHub', 'Vespry devient plus facile à trouver.'], ['{firefox}', 'Laisse un avis', 'Dans la boutique Firefox, là où les gens choisissent.'], ['{discord}', 'Signale un problème', 'Discord change souvent. Dis-nous ce qui casse sur le serveur Vespry.']],
       after: 'Un don ne débloque rien : tout le monde a le même Vespry.',
       ui: {
         give: 'Donner {a}', pick: 'Choisis un montant', wait: 'Ouverture du paiement…', sum: 'Ton don : {a}', range: 'Entre un montant de 1 à 1 000 €.',

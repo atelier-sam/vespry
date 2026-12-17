@@ -24,6 +24,8 @@ const repo = process.env.VESPRY_REPO ?? join(here, '..');
 const dist = join(here, 'dist');
 const ORIGIN = 'https://vespry.atelier-sam.fr';
 const GITHUB = 'https://github.com/atelier-sam/vespry';
+// Serveur communautaire (17/12/2026) : invitation permanente ; un sujet du forum « problèmes » y devient un ticket.
+const DISCORD = 'https://discord.gg/kQ5mAmapmE';
 const DONORS = 'https://vespry-donors.sam-muselet.workers.dev';
 /** Clé PUBLIABLE de Stripe : faite pour être dans une page, elle ne permet que d'afficher le formulaire. */
 const STRIPE_KEY = 'pk_live_51TY4WyDfkXElvZw82YuPciWH1LS6OZKnRDHqJH3D4ze0Lpeol8fECIJScBaSkQMQvT82PPcCR6swep64tjv9Mosw00jO87JfOx';
@@ -166,7 +168,7 @@ function footerLinks(l) {
       <div>${LOGO(l, ' loading="lazy"')}<p class="foot__lede">${f.lede}</p></div>
       <div><h3>${t.navGroups[0]}</h3><ul>${guides[l].filter((g) => g.group === 0).map((g) => li(guideUrl(l, g), g.nav)).join('')}</ul></div>
       <div><h3>${t.navGroups[1]}</h3><ul>${guides[l].filter((g) => g.group === 1).map((g) => li(guideUrl(l, g), g.nav)).join('')}${li(`${home(l)}#install`, t.nav.install)}${li(PATHS.support[l], t.nav.support)}</ul></div>
-      <div><h3>${f.project}</h3><ul>${li(GITHUB, f.source)}${li(`${GITHUB}/releases`, f.changelog)}${li(`${GITHUB}/issues`, f.report)}${li(`${GITHUB}/blob/main/docs/SCHEMA.md`, f.format)}</ul></div>
+      <div><h3>${f.project}</h3><ul>${li(GITHUB, f.source)}${li(`${GITHUB}/releases`, f.changelog)}${li(DISCORD, f.community)}${li(`${GITHUB}/issues`, f.report)}${li(`${GITHUB}/blob/main/docs/SCHEMA.md`, f.format)}</ul></div>
     </div>
     <div class="foot__legal">
       <span>© 2026 ${f.publisher}</span>
@@ -263,7 +265,7 @@ function supportPage(l) {
   const o = l === 'en' ? 'fr' : 'en';
   const s = T[l].supportPage;
   const eur = (n) => (l === 'fr' ? `${n}\u00a0€` : `€${n}`);
-  const urls = { '{github}': GITHUB, '{firefox}': stores.firefox.url, '{issues}': `${GITHUB}/issues` };
+  const urls = { '{github}': GITHUB, '{firefox}': stores.firefox.url, '{issues}': `${GITHUB}/issues`, '{discord}': DISCORD };
   const body = `<main id="top">
   <section class="hero give-hero" aria-labelledby="give-h">
     <div class="sky" data-sky="dusk" aria-hidden="true"></div>

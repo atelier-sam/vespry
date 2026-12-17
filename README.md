@@ -366,6 +366,7 @@ deletion, and a guard that forbids any Discord API call outside the tab.
 
 ## 💬 Contact
 
+- 🦉 **Community**: the [Vespry Discord server](https://discord.gg/kQ5mAmapmE): release announcements, help, and a forum to report problems
 - 💡 **Suggest an idea**: [GitHub Discussions](https://github.com/atelier-sam/vespry/discussions/new?category=ideas)
 - 🐛 **Report a bug**: [GitHub Issues](https://github.com/atelier-sam/vespry/issues), or "Report a problem" in the extension
 - 🔒 **Security issue**: [private report](https://github.com/atelier-sam/vespry/security/advisories/new), see [SECURITY.md](SECURITY.md)

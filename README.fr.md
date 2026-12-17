@@ -375,6 +375,7 @@ hors de l'onglet.
 
 ## 💬 Contact
 
+- 🦉 **Communauté** : le [serveur Discord de Vespry](https://discord.gg/kQ5mAmapmE) : annonces des versions, aide, et un forum pour signaler un problème
 - 💡 **Proposer une idée** : [Discussions GitHub](https://github.com/atelier-sam/vespry/discussions/new?category=ideas)
 - 🐛 **Signaler un bug** : [Issues GitHub](https://github.com/atelier-sam/vespry/issues), ou « Signaler un problème » dans l'extension
 - 🔒 **Faille de sécurité** : [signalement privé](https://github.com/atelier-sam/vespry/security/advisories/new), voir [SECURITY.md](SECURITY.md)

@@ -2442,10 +2442,10 @@ function CreditsPanel({
         <h2><OwlMark class="v-mark" />{t('credits.title')}</h2>
         <p class="v-intro">{t('credits.intro')}</p>
       </div>
-      {/* Un seul canal : Stripe Checkout, par la même modale que le mur.
-          Ko-fi et GitHub Sponsors n'ont jamais été ouverts (06/11/2026) ;
-          leurs liens restent possibles dans la modale si credits.json les
-          renseigne un jour, jamais un bouton « bientôt » mort ici. */}
+      {/* Bouton principal : Stripe Checkout, par la même modale que le mur.
+          GitHub Sponsors (ouvert le 17/12/2026) apparaît dans cette modale
+          comme lien secondaire, parce que credits.json le renseigne ; Ko-fi
+          n'a jamais été ouvert. Jamais un bouton « bientôt » mort ici. */}
       <div class="v-donate-row">
         <button
           class="v-donate"

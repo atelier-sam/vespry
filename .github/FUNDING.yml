@@ -1,3 +1,4 @@
-# Bouton « Sponsor » du dépôt GitHub : mène à la page de dons publique
-# (Stripe Checkout, servie par donor-service). Stripe est le seul canal ouvert.
+# Bouton « Sponsor » du dépôt GitHub : GitHub Sponsors de l'organisation (ouvert le 17/12/2026)
+# et la page de dons publique (Stripe Checkout, servie par donor-service).
+github: [atelier-sam]
 custom: ["https://vespry-donors.sam-muselet.workers.dev/donate"]

@@ -3,6 +3,14 @@
 Versionnage sémantique (semver). La version affichée dans le header de
 l'overlay et le popup vient de `package.json`.
 
+## [1.2.3] — 2026-12-18 — plus de polyfill pour vieux navigateurs
+
+- Le paquet n'embarque plus core-js, que la bibliothèque de zip tirait avec elle
+  (polyfills pour Internet Explorer). Le Chrome Web Store l'avait pris pour du code
+  obscurci et refusé la 1.2.1 ; chaque appel passe maintenant par la fonction native
+  du navigateur. Le script principal d'export pèse 370 Ko au lieu de 540.
+- Lien GitHub Sponsors à côté du don par Stripe, dans le pied de l'overlay.
+
 ## [1.2.2] — 2026-12-16 — un avis, si on veut
 
 - Après un export terminé, une ligne discrète sous « Export terminé » propose de

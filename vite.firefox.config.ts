@@ -22,7 +22,7 @@ import { lisible } from './vite.shared';
  */
 export default defineConfig({
   ...lisible,
-  plugins: [preact(), crx({ manifest, browser: 'firefox' })],
+  plugins: [...lisible.plugins, preact(), crx({ manifest, browser: 'firefox' })],
   build: {
     target: 'es2022',
     // Jamais minifié, comme le build Chrome (refus « code obscurci » du Chrome Web Store, 16/12/2026).

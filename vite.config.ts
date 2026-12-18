@@ -9,7 +9,7 @@ import { lisible } from './vite.shared';
 // le HMR et l'émission du manifeste. La config Vitest est colocalisée.
 export default defineConfig({
   ...lisible,
-  plugins: [preact(), crx({ manifest })],
+  plugins: [...lisible.plugins, preact(), crx({ manifest })],
   build: {
     target: 'es2022',
     // Jamais minifié : le Chrome Web Store a refusé la 1.1.1 (16/12/2026, « Red Titanium »,

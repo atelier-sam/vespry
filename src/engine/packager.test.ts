@@ -512,3 +512,43 @@ describe('packageRun — INDEX.md', () => {
     expect(index).toContain('| annonces | 1 | 0 | `json/annonces.json` |');
   });
 });
+
+it('sépare les variantes signées et donne priorité aux octets de chaque URL exacte', async () => {
+  const { BlobReader, TextWriter, ZipReader } = await import('@zip.js/zip.js');
+  const r = run('variants');
+  r.options.formats = ['json'];
+  await store.putRunPlan(r, [channel(r.id, 'c1', 'photos')]);
+  const url = 'https://media.discordapp.net/attachments/1/2/photo.png';
+  const m = message(r.id, 'c1', '1');
+  for (const [id, query] of [
+    ['a', '?width=50&height=50&format=webp&ex=1&is=2&hm=3'],
+    ['b', '?hm=old'], ['c', ''],
+  ] as const) {
+    await store.putAsset({
+      runId: r.id, channelId: 'c1', assetId: id, url: url + query, kind: 'image',
+      filename: 'photo.png', status: 'done', blob: new Blob([id]),
+    });
+    m.message.attachments.push({
+      id, filename: 'photo.png', size: 1, proxy_url: '', url: url + query.replace('hm=3', 'hm=4'),
+    });
+  }
+  m.message.attachments.push({
+    id: 'renewed', filename: 'photo.png', size: 1, proxy_url: '', url: url + '?hm=new',
+  });
+  await store.appendMessages([m]);
+  const { blob } = await packageRun(store, r.id);
+  const zip = new ZipReader(new BlobReader(blob));
+  try {
+    const entries = await zip.getEntries();
+    const read = async (path: string) => {
+      const file = entries.find((entry) => entry.filename === path);
+      if (!file || file.directory) throw new Error('Entrée absente ' + path);
+      return file.getData(new TextWriter());
+    };
+    const json = await read(entries.find((entry) => entry.filename.startsWith('json/'))!.filename);
+    const attachments: { localPath: string }[] = JSON.parse(json).messages[0].attachments;
+    expect(await Promise.all(attachments.map((a) => read(a.localPath)))).toEqual(['a', 'b', 'c', 'b']);
+  } finally {
+    await zip.close();
+  }
+});

@@ -63,7 +63,13 @@ const SELECTION_KEY: Partial<Record<AssetKind, keyof MediaSelection>> = {
  * blob déjà téléchargé était associé à l'ancienne.
  */
 export function attachmentUrlKey(url: string): string {
-  return url.replace(/^(https:\/\/(?:cdn\.discordapp\.com|media\.discordapp\.net)\/(?:attachments|ephemeral-attachments)\/[^?#]+)[?#].*$/, '$1');
+  if (!/^https:\/\/(?:cdn\.discordapp\.com|media\.discordapp\.net)\/(?:attachments|ephemeral-attachments)\//.test(url)) {
+    return url;
+  }
+  const parsed = new URL(url);
+  for (const key of ['ex', 'is', 'hm']) parsed.searchParams.delete(key);
+  // Un alias ne doit jamais occuper la clé d'une URL exacte sans signature.
+  return 'alias:' + parsed.href;
 }
 
 export function localAssetPath(urlToPath: ReadonlyMap<string, string>, url: string): string | undefined {

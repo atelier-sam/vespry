@@ -88,6 +88,23 @@ export class CheckpointStore {
     ]);
   }
 
+  /** Une suppression concurrente gagne, quel que soit l'ordre des transactions. */
+  async finishThreadDiscovery(id: string, added: ChannelProgress[]): Promise<boolean> {
+    const tx = this.conn.transaction(['runs', 'channels'], 'readwrite');
+    const runs = tx.objectStore('runs');
+    const run = await runs.get(id);
+    if (!run?.threadsPending) {
+      await tx.done;
+      return false;
+    }
+    await Promise.all([
+      runs.put({ ...run, threadsPending: false, updatedAt: Date.now() }),
+      ...added.map((channel) => tx.objectStore('channels').add(channel)),
+      tx.done,
+    ]);
+    return true;
+  }
+
   async getRun(id: string): Promise<ExportRun | undefined> {
     return this.conn.get('runs', id);
   }
@@ -100,16 +117,20 @@ export class CheckpointStore {
    * paquet ne soit jamais refait en clair.
    */
   async forgetZipPassword(id: string): Promise<void> {
-    const run = await this.getRun(id);
-    if (!run?.options.zipPassword) return;
+    const tx = this.conn.transaction('runs', 'readwrite');
+    const run = await tx.store.get(id);
+    if (!run?.options.zipPassword) return tx.done;
     const { zipPassword: _forgotten, ...options } = run.options;
-    await this.putRun({ ...run, options: { ...options, encrypted: true } });
+    await tx.store.put({ ...run, options: { ...options, encrypted: true }, updatedAt: Date.now() });
+    await tx.done;
   }
 
   async patchRun(id: string, patch: Partial<ExportRun>): Promise<void> {
-    const run = await this.getRun(id);
+    const tx = this.conn.transaction('runs', 'readwrite');
+    const run = await tx.store.get(id);
     if (!run) throw new Error(`run introuvable : ${id}`);
-    await this.conn.put('runs', { ...run, ...patch, updatedAt: Date.now() });
+    await tx.store.put({ ...run, ...patch, updatedAt: Date.now() });
+    await tx.done;
   }
 
   /** Le run le plus récent encore reprenable (`in_progress` ou `paused`). */
@@ -148,9 +169,11 @@ export class CheckpointStore {
     channelId: string,
     patch: Partial<ChannelProgress>,
   ): Promise<void> {
-    const ch = await this.getChannel(runId, channelId);
+    const tx = this.conn.transaction('channels', 'readwrite');
+    const ch = await tx.store.get([runId, channelId]);
     if (!ch) throw new Error(`salon introuvable : ${runId}/${channelId}`);
-    await this.conn.put('channels', { ...ch, ...patch });
+    await tx.store.put({ ...ch, ...patch });
+    await tx.done;
   }
 
   // --- Messages ---

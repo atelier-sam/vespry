@@ -254,6 +254,12 @@ export interface DmThreadProbe {
   getMessages: (channelId: string, before?: string) => Promise<RawMessage[]>;
 }
 
+function propagateDiscoveryError(e: unknown): void {
+  if (e instanceof DOMException && e.name === 'AbortError') throw e;
+  // Seul un salon réellement inaccessible peut être omis du plan.
+  if (e instanceof DiscordApiError && e.kind !== 'forbidden' && e.kind !== 'not_found') throw e;
+}
+
 /**
  * Étend une liste de DMs / group DMs avec leurs threads. Fonction pure
  * paramétrée par une `DmThreadProbe` — extraite pour être directement
@@ -279,7 +285,7 @@ export async function collectDmThreads(
       }
     } catch (e) {
       // Un refus de Discord n'est JAMAIS avalé : il doit arrêter la tâche.
-      if (isStopError(e)) throw e;
+      propagateDiscoveryError(e);
       /* DM inaccessible (révoqué, vidé) — ignoré */
     }
   }
@@ -329,7 +335,7 @@ export async function collectGuildThreads(
           if (m.thread) threads.set(m.thread.id, m.thread);
         }
       } catch (e) {
-        if (isStopError(e)) throw e;
+        propagateDiscoveryError(e);
       }
     }
     if (!THREAD_PARENT_TYPES.has(ch.type)) continue;
@@ -339,7 +345,7 @@ export async function collectGuildThreads(
       try {
         res = await api.searchArchivedThreads(ch.id, offset);
       } catch (e) {
-        if (isStopError(e)) throw e;
+        propagateDiscoveryError(e);
         break;
       }
       for (const th of res.threads) threads.set(th.id, th);
@@ -423,6 +429,7 @@ export class VespryController {
   ready = false;
 
   private draining = false;
+  private activeRun: { id: string; controller: AbortController } | null = null;
   /** Vrai tant qu'une purge est en cours (singleton de file). */
   private purging = false;
   /** Vrai tant qu'un `watchForToken` tourne — empêche les doublons. */
@@ -729,8 +736,9 @@ export class VespryController {
    * queue active, on le retire aussi côté state.
    */
   async deleteRun(runId: string): Promise<void> {
-    await this.store.deleteRun(runId);
+    if (this.activeRun?.id === runId) this.activeRun.controller.abort();
     this.queue = this.queue.filter((q) => q.runId !== runId);
+    await this.store.deleteRun(runId);
     this.notify();
   }
 
@@ -1260,12 +1268,17 @@ export class VespryController {
     // Un salon à la fois : plusieurs salons en parallèle sont la signature
     // d'un aspirateur. Le Pacer sérialise de toute façon chaque requête.
     const api = this.api;
+    const abort = new AbortController();
+    this.activeRun = { id: item.runId, controller: abort };
+    const { signal } = abort;
+    const longWait = () => item.waiting === 'rest' || item.waiting === 'rate-limit';
     let paceWait: PaceWait | null = null;
     let mediaWait = false;
     const updateWaiting = (): void => {
       const waiting = mediaWait ? 'media' : paceWait;
       if (waiting === item.waiting) return;
       item.waiting = waiting;
+      if (longWait()) item.etaMs = null;
       this.notify();
     };
     const stopListening = this.pacer.subscribeWait((waiting) => {
@@ -1281,7 +1294,7 @@ export class VespryController {
           item.channelsDone = s.channelsDone;
           item.messages = s.messagesTotal;
           item.estimatedMessages = s.estimatedMessagesTotal;
-          item.etaMs = s.etaMs;
+          item.etaMs = longWait() ? null : s.etaMs;
           item.assetsByKind = s.assetsByKind;
           item.reactions = s.reactions;
           this.notify();
@@ -1295,13 +1308,17 @@ export class VespryController {
         },
       },
       {
+        signal,
         channelConcurrency: 1,
         preCountFromChannels: item.triggeredBy === 'user' ? ESTIMATE_FROM_CHANNELS : 0,
         discoverThreads: (guildId, channels, getMessages) => guildId === '@me'
           ? collectDmThreads({ getMessages }, channels)
           : collectGuildThreads({
               getMessages,
-              searchArchivedThreads: (id, offset) => api.searchArchivedThreads(id, offset),
+              searchArchivedThreads: (id, offset) => {
+                signal.throwIfAborted();
+                return api.searchArchivedThreads(id, offset, signal);
+              },
             }, channels),
         preciseCount: this.pacer.currentMode === 'normal',
         knownCount: (channelId) => this.cachedCount(item.guildId, channelId),
@@ -1311,6 +1328,7 @@ export class VespryController {
     try {
       status = await runner.run(item.runId);
     } catch (e) {
+      if (signal.aborted) return;
       // Échec dur du runner — l'utilisateur a déjà la trace courte dans le
       // panneau (pushLog ↓). On enregistre la version complète (stack si
       // dispo) dans le buffer diagnostic pour étoffer le rapport GitHub.
@@ -1320,8 +1338,11 @@ export class VespryController {
         'error',
         `runItem(${item.runId}): ${e instanceof Error ? `${e.message}\n${e.stack ?? ''}` : String(e)}`,
       );
+    } finally {
+      stopListening();
+      this.activeRun = null;
     }
-    stopListening();
+    if (signal.aborted) return;
     item.status = status;
     item.waiting = null;
     item.etaMs = null;

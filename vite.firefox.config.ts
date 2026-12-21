@@ -23,7 +23,18 @@ import { lisible } from './vite.shared';
 export default defineConfig({
   ...lisible,
   define: { __VESPRY_TEST_PACER__: 'false' },
-  plugins: [...lisible.plugins, preact(), crx({ manifest, browser: 'firefox' })],
+  plugins: [
+    ...lisible.plugins,
+    preact(),
+    crx({
+      manifest,
+      browser: 'firefox',
+      // Le chargeur de CRXJS importe `./discord-bridge….js` ; dans le monde MAIN, Firefox résout ce
+      // chemin sous discord.com et le bridge ne se charge jamais (1.2.3 et avant : « session non détectée »).
+      // Un script autonome n'importe rien. Preuve : scripts/e2e-firefox.
+      contentScripts: { standaloneFiles: ['src/content/discord-bridge.ts'] },
+    }),
+  ],
   build: {
     target: 'es2022',
     // Jamais minifié, comme le build Chrome (refus « code obscurci » du Chrome Web Store, 16/12/2026).

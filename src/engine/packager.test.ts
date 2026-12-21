@@ -63,6 +63,7 @@ describe('packageRun', () => {
     const { blob, manifest } = await packageRun(store, 'r1');
 
     expect(blob.size).toBeGreaterThan(0);
+    expect(blob.type).toBe('application/zip');
     const m = manifest as { totals: { messages: number; channels: number } };
     expect(m.totals.messages).toBe(2);
     expect(m.totals.channels).toBe(1);
@@ -378,10 +379,13 @@ describe('packageRun — noms homonymes', () => {
     await store.putChannel(channel('rdup', 'c1', 'general'));
     const m1 = message('rdup', 'c1', '1');
     const m2 = message('rdup', 'c1', '2');
-    m1.message.attachments = [{ id: 'a1', filename: 'image.png', url: 'https://cdn/a1/image.png', proxy_url: 'https://cdn/a1/image.png', size: 1 }];
+    const signedBase = 'https://cdn.discordapp.com/attachments/a1/image.png';
+    // Le blob a été écrit avant l'interruption et l'URL de ce même média
+    // a été renouvelée par Discord à la reprise.
+    m1.message.attachments = [{ id: 'a1', filename: 'image.png', url: `${signedBase}?hm=new`, proxy_url: '', size: 1 }];
     m2.message.attachments = [{ id: 'a2', filename: 'image.png', url: 'https://cdn/a2/image.png', proxy_url: 'https://cdn/a2/image.png', size: 1 }];
     await store.appendMessages([m1, m2]);
-    for (const [id, url] of [['a1', 'https://cdn/a1/image.png'], ['a2', 'https://cdn/a2/image.png']] as const) {
+    for (const [id, url] of [['a1', `${signedBase}?hm=old`], ['a2', 'https://cdn/a2/image.png']] as const) {
       await store.putAsset({
         runId: 'rdup', assetId: id, channelId: 'c1', url, kind: 'image',
         filename: 'image.png', status: 'done', blob: new Blob([id]),

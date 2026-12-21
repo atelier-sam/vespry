@@ -218,6 +218,47 @@ describe('ExportRunner', () => {
     expect((await store.getChannel(runId, 'c1'))?.status).toBe('partial');
   });
 
+  it('borne les médias, réutilise les succès et les échecs à la reprise', async () => {
+    const runId = await planGuildExport(store, { id: 'g1', name: 'G' }, [channel], OPTS);
+    const repeated = (id: string, withImage = false): RawMessage => ({
+      ...fakeMessage(id, withImage),
+      author: { id: 'u1', username: 'test', avatar: 'same' },
+      content: '<:fixture:88>',
+    });
+    let requests = 0;
+    let active = 0;
+    let peak = 0;
+    const getMedia = async (url: string): Promise<Blob | null> => {
+      requests += 1;
+      active += 1;
+      peak = Math.max(peak, active);
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      active -= 1;
+      return url.includes('/emojis/') ? null : new Blob(['media']);
+    };
+    let page = 0;
+    const api = (getMessages: () => Promise<RawMessage[]>) => ({
+      ...NULL_SEARCH, getMessages, downloadAsset: getMedia,
+    }) as unknown as DiscordApi;
+    const initial = new ExportRunner(api(async () => {
+      if (page++ > 0) throw new DiscordApiError('no-tab', 0, 'pause');
+      return Array.from({ length: 100 }, (_, i) => repeated(String(i + 1), i < 8));
+    }), store);
+    expect(await initial.run(runId)).toBe('paused');
+    expect(peak).toBe(6);
+    expect(requests).toBe(10);
+
+    const events: ProgressSnapshot[] = [];
+    const resumed = new ExportRunner(api(async () => [repeated('101')]), store, {
+      onProgress: (progress) => events.push(progress),
+    });
+    expect(await resumed.run(runId)).toBe('completed');
+    expect(requests).toBe(10);
+    expect(events.at(-1)).toMatchObject({
+      assetsDone: 9, assetsFailed: 1, assetsByKind: { avatar: 1, emoji: 0, image: 8 },
+    });
+  });
+
   it('télécharge les images au fil de l\'eau', async () => {
     const runId = await planGuildExport(store, { id: 'g1', name: 'G' }, [channel], OPTS);
     const runner = new ExportRunner(fakeApi([[fakeMessage('1', true)]]), store);

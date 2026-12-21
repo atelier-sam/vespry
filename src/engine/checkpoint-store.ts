@@ -78,6 +78,16 @@ export class CheckpointStore {
     await this.conn.put('runs', { ...run, updatedAt: Date.now() });
   }
 
+  /** Le run et son plan doivent devenir visibles ensemble après un crash. */
+  async putRunPlan(run: ExportRun, channels: ChannelProgress[]): Promise<void> {
+    const tx = this.conn.transaction(['runs', 'channels'], 'readwrite');
+    await Promise.all([
+      tx.objectStore('runs').put({ ...run, updatedAt: Date.now() }),
+      ...channels.map((channel) => tx.objectStore('channels').put(channel)),
+      tx.done,
+    ]);
+  }
+
   async getRun(id: string): Promise<ExportRun | undefined> {
     return this.conn.get('runs', id);
   }
@@ -207,6 +217,16 @@ export class CheckpointStore {
 
   async putAsset(asset: StoredAsset): Promise<void> {
     await this.conn.put('assets', asset);
+  }
+
+  /** Parcourt les médias persistés sans retenir tous leurs blobs en mémoire. */
+  async forEachAsset(runId: string, visit: (asset: StoredAsset) => void): Promise<void> {
+    let cursor = await this.conn.transaction('assets').store.index('by-run')
+      .openCursor(IDBKeyRange.only(runId));
+    while (cursor) {
+      visit(cursor.value);
+      cursor = await cursor.continue();
+    }
   }
 
   async getPendingAssets(runId: string): Promise<StoredAsset[]> {

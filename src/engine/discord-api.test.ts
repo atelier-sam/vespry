@@ -153,6 +153,18 @@ describe('DiscordApi — deleteMessage', () => {
 });
 
 describe('DiscordApi — médias CDN', () => {
+  it('refuse une URL API dissimulée dans un média et ne suit aucun renvoi', async () => {
+    const fetch = vi.fn(async () => new Response('png'));
+    vi.stubGlobal('fetch', fetch);
+    const api = apiWith(new FakeTransport());
+    expect(await api.downloadAsset('https://discord.com/api/v9/users/@me')).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+    await api.downloadAsset('https://cdn.discordapp.com/x.png');
+    expect(fetch).toHaveBeenCalledWith('https://cdn.discordapp.com/x.png', {
+      signal: expect.any(AbortSignal), redirect: 'error',
+    });
+  });
+
   it('downloadAsset renvoie null sur échec (CDN signé, sans identité)', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })));
     const t = new FakeTransport();

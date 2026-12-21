@@ -467,8 +467,20 @@ export class DiscordApi {
    * l'URL CDN est elle-même signée. Renvoie le Blob, ou null sur échec.
    */
   async downloadAsset(url: string): Promise<Blob | null> {
+    // Le signal couvre aussi la lecture du corps : des en-têtes reçus ne
+    // garantissent pas que le CDN termine le transfert.
+    const signal = AbortSignal.timeout(30_000);
     try {
-      const res = await fetch(url);
+      const target = new URL(url);
+      const host = target.hostname;
+      // Une URL portée par un message ne doit jamais rouvrir le chemin de
+      // l'API depuis l'offscreen. Les médias Discord ont leurs propres hôtes.
+      if (
+        host === 'discord.com' || host.endsWith('.discord.com')
+        || host === 'discordapp.com'
+        || (host.endsWith('.discordapp.com') && host !== 'cdn.discordapp.com')
+      ) return null;
+      const res = await fetch(target.href, { signal, redirect: 'error' });
       if (!res.ok) {
         // 403 / 404 sur lien CDN signé typiquement = URL expirée (~24 h).
         // L'asset reste marqué `failed` dans le store, on note la raison.

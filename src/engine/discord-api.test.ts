@@ -22,6 +22,27 @@ describe('DiscordApi — émission', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it('une suppression en file annule le GET avant remise au transport', async () => {
+    const t = new FakeTransport([ok([])]);
+    const abort = new AbortController();
+    const page = apiWith(t).getMessages('11', undefined, abort.signal);
+    abort.abort();
+    await expect(page).rejects.toMatchObject({ name: 'AbortError' });
+    expect(t.calls).toHaveLength(0);
+  });
+
+  it('une suppression après remise au transport ne masque pas un arrêt', async () => {
+    const abort = new AbortController();
+    const t = new FakeTransport([() => {
+      abort.abort();
+      return new TransportError('timeout', 'sans réponse');
+    }]);
+    const api = apiWith(t);
+    await expect(api.getMessages('11', undefined, abort.signal)).rejects.toMatchObject({ kind: 'refused' });
+    expect(api.haltedBy?.kind).toBe('refused');
+    expect(t.calls).toHaveLength(1);
+  });
+
   it('getMessages construit le curseur before', async () => {
     const t = new FakeTransport([ok([])]);
     await apiWith(t).getMessages('11', '12345');

@@ -48,6 +48,25 @@ function clampChannelConcurrency(n: number): 1 | 2 | 3 {
 /** Au-delà de ce ratio d'occupation IndexedDB, on met le run en pause. */
 const QUOTA_PAUSE_RATIO = 0.9;
 const MEDIA_CONCURRENCY = 6;
+// Huit pages de 100 messages au plus, même pour un serveur de 1 000 salons.
+const MAX_FIRST_PAGES = 8;
+
+function canRetryMedia(asset: AssetDescriptor): boolean {
+  return asset.kind !== 'avatar' && asset.kind !== 'emoji' && !asset.assetId.startsWith('sticker_');
+}
+
+// Même borne et même attente des écritures en vol pour un lot et pour
+// les médias dont le message a déjà été dépassé par le curseur.
+async function processMedia<T>(
+  remaining: IterableIterator<T>, size: number, visit: (asset: T) => Promise<void>,
+): Promise<void> {
+  const workers = Array.from({ length: Math.min(size, MEDIA_CONCURRENCY) }, async () => {
+    for (const asset of remaining) await visit(asset);
+  });
+  for (const result of await Promise.allSettled(workers)) {
+    if (result.status === 'rejected') throw result.reason;
+  }
+}
 
 export interface ProgressSnapshot {
   runId: string;
@@ -98,6 +117,7 @@ export interface RunnerEvents {
  * Options de l'exécution d'un run — concurrence salons typiquement.
  */
 export interface RunnerOptions {
+  signal?: AbortSignal;
   /**
    * Nombre maximum de salons traités en parallèle dans un même run.
    * Défaut 1 (comportement historique séquentiel). Capé à 3 par
@@ -210,10 +230,12 @@ export class ExportRunner {
   private assetsDone = 0;
   private assetsFailed = 0;
   private reactions = 0;
-  private readonly assetResults = new Map<string, Pick<StoredAsset, 'status' | 'url'>>();
+  private readonly assetResults = new Map<string, Pick<StoredAsset, 'status' | 'url' | 'cdnRefusal'>>();
   private readonly assetRequests = new Map<string, Promise<boolean>>();
   private readonly mediaSlots = new Set<Promise<boolean>>();
-  private readonly firstPages = new Map<Snowflake, Promise<RawMessage[]>>();
+  private readonly firstPages = new Map<Snowflake, RawMessage[]>();
+  private readonly inaccessible = new Map<Snowflake, string>();
+  private readonly failedThisRun = new Set<string>();
   private cachedCountsOnly = false;
   /**
    * Total estimé de messages attendus sur tout le run, calculé via l'API
@@ -253,22 +275,44 @@ export class ExportRunner {
    * sans curseur cohérent.
    */
   async run(runId: string): Promise<RunStatus> {
+    try {
+      return await this.execute(runId);
+    } catch (e) {
+      if (this.options.signal?.aborted) return 'paused';
+      if (isStopError(e) || !(e instanceof DiscordApiError)) throw e;
+      // Une panne persistante est reprenable au curseur, même pendant
+      // la découverte. Ne pas laisser un faux « en cours » dans IndexedDB.
+      await this.store.patchRun(runId, { status: 'paused', error: e.message });
+      return 'paused';
+    } finally {
+      this.firstPages.clear();
+      this.inaccessible.clear();
+    }
+  }
+
+  private async execute(runId: string): Promise<RunStatus> {
     const run = await this.store.getRun(runId);
     if (!run) throw new Error(`run introuvable : ${runId}`);
     await this.store.patchRun(runId, { status: 'in_progress', stopReason: undefined });
     this.assetResults.clear();
+    this.failedThisRun.clear();
     this.assetsDone = 0;
     this.assetsFailed = 0;
     this.reactions = 0;
     this.firstSample = null;
     this.etaCountReliable = false;
     for (const kind of Object.keys(this.assetsByKind) as AssetKind[]) this.assetsByKind[kind] = 0;
-    await this.store.forEachAsset(runId, (asset) => this.recordAsset(asset));
+    const retry: StoredAsset[] = [];
+    await this.store.forEachAsset(runId, (asset) => {
+      this.recordAsset(asset);
+      if (asset.status === 'failed' && !asset.cdnRefusal && canRetryMedia(asset)) {
+        retry.push(asset);
+      }
+    });
 
     let channels = await this.store.getChannels(runId);
     const selectionSize = run.selectedChannelCount ?? channels.length;
     this.cachedCountsOnly = selectionSize < (this.options.preCountFromChannels ?? 0);
-    this.firstPages.clear();
     let pending: ChannelProgress[];
     const concurrency = clampChannelConcurrency(
       this.options.channelConcurrency ?? 1,
@@ -283,16 +327,15 @@ export class ExportRunner {
     try {
       if (run.threadsPending && this.options.discoverThreads) {
         const selected = channels.map((ch) => ({ id: ch.channelId, type: ch.type, name: ch.name }));
-        const expanded = await this.options.discoverThreads(run.guildId, selected, (id) => {
-          const page = this.api.getMessages(id);
-          this.firstPages.set(id, page);
-          return page;
-        });
+        const expanded = await this.options.discoverThreads(
+          run.guildId, selected, (id) => this.discoverPage(id),
+        );
+        this.options.signal?.throwIfAborted();
         // Seuls les nouveaux fils sont ajoutés. Le plan complet et le
         // drapeau forment un seul checkpoint, même si l'offscreen s'arrête.
         const existing = new Set(channels.map((ch) => ch.channelId));
         const added = channelPlan(runId, expanded).filter((ch) => !existing.has(ch.channelId));
-        await this.store.putRunPlan({ ...run, threadsPending: false }, added);
+        if (!await this.store.finishThreadDiscovery(runId, added)) return 'paused';
         channels = [...channels, ...added];
       }
       pending = channels.filter((ch) => ch.status !== 'done' && ch.status !== 'skipped');
@@ -364,11 +407,37 @@ export class ExportRunner {
       return 'paused';
     }
 
+    // Un ancien échec peut être derrière le curseur. Laisser d'abord la
+    // pagination présenter une URL renouvelée, puis traiter les oubliés.
+    await processMedia(retry.values(), retry.length, async (asset) => {
+      await this.fetchAsset(runId, asset.channelId, asset);
+    });
     const finalStatus: RunStatus = anyPartial ? 'partial' : 'completed';
     await this.store.patchRun(runId, { status: finalStatus });
     await this.emitProgress(runId, null);
     this.events.onDone?.(finalStatus);
     return finalStatus;
+  }
+
+  private async discoverPage(id: Snowflake, retry = true): Promise<RawMessage[]> {
+    const { signal } = this.options;
+    signal?.throwIfAborted();
+    try {
+      const page = await this.api.getMessages(id, undefined, signal);
+      signal?.throwIfAborted();
+      if (this.firstPages.size < MAX_FIRST_PAGES) this.firstPages.set(id, page);
+      return page;
+    } catch (e) {
+      // Récupérer aussi les fils actifs de la page, avant de figer le plan.
+      // Seul un HTTP 5xx explicite, sans arrêt Discord, autorise un autre GET.
+      if (e instanceof DiscordApiError) {
+        if (retry && e.kind === 'unknown' && e.status >= 500 && e.status < 600) {
+          return this.discoverPage(id, false);
+        }
+        if (e.kind === 'forbidden' || e.kind === 'not_found') this.inaccessible.set(id, e.message);
+      }
+      throw e;
+    }
   }
 
   /** Met le run en pause sur un arrêt net, avec sa raison (reprenable). */
@@ -385,6 +454,12 @@ export class ExportRunner {
     run: ExportRun,
     channel: ChannelProgress,
   ): Promise<'done' | 'partial' | 'paused'> {
+    this.options.signal?.throwIfAborted();
+    const denied = this.inaccessible.get(channel.channelId);
+    if (denied !== undefined) {
+      await this.store.patchChannel(run.id, channel.channelId, { status: 'partial', error: denied });
+      return 'partial';
+    }
     await this.store.patchChannel(run.id, channel.channelId, {
       status: 'in_progress',
     });
@@ -418,9 +493,11 @@ export class ExportRunner {
 
       let batch: RawMessage[];
       try {
+        this.options.signal?.throwIfAborted();
         const firstPage = cursor === null ? this.firstPages.get(channel.channelId) : undefined;
         this.firstPages.delete(channel.channelId);
-        batch = await (firstPage ?? this.api.getMessages(channel.channelId, cursor ?? undefined));
+        batch = firstPage ?? await this.api.getMessages(channel.channelId, cursor ?? undefined, this.options.signal);
+        this.options.signal?.throwIfAborted();
       } catch (e) {
         if (
           e instanceof DiscordApiError
@@ -483,6 +560,7 @@ export class ExportRunner {
       messageId: m.id,
       message: m,
     }));
+    this.options.signal?.throwIfAborted();
     await this.store.appendMessages(stored);
     for (const m of messages) {
       for (const r of m.reactions ?? []) this.reactions += r.count;
@@ -500,19 +578,10 @@ export class ExportRunner {
       for (const asset of collectAssets(message, run.options.media)) assets.set(asset.assetId, asset);
     }
     const byKind: Partial<Record<AssetKind, number>> = {};
-    const remaining = assets.values();
-    // Les workers de chaque salon alimentent les mêmes six places du run.
-    // Chaque blob est écrit dès sa réception, puis libéré avant le suivant.
-    const workers = Array.from({ length: Math.min(assets.size, MEDIA_CONCURRENCY) }, async () => {
-      for (const asset of remaining) {
-        const ok = await this.fetchAsset(run.id, channel.channelId, asset);
-        if (ok) byKind[asset.kind] = (byKind[asset.kind] ?? 0) + 1;
-      }
+    await processMedia(assets.values(), assets.size, async (asset) => {
+      const ok = await this.fetchAsset(run.id, channel.channelId, asset);
+      if (ok) byKind[asset.kind] = (byKind[asset.kind] ?? 0) + 1;
     });
-    const results = await Promise.allSettled(workers);
-    for (const result of results) {
-      if (result.status === 'rejected') throw result.reason;
-    }
     for (const [kind, count] of Object.entries(byKind)) {
       this.events.onLog?.({
         type: 'media',
@@ -535,10 +604,12 @@ export class ExportRunner {
     for (const m of messages) {
       for (const r of m.reactions ?? []) {
         try {
+          this.options.signal?.throwIfAborted();
           r.users = await this.api.getReactions(channelId, m.id, r.emoji);
         } catch (e) {
           // Un arrêt net remonte (le run se met en pause) ; un échec ponctuel
           // sur une réaction n'interrompt pas l'export.
+          this.options.signal?.throwIfAborted();
           if (isStopError(e)) throw e;
         }
       }
@@ -547,7 +618,9 @@ export class ExportRunner {
 
   private recordAsset(asset: StoredAsset): void {
     if (this.assetResults.get(asset.assetId)?.status === 'failed') this.assetsFailed -= 1;
-    this.assetResults.set(asset.assetId, { status: asset.status, url: asset.url });
+    this.assetResults.set(asset.assetId, {
+      status: asset.status, url: asset.url, ...(asset.cdnRefusal && { cdnRefusal: asset.cdnRefusal }),
+    });
     if (asset.status === 'done') {
       this.assetsDone += 1;
       this.assetsByKind[asset.kind] += 1;
@@ -566,7 +639,8 @@ export class ExportRunner {
     // Un lien signé renouvelé peut débloquer une pièce jointe. En revanche,
     // les URLs d'avatars et d'emojis en échec ne sont pas signées.
     if (previous?.status === 'failed' && (
-      previous.url === asset.url || asset.kind === 'avatar' || asset.kind === 'emoji'
+      this.failedThisRun.has(asset.assetId) || (previous.cdnRefusal && previous.url === asset.url)
+      || !canRetryMedia(asset)
     )) return false;
 
     const job = this.downloadWithSlot(runId, channelId, asset);
@@ -610,9 +684,18 @@ export class ExportRunner {
       filename: asset.filename,
       status: 'pending',
     };
-    await this.store.putAsset(pending);
+    const { signal } = this.options;
+    signal?.throwIfAborted();
+    // En cas de crash pendant une reprise, conserver le refus précédent et
+    // sa portée jusqu'au remplacement atomique par le résultat du transfert.
+    if (!this.assetResults.has(asset.assetId)) await this.store.putAsset(pending);
 
-    const blob = await this.api.downloadAsset(asset.url);
+    let cdnRefusal: 403 | 404 | undefined;
+    const blob = await this.api.downloadAsset(asset.url, {
+      ...(signal && { signal }),
+      onPermanentFailure: (status) => { cdnRefusal = status; },
+    });
+    signal?.throwIfAborted();
     if (blob) {
       const done: StoredAsset = { ...pending, status: 'done', blob };
       await this.store.putAsset(done);
@@ -622,9 +705,11 @@ export class ExportRunner {
     const failed: StoredAsset = {
       ...pending,
       status: 'failed',
-      error: 'téléchargement échoué (lien expiré ?)',
+      ...(cdnRefusal && { cdnRefusal }),
+      error: cdnRefusal ? `CDN HTTP ${cdnRefusal}` : 'téléchargement interrompu',
     };
     await this.store.putAsset(failed);
+    this.failedThisRun.add(asset.assetId);
     this.recordAsset(failed);
     return false;
   }
@@ -749,6 +834,7 @@ export class ExportRunner {
         if (i === null) return;
         const ch = pending[i];
         if (!ch) return;
+        this.options.signal?.throwIfAborted();
         counts[i] = await this.countChannelMessages(guildId, ch, isDmGuild);
       }
     });

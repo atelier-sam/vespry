@@ -43,6 +43,15 @@ async function serveCdn(dir, handle) {
     try {
       const fixture = await handle(new URL(req.url, `https://${host}`));
       if (fixture === 'hang') return;
+      if (fixture?.stream) {
+        res.writeHead(200, { 'Content-Type': 'video/mp4', 'Access-Control-Allow-Origin': '*' });
+        for await (const chunk of fixture.stream) {
+          if (res.destroyed) return;
+          res.write(chunk);
+        }
+        res.end();
+        return;
+      }
       const { status = 200, contentType = 'image/png', body = png } = fixture ?? {};
       res.writeHead(status, { 'Content-Type': contentType, 'Access-Control-Allow-Origin': '*' }).end(body);
     } catch (error) {
@@ -82,7 +91,7 @@ async function makeListener(dir, mode) {
 }
 
 export async function openFixture(t, {
-  size = 4, extraChannels = [], listener, cdnDelay = 0, beforeMessages, cdnResponse,
+  size = 4, video = false, extraMedia = 0, extraChannels = [], listener, cdnDelay = 0, beforeMessages, cdnResponse,
 } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'vespry-e2e-'));
   const downloads = join(dir, 'downloads');
@@ -151,10 +160,15 @@ export async function openFixture(t, {
         username: `Auteur ${author}`, avatar: `image${author}`,
       },
       content: content(n), attachments: n === size ? [{
-        id: '1100000000000000009', filename: 'preuve.png', size: png.length,
-        content_type: 'image/png', url: 'https://cdn.discordapp.com/attachments/fixture/preuve.png',
+        id: '1100000000000000009', filename: video ? 'video.mp4' : 'preuve.png', size: video ? 9216 : png.length,
+        content_type: video ? 'video/mp4' : 'image/png',
+        url: 'https://cdn.discordapp.com/attachments/fixture/' + (video ? 'video.mp4' : 'preuve.png'),
       }] : [],
-      embeds: [], mentions: [], mention_roles: [], pinned: false,
+      // Deux hôtes pour que la limite HTTP/1.1 par origine de Chromium
+      // ne masque pas un septième téléchargement simultané du moteur.
+      embeds: n === size ? Array.from({ length: extraMedia }, (_, i) => ({
+        image: { url: `https://${cdnHosts[i % 2]}/attachments/fixture/extra-${i}.png` },
+      })) : [], mentions: [], mention_roles: [], pinned: false,
       ...(id === channel.id && extraChannels.includes(thread) && n === size ? { thread } : {}),
     };
   });

@@ -316,5 +316,7 @@ export interface StoredAsset {
   status: AssetStatus;
   /** Blob téléchargé (présent quand `status` vaut `done`). */
   blob?: Blob;
+  /** Définitif uniquement pour cette URL. Absent sur les anciens checkpoints. */
+  cdnRefusal?: 403 | 404;
   error?: string;
 }

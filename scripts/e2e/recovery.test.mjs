@@ -85,3 +85,33 @@ test('sauvegarde planifiée, retrouvée après réouverture et exécutée par Ch
   }, 'trace du déclenchement dans la planification');
   assert.ok(Number.isFinite(last));
 });
+
+test('CDN continu au-delà de 30 secondes et flux bloqué après le premier octet',
+  { timeout: 60_000 }, async (t) => {
+    async function* video() {
+      for (let i = 0; i < 9; i++) {
+        if (i) await new Promise((resolve) => setTimeout(resolve, 4000));
+        yield Buffer.alloc(1024, i);
+      }
+    }
+    const fixture = await openFixture(t, {
+      size: 1, video: true,
+      cdnResponse: (url) => {
+        if (url.pathname.endsWith('video.mp4')) return { stream: video() };
+        if (url.pathname.startsWith('/avatars/')) return { stream: (async function* () {
+          yield Buffer.from('x');
+          await new Promise((resolve) => setTimeout(resolve, 33_000));
+          yield Buffer.from('y');
+        })() };
+      },
+    });
+    const page = await fixture.open();
+    await prepare(page, { wanted: ['json'] });
+    const files = await inspectZip(await fixture.download(await start(page), 48_000));
+    const data = JSON.parse(formattedFiles(files, ['json'], 1)('json')[0]);
+    const path = data.messages[0].attachments[0].localPath;
+    assert.equal(files.get(path)?.length, 9 * 1024);
+    assert.equal(files.get(path).at(-1), 8);
+    assert.ok(fixture.cdn.some((name) => name.startsWith('/avatars/')));
+    assert.ok(![...files.keys()].some((name) => name.startsWith('avatars/')));
+  });

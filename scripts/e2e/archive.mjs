@@ -3,7 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { configure, Uint8ArrayReader, Uint8ArrayWriter, ZipReader } from '@zip.js/zip.js';
-import { content } from './browser.mjs';
+import { content } from './fixture.mjs';
 
 configure({ useWebWorkers: false });
 
@@ -56,8 +56,7 @@ export function inspectMessages(json, id, count) {
   if (count > 0) assert.match(parsed.messages.at(-1).attachments[0].localPath, /preuve\.png$/);
 }
 
-export async function inspectRenderedHtml(fixture, files) {
-  const dir = join(fixture.dir, 'extracted');
+export async function extractHtml(dir, files) {
   for (const [filename, bytes] of files) {
     const path = resolve(dir, filename);
     assert.ok(!relative(dir, path).startsWith('..'));
@@ -65,9 +64,14 @@ export async function inspectRenderedHtml(fixture, files) {
     await writeFile(path, bytes);
   }
   const html = [...files.keys()].find((name) => name.startsWith('html/'));
+  return pathToFileURL(join(dir, html)).href;
+}
+
+export async function inspectRenderedHtml(fixture, files) {
+  const url = await extractHtml(join(fixture.dir, 'extracted'), files);
   const page = await fixture.ctx.newPage();
   try {
-    await page.goto(pathToFileURL(join(dir, html)).href);
+    await page.goto(url);
     await page.getByText(/^Message 1 — café/).first().waitFor();
     const images = await page.locator('img[src]').all();
     assert.ok(images.length >= 2, 'images locales dans le HTML');

@@ -262,6 +262,11 @@ export interface ExportRun {
   guildName: string;
   status: RunStatus;
   options: ExportOptions;
+  /** Découverte des fils à terminer avant la pagination. Les anciens runs
+   * ont déjà leur plan complet et ne portent pas ce champ. */
+  threadsPending?: boolean;
+  /** Taille de la sélection initiale, avant développement des fils. */
+  selectedChannelCount?: number;
   createdAt: number;
   updatedAt: number;
   /** Message d'erreur si `status` vaut `failed`/`paused`. */

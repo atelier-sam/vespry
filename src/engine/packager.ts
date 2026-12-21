@@ -30,6 +30,7 @@
  *   matérialise jamais. `profile.bufferMessagesPerPage` fixe la granularité
  *   des chunks émis (250 en balanced, ≤ 64 en low).
  */
+import { attachmentUrlKey, localAssetPath } from './media';
 import { Writer } from '@transcend-io/conflux';
 import type { CheckpointStore } from './checkpoint-store';
 import type { AssetKind, ExportFormat } from './checkpoint-types';
@@ -297,20 +298,20 @@ export function buildJsonEnvelope(args: {
 /** Message enrichi du chemin local de ses médias. */
 function enrichMessage(msg: RawMessage, urlToPath: Map<string, string>): unknown {
   const attachments = msg.attachments.map((a) => {
-    const localPath = urlToPath.get(a.url);
+    const localPath = localAssetPath(urlToPath, a.url);
     return localPath ? { ...a, localPath } : a;
   });
   const embeds = msg.embeds.map((e) => {
     const patch: Record<string, unknown> = { ...e };
     for (const key of ['thumbnail', 'image', 'video'] as const) {
       const node = e[key];
-      const localPath = node?.url ? urlToPath.get(node.url) : undefined;
+      const localPath = node?.url ? localAssetPath(urlToPath, node.url) : undefined;
       if (node && localPath) patch[key] = { ...node, localPath };
     }
     // Icônes auteur / pied de page (champ `icon_url`).
     for (const key of ['author', 'footer'] as const) {
       const node = e[key];
-      const localPath = node?.icon_url ? urlToPath.get(node.icon_url) : undefined;
+      const localPath = node?.icon_url ? localAssetPath(urlToPath, node.icon_url) : undefined;
       if (node && localPath) patch[key] = { ...node, localPath };
     }
     return patch;
@@ -319,7 +320,7 @@ function enrichMessage(msg: RawMessage, urlToPath: Map<string, string>): unknown
   if (msg.sticker_items) {
     enriched['sticker_items'] = msg.sticker_items.map((sticker) => {
       const url = stickerUrl(sticker.id, sticker.format_type);
-      const localPath = url ? urlToPath.get(url) : undefined;
+      const localPath = url ? localAssetPath(urlToPath, url) : undefined;
       return localPath ? { ...sticker, localPath } : sticker;
     });
   }
@@ -458,6 +459,8 @@ export async function packageRun(
     const slug = channelSlug.get(asset.channelId) ?? 'unknown';
     const path = assetNames.claim(`${KIND_DIR[asset.kind]}/${slug}/${safeName(asset.filename)}`);
     urlToPath.set(asset.url, path);
+    const stableUrl = attachmentUrlKey(asset.url);
+    if (!urlToPath.has(stableUrl)) urlToPath.set(stableUrl, path);
     assetEntries.push({ path, blob: asset.blob });
     assetsDownloaded += 1;
     mediaPerChannel.set(
@@ -468,7 +471,7 @@ export async function packageRun(
 
   // Zip streamé.
   const { readable, writable } = new Writer();
-  const zipBlobPromise = new Response(readable).blob();
+  const zipBlobPromise = new Response(readable, { headers: { 'Content-Type': 'application/zip' } }).blob();
   const writer = writable.getWriter();
   const writeText = async (name: string, text: string): Promise<void> => {
     await writer.write({ name, stream: () => new Blob([text]).stream() });

@@ -47,12 +47,13 @@ echo "▸ npm ci…"
 ( cd "$WORK/src" && npm ci --ignore-scripts --no-audit --no-fund >/dev/null )
 
 # 3. Portes, sur ce même arbre extrait.
-echo "▸ portes : tsc, tests, builds, lint Firefox…"
+echo "▸ portes : tsc, tests, builds, Chromium, lint Firefox…"
 ( cd "$WORK/src" \
   && npm run typecheck >/dev/null \
   && npx vitest run >/dev/null \
   && npm run build >/dev/null \
   && npm run build:firefox >/dev/null \
+  && npm run test:e2e:local -- --release-built \
   && npx web-ext lint --source-dir=dist-firefox --output=json > "$WORK/lint.json" ) \
   || { echo "✗ une porte a échoué" >&2; exit 1; }
 node -e "const l=require('$WORK/lint.json'); if (l.errors.length) { console.error('✗ web-ext lint :', l.errors.length, 'erreur(s)'); process.exit(1); } console.log('  lint Firefox : 0 erreur,', l.warnings.length, 'avertissement(s)')"

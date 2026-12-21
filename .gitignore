@@ -32,3 +32,5 @@ CLAUDE.local.md
 AGENTS.md
 .claude/
 .cursor/
+
+/dist-e2e/

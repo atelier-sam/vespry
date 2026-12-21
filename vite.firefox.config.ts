@@ -22,6 +22,7 @@ import { lisible } from './vite.shared';
  */
 export default defineConfig({
   ...lisible,
+  define: { __VESPRY_TEST_PACER__: 'false' },
   plugins: [...lisible.plugins, preact(), crx({ manifest, browser: 'firefox' })],
   build: {
     target: 'es2022',

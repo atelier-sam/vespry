@@ -1,10 +1,12 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CheckpointStore } from './checkpoint-store';
 import {
   ExportRunner, planGuildExport,
   type ProgressSnapshot,
 } from './export-runner';
-import type { DiscordApi } from './discord-api';
+import { collectGuildThreads, VespryController } from '../content/overlay/controller';
+import { FakeTransport, instantPacer, ok, status } from './test-fakes';
+import { DiscordApi } from './discord-api';
 import {
   ChannelType,
   DiscordApiError,
@@ -216,6 +218,47 @@ describe('ExportRunner', () => {
 
     expect(status).toBe('partial');
     expect((await store.getChannel(runId, 'c1'))?.status).toBe('partial');
+  });
+
+  it('borne les médias, réutilise les succès et les échecs à la reprise', async () => {
+    const runId = await planGuildExport(store, { id: 'g1', name: 'G' }, [channel], OPTS);
+    const repeated = (id: string, withImage = false): RawMessage => ({
+      ...fakeMessage(id, withImage),
+      author: { id: 'u1', username: 'test', avatar: 'same' },
+      content: '<:fixture:88>',
+    });
+    let requests = 0;
+    let active = 0;
+    let peak = 0;
+    const getMedia = async (url: string): Promise<Blob | null> => {
+      requests += 1;
+      active += 1;
+      peak = Math.max(peak, active);
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      active -= 1;
+      return url.includes('/emojis/') ? null : new Blob(['media']);
+    };
+    let page = 0;
+    const api = (getMessages: () => Promise<RawMessage[]>) => ({
+      ...NULL_SEARCH, getMessages, downloadAsset: getMedia,
+    }) as unknown as DiscordApi;
+    const initial = new ExportRunner(api(async () => {
+      if (page++ > 0) throw new DiscordApiError('no-tab', 0, 'pause');
+      return Array.from({ length: 100 }, (_, i) => repeated(String(i + 1), i < 8));
+    }), store);
+    expect(await initial.run(runId)).toBe('paused');
+    expect(peak).toBe(6);
+    expect(requests).toBe(10);
+
+    const events: ProgressSnapshot[] = [];
+    const resumed = new ExportRunner(api(async () => [repeated('101')]), store, {
+      onProgress: (progress) => events.push(progress),
+    });
+    expect(await resumed.run(runId)).toBe('completed');
+    expect(requests).toBe(10);
+    expect(events.at(-1)).toMatchObject({
+      assetsDone: 9, assetsFailed: 1, assetsByKind: { avatar: 1, emoji: 0, image: 8 },
+    });
   });
 
   it('télécharge les images au fil de l\'eau', async () => {
@@ -682,5 +725,149 @@ describe('ExportRunner — arrêts nets (export discret)', () => {
     }).run(runId);
     expect(searched).toEqual(['c2']);
     expect(events[0]?.estimatedMessagesTotal).toBe(162);
+  });
+});
+
+describe('reprise et découverte différée', () => {
+  const guild = { id: 'g', name: 'serveur' };
+  const threads = { ...OPTS, includeThreads: true };
+
+  it('ne recrée ni le plan supprimé pendant la découverte, ni ses fils', async () => {
+    const id = await planGuildExport(store, guild, [channel], threads, true);
+    const runner = new ExportRunner(fakeApi([]), store, {}, {
+      discoverThreads: async (_, selected) => {
+        await store.deleteRun(id);
+        return [...selected, { id: 'f', type: 11, parent_id: channel.id }];
+      },
+    });
+    const result = await runner.run(id).catch((e: unknown) => e);
+    expect(await store.getRun(id)).toBeUndefined();
+    expect(await store.getChannels(id)).toEqual([]);
+    expect(result).toBe('paused');
+  });
+
+  it('supprimer depuis le contrôleur interrompt la découverte avant la recherche suivante', async () => {
+    const pacer = instantPacer();
+    const detached = vi.fn();
+    vi.spyOn(pacer, 'subscribeWait').mockReturnValue(detached);
+    const controller = new VespryController({ pacer });
+    await controller.store.init();
+    const api = fakeApi([]);
+    controller.api = api;
+    api.getMessages = async () => {
+      await controller.deleteRun(controller.queue[0]!.runId);
+      return [];
+    };
+    api.searchArchivedThreads = vi.fn(async () => ({ threads: [], hasMore: false }));
+    await controller.enqueue(guild, [channel], ALL_MEDIA, { ...threads, partitionSize: 0, formats: ['json'] });
+    await vi.waitFor(() => expect(detached).toHaveBeenCalledOnce());
+    expect(api.searchArchivedThreads).not.toHaveBeenCalled();
+    expect(controller.queue).toEqual([]);
+  });
+
+  it('retente une seule fois les échecs anciens même derrière le curseur, jamais un 403/404 CDN', async () => {
+    const id = await planGuildExport(store, guild, [channel], OPTS);
+    const messages = ['1', '2', '3', '4'].map((n) => fakeMessage(n, true));
+    for (const m of messages) {
+      const a = m.attachments[0]!;
+      await store.putAsset({
+        runId: id, channelId: channel.id, assetId: a.id, url: a.url,
+        filename: a.filename, kind: 'image', status: 'failed',
+      });
+    }
+    const fetch = vi.fn(async (url: string) => new Response('image', {
+      status: url.endsWith('1.png') ? 200 : url.endsWith('2.png') ? 403 : url.endsWith('3.png') ? 404 : 503,
+    }));
+    vi.stubGlobal('fetch', fetch);
+    try {
+      const api = new DiscordApi({ transport: new FakeTransport([ok(messages.slice(1))]), pacer: instantPacer() });
+      const runner = new ExportRunner(api, store, {}, { preCountFromChannels: 2 });
+      expect(await runner.run(id)).toBe('completed');
+      expect(fetch).toHaveBeenCalledTimes(4);
+      expect((await store.getAssets(id)).map((a) => a.status)).toEqual(['done', 'failed', 'failed', 'failed']);
+      fetch.mockClear();
+      await runner.run(id);
+      expect(fetch.mock.calls.map(([url]) => url)).toEqual(['https://cdn/4.png']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([
+    [500, 'completed', 2], [401, 'paused', 1], [403, 'paused', 1], [429, 'paused', 1],
+  ] as const)('première page HTTP %i, seules les erreurs serveur sont récupérables', async (code, expected, reads) => {
+    const id = await planGuildExport(store, guild, [channel], threads, true);
+    const transport = new FakeTransport([status(code, {}, { retryAfterSec: 300 }), ok([fakeMessage('1')])]);
+    const api = new DiscordApi({ transport, pacer: instantPacer() });
+    const runner = new ExportRunner(api, store, {}, {
+      preCountFromChannels: 2,
+      discoverThreads: (_, selected, getMessages) => collectGuildThreads({
+        getMessages, searchArchivedThreads: async () => ({ threads: [], hasMore: false }),
+      }, selected),
+    });
+    expect(await runner.run(id)).toBe(expected);
+    expect((await store.getRun(id))?.status).toBe(expected);
+    expect(transport.calls).toHaveLength(reads);
+    expect(await store.countMessages(id, channel.id)).toBe(code === 500 ? 1 : 0);
+  });
+
+  it('deux 500 laissent la découverte reprenable, un 403 local ne rejoue pas la page', async () => {
+    const id = await planGuildExport(store, guild, [channel], threads, true);
+    const transport = new FakeTransport([status(500), status(500), status(403, { code: 50001 })]);
+    const api = new DiscordApi({ transport, pacer: instantPacer() });
+    const runner = new ExportRunner(api, store, {}, {
+      preCountFromChannels: 2,
+      discoverThreads: (_, selected, getMessages) => collectGuildThreads({
+        getMessages, searchArchivedThreads: async () => ({ threads: [], hasMore: false }),
+      }, selected),
+    });
+    expect(await runner.run(id)).toBe('paused');
+    expect(await store.getRun(id)).toMatchObject({ status: 'paused', threadsPending: true });
+    expect(await runner.run(id)).toBe('partial');
+    expect(transport.calls).toHaveLength(3);
+  });
+
+  it('borne la réutilisation à huit premières pages sans perdre de salon', async () => {
+    const channels = Array.from({ length: 20 }, (_, i) => ({ ...channel, id: String(i) }));
+    const id = await planGuildExport(store, guild, channels, threads, true);
+    const api = fakeApi([]);
+    const get = vi.fn(async (key: string) => [{ ...fakeMessage(key), channel_id: key }]);
+    api.getMessages = get;
+    const runner = new ExportRunner(api, store, {}, {
+      discoverThreads: async (_, selected, read) => {
+        for (const ch of selected) await read(ch.id);
+        return selected;
+      },
+    });
+    expect(await runner.run(id)).toBe('completed');
+    expect(get).toHaveBeenCalledTimes(2 * channels.length - 8);
+    expect((await store.getChannels(id)).every((ch) => ch.messageCount === 1)).toBe(true);
+  });
+
+  it('invalide immédiatement le temps restant pendant les deux longues attentes', async () => {
+    const pacer = instantPacer();
+    let wait: Parameters<typeof pacer.subscribeWait>[0] = () => {};
+    vi.spyOn(pacer, 'subscribeWait').mockImplementation((listener) => {
+      wait = listener;
+      return () => {};
+    });
+    const controller = new VespryController({ pacer });
+    await controller.store.init();
+    const api = fakeApi([]);
+    controller.api = api;
+    api.searchMessageCount = async () => 200;
+    const seen: (number | null | undefined)[] = [];
+    api.getMessages = async (_, cursor) => {
+      if (!cursor) return batch(1, 100);
+      for (const reason of ['pace', 'rest', 'rate-limit'] as const) {
+        wait(reason);
+        seen.push(controller.toState().queue[0]?.etaMs);
+      }
+      throw new DiscordApiError('no-tab', 0, 'pause');
+    };
+    await controller.enqueue(guild, [channel], ALL_MEDIA, { ...OPTS, partitionSize: 0, formats: ['json'] }, 'schedule');
+    await vi.waitFor(() => expect(controller.queue[0]?.status).toBe('paused'));
+    expect(typeof seen[0]).toBe('number');
+    expect(seen.slice(1)).toEqual([null, null]);
   });
 });

@@ -63,6 +63,7 @@ describe('packageRun', () => {
     const { blob, manifest } = await packageRun(store, 'r1');
 
     expect(blob.size).toBeGreaterThan(0);
+    expect(blob.type).toBe('application/zip');
     const m = manifest as { totals: { messages: number; channels: number } };
     expect(m.totals.messages).toBe(2);
     expect(m.totals.channels).toBe(1);
@@ -378,10 +379,13 @@ describe('packageRun — noms homonymes', () => {
     await store.putChannel(channel('rdup', 'c1', 'general'));
     const m1 = message('rdup', 'c1', '1');
     const m2 = message('rdup', 'c1', '2');
-    m1.message.attachments = [{ id: 'a1', filename: 'image.png', url: 'https://cdn/a1/image.png', proxy_url: 'https://cdn/a1/image.png', size: 1 }];
+    const signedBase = 'https://cdn.discordapp.com/attachments/a1/image.png';
+    // Le blob a été écrit avant l'interruption et l'URL de ce même média
+    // a été renouvelée par Discord à la reprise.
+    m1.message.attachments = [{ id: 'a1', filename: 'image.png', url: `${signedBase}?hm=new`, proxy_url: '', size: 1 }];
     m2.message.attachments = [{ id: 'a2', filename: 'image.png', url: 'https://cdn/a2/image.png', proxy_url: 'https://cdn/a2/image.png', size: 1 }];
     await store.appendMessages([m1, m2]);
-    for (const [id, url] of [['a1', 'https://cdn/a1/image.png'], ['a2', 'https://cdn/a2/image.png']] as const) {
+    for (const [id, url] of [['a1', `${signedBase}?hm=old`], ['a2', 'https://cdn/a2/image.png']] as const) {
       await store.putAsset({
         runId: 'rdup', assetId: id, channelId: 'c1', url, kind: 'image',
         filename: 'image.png', status: 'done', blob: new Blob([id]),
@@ -507,4 +511,44 @@ describe('packageRun — INDEX.md', () => {
     const index = await readIndex(blob);
     expect(index).toContain('| annonces | 1 | 0 | `json/annonces.json` |');
   });
+});
+
+it('sépare les variantes signées et donne priorité aux octets de chaque URL exacte', async () => {
+  const { BlobReader, TextWriter, ZipReader } = await import('@zip.js/zip.js');
+  const r = run('variants');
+  r.options.formats = ['json'];
+  await store.putRunPlan(r, [channel(r.id, 'c1', 'photos')]);
+  const url = 'https://media.discordapp.net/attachments/1/2/photo.png';
+  const m = message(r.id, 'c1', '1');
+  for (const [id, query] of [
+    ['a', '?width=50&height=50&format=webp&ex=1&is=2&hm=3'],
+    ['b', '?hm=old'], ['c', ''],
+  ] as const) {
+    await store.putAsset({
+      runId: r.id, channelId: 'c1', assetId: id, url: url + query, kind: 'image',
+      filename: 'photo.png', status: 'done', blob: new Blob([id]),
+    });
+    m.message.attachments.push({
+      id, filename: 'photo.png', size: 1, proxy_url: '', url: url + query.replace('hm=3', 'hm=4'),
+    });
+  }
+  m.message.attachments.push({
+    id: 'renewed', filename: 'photo.png', size: 1, proxy_url: '', url: url + '?hm=new',
+  });
+  await store.appendMessages([m]);
+  const { blob } = await packageRun(store, r.id);
+  const zip = new ZipReader(new BlobReader(blob));
+  try {
+    const entries = await zip.getEntries();
+    const read = async (path: string) => {
+      const file = entries.find((entry) => entry.filename === path);
+      if (!file || file.directory) throw new Error('Entrée absente ' + path);
+      return file.getData(new TextWriter());
+    };
+    const json = await read(entries.find((entry) => entry.filename.startsWith('json/'))!.filename);
+    const attachments: { localPath: string }[] = JSON.parse(json).messages[0].attachments;
+    expect(await Promise.all(attachments.map((a) => read(a.localPath)))).toEqual(['a', 'b', 'c', 'b']);
+  } finally {
+    await zip.close();
+  }
 });

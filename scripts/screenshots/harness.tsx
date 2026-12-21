@@ -89,6 +89,8 @@ const QUEUE: QueueItemView[] = [
     channelsTotal: 9,
     channelsDone: 9,
     messages: 12_480,
+    waiting: null,
+    etaMs: null,
     estimatedMessages: 12_480,
     assetsByKind: { image: 312, video: 18, audio: 24, file: 41 },
     reactions: 1_894,
@@ -113,6 +115,13 @@ const QUEUE: QueueItemView[] = [
  * jamais aux captures du store (capture.mjs charge la page sans paramètre). */
 
 const SCENE = new URLSearchParams(location.search).get('scene');
+// Export en cours (capture-ecran.mjs) : temps restant et raison de l'attente.
+if (SCENE === 'encours') {
+  QUEUE.splice(0, QUEUE.length, {
+    ...QUEUE[0]!, runId: 'run_demo_running', status: 'in_progress', channelsTotal: 1, channelsDone: 0,
+    messages: 3_100, estimatedMessages: 12_480, etaMs: 4 * 60_000, waiting: 'pace', zipReady: false,
+  });
+}
 if (SCENE === 'discret') {
   QUEUE.unshift({
     runId: 'run_demo_stopped',
@@ -122,6 +131,8 @@ if (SCENE === 'discret') {
     channelsTotal: 6,
     channelsDone: 2,
     messages: 3_120,
+    waiting: null,
+    etaMs: null,
     estimatedMessages: 9_400,
     assetsByKind: { image: 88, video: 3, audio: 0, file: 9 },
     reactions: 0,

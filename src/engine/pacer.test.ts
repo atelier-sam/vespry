@@ -20,6 +20,21 @@ function virtualClock(random: () => number = () => 0.5): PacerDeps & { sleeps: n
 }
 
 describe('Pacer', () => {
+  it('distingue la cadence, le délai imposé par Discord et la pause longue', async () => {
+    const clock = virtualClock();
+    const pacer = new Pacer('discreet', clock);
+    const waits: (string | null)[] = [];
+    const unsubscribe = pacer.subscribeWait((wait) => waits.push(wait));
+    await pacer.run('read', async () => {});
+    await pacer.run('read', async () => {});
+    pacer.blockFor(10_000);
+    await pacer.run('read', async () => {});
+    await clock.sleep(51 * MIN);
+    await pacer.run('read', async () => {});
+    unsubscribe();
+    expect(waits).toEqual([null, 'pace', null, 'rate-limit', null, 'rate-limit', null, 'rest', null]);
+  });
+
   it('délai aléatoire borné par type entre deux requêtes (discret)', async () => {
     for (const r of [0, 0.999]) {
       const clock = virtualClock(() => r);

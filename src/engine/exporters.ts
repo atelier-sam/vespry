@@ -19,6 +19,7 @@
  * Les exporteurs vivent dans un sous-dossier du zip (`html/`, `csv/`, `txt/`),
  * d'où le préfixe `../` vers les médias rangés à la racine.
  */
+import { localAssetPath } from './media';
 import { ComponentType, componentMediaUrls, componentTexts, snapshotsOf } from './message-parts';
 import type {
   RawAttachment,
@@ -118,7 +119,7 @@ export const ENGLISH_LABELS: ExportLabels = {
 
 /** Chemin d'un média relatif à un fichier d'export (dans `html/`, `txt/`…). */
 function mediaHref(url: string, urlToPath: Map<string, string>): string | null {
-  const p = urlToPath.get(url);
+  const p = localAssetPath(urlToPath, url);
   return p ? `../${p}` : null;
 }
 
@@ -437,7 +438,7 @@ function renderAttachment(a: RawAttachment, urlToPath: Map<string, string>, loca
   const href = mediaOrCdn(a.url, urlToPath);
   // Fichier du zip : lire sa première image ne coûte rien. Lien distant :
   // on n'appelle pas le réseau avant un clic.
-  const preload = urlToPath.has(a.url) ? 'metadata' : 'none';
+  const preload = localAssetPath(urlToPath, a.url) ? 'metadata' : 'none';
   const size = fmtSize(a.size, locale);
   const meta = size ? ` <span class="att-size">${esc(size)}</span>` : '';
   const ct = a.content_type ?? '';

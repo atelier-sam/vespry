@@ -138,11 +138,11 @@ export class DiscordApi {
    */
   private async request<T>(
     path: string,
-    opts: { method?: 'GET' | 'DELETE'; kind: RequestKind; tolerate404?: boolean },
+    opts: { method?: 'GET' | 'DELETE'; kind: RequestKind; tolerate404?: boolean; signal?: AbortSignal | undefined },
   ): Promise<T | null> {
     const { method = 'GET', kind, tolerate404 = false } = opts;
     try {
-      return await this.requestOnce<T>(path, method, kind, tolerate404);
+      return await this.requestOnce<T>(path, method, kind, tolerate404, opts.signal);
     } catch (e) {
       if (isLatchingStop(e) && !this.halt) {
         this.halt = e;
@@ -158,6 +158,7 @@ export class DiscordApi {
     method: 'GET' | 'DELETE',
     kind: RequestKind,
     tolerate404: boolean,
+    signal?: AbortSignal,
   ): Promise<T | null> {
     let consecutive429 = 0;
     for (;;) {
@@ -165,6 +166,8 @@ export class DiscordApi {
       let res: TransportResponse;
       try {
         res = await this.pacer.run(kind, () => {
+          // Une suppression a pu intervenir pendant la pause du Pacer.
+          signal?.throwIfAborted();
           // Vérifié au moment d'émettre, pas seulement à l'entrée : une
           // requête déjà en file derrière celle qui a été refusée ne part pas.
           if (this.halt) throw this.haltError();
@@ -174,7 +177,10 @@ export class DiscordApi {
         });
       } catch (e) {
         if (e instanceof DiscordApiError) throw e;
+        // Après remise au transport, un arrêt reste prioritaire même si
+        // l'utilisateur a entre-temps supprimé l'export.
         if (e instanceof TransportError) throw fromTransport(e, path);
+        signal?.throwIfAborted();
         throw new DiscordApiError('network', 0, `Échec réseau : ${String(e)}`);
       }
 
@@ -222,8 +228,8 @@ export class DiscordApi {
    * résultat non-null. Tous les appelants historiques (getGuilds, getMessages,
    * etc.) passent par ici — pas de cast `as T` côté chacun d'eux.
    */
-  private async get<T>(path: string, kind: RequestKind = 'read'): Promise<T> {
-    const r = await this.request<T>(path, { method: 'GET', kind });
+  private async get<T>(path: string, kind: RequestKind = 'read', signal?: AbortSignal): Promise<T> {
+    const r = await this.request<T>(path, { method: 'GET', kind, signal });
     // Un GET réussi a toujours un corps JSON — un null serait un bug du
     // relais, pas un cas légitime.
     if (r === null) {
@@ -261,14 +267,14 @@ export class DiscordApi {
    * Un lot de 100 messages d'un salon, du plus récent au plus ancien.
    * `before` = id du plus ancien message déjà récupéré (curseur de pagination).
    */
-  getMessages(channelId: Snowflake, before?: Snowflake): Promise<RawMessage[]> {
+  getMessages(channelId: Snowflake, before?: Snowflake, signal?: AbortSignal): Promise<RawMessage[]> {
     // Ordre des paramètres du client (`before` puis `limit`, observé sur ses
     // propres requêtes le 06/11/2026). La taille de page reste 100 : le
     // client lit par 10 puis 20, mais 5× plus de requêtes serait un autre
     // signal (cf. preuves-prod de la session export discret).
     const cursor = before ? `before=${before}&` : '';
     return this.get<RawMessage[]>(
-      `/channels/${channelId}/messages?${cursor}limit=100`,
+      `/channels/${channelId}/messages?${cursor}limit=100`, 'read', signal,
     );
   }
 
@@ -358,10 +364,12 @@ export class DiscordApi {
   async searchArchivedThreads(
     channelId: Snowflake,
     offset: number,
+    signal?: AbortSignal,
   ): Promise<{ threads: RawChannel[]; hasMore: boolean }> {
     const res = await this.get<ThreadSearchResponse>(
       `/channels/${channelId}/threads/search?archived=true&sort_by=last_message_time`
         + `&sort_order=desc&limit=${THREAD_SEARCH_PAGE}&offset=${offset}`,
+      'read', signal,
     );
     return { threads: res?.threads ?? [], hasMore: res?.has_more === true };
   }
@@ -466,21 +474,60 @@ export class DiscordApi {
    * Télécharge un média depuis le CDN Discord. Pas d'en-tête `authorization` :
    * l'URL CDN est elle-même signée. Renvoie le Blob, ou null sur échec.
    */
-  async downloadAsset(url: string): Promise<Blob | null> {
+  async downloadAsset(
+    url: string,
+    options: { signal?: AbortSignal; onPermanentFailure?: (status: 403 | 404) => void } = {},
+  ): Promise<Blob | null> {
+    // Une vidéo peut durer des heures. Seul le silence du CDN est borné,
+    // depuis la requête puis à partir du dernier octet reçu.
+    const transfer = new AbortController();
+    const { signal } = transfer;
+    const abort = () => transfer.abort();
+    options.signal?.throwIfAborted();
+    options.signal?.addEventListener('abort', abort, { once: true });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const rearm = (): void => {
+      clearTimeout(timer);
+      timer = setTimeout(abort, 30_000);
+    };
+    rearm();
     try {
-      const res = await fetch(url);
+      const target = new URL(url);
+      const host = target.hostname;
+      // Une URL portée par un message ne doit jamais rouvrir le chemin de
+      // l'API depuis l'offscreen. Les médias Discord ont leurs propres hôtes.
+      if (
+        host === 'discord.com' || host.endsWith('.discord.com')
+        || host === 'discordapp.com'
+        || (host.endsWith('.discordapp.com') && host !== 'cdn.discordapp.com')
+      ) return null;
+      const res = await fetch(target.href, { signal, redirect: 'error' });
       if (!res.ok) {
         // 403 / 404 sur lien CDN signé typiquement = URL expirée (~24 h).
         // L'asset reste marqué `failed` dans le store, on note la raison.
+        if (res.status === 403 || res.status === 404) options.onPermanentFailure?.(res.status);
+        void res.body?.cancel().catch(() => {});
         recordEvent('warn', `downloadAsset ${res.status} ${res.statusText} ${url.slice(0, 80)}`);
         return null;
       }
-      return await res.blob();
+      if (!res.body) return await res.blob();
+      // Conserver le streaming vers le Blob sans accumuler les blocs en JS.
+      const body = res.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk, controller) {
+          if (chunk.byteLength) rearm();
+          controller.enqueue(chunk);
+        },
+      }), { signal });
+      return await new Response(body, { headers: res.headers }).blob();
     } catch (e) {
+      if (options.signal?.aborted) throw options.signal.reason;
       // Erreur réseau / CSP / lien malformé — l'export continue mais l'asset
       // manquera dans le zip. Sam doit voir ces lignes dans le rapport.
       recordEvent('warn', `downloadAsset failed: ${String(e)} on ${url.slice(0, 80)}`);
       return null;
+    } finally {
+      clearTimeout(timer);
+      options.signal?.removeEventListener('abort', abort);
     }
   }
 }

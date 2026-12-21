@@ -14,7 +14,7 @@ import {
   type RunnerLogEvent,
 } from '../../engine/export-runner';
 import { packageRun, ZipPasswordGoneError } from '../../engine/packager';
-import { Pacer, type PaceMode } from '../../engine/pacer';
+import { Pacer, type PaceMode, type PaceWait } from '../../engine/pacer';
 import type { DiscordTransport } from '../../engine/transport';
 import { RelayTransport, runtimeRelay } from '../../engine/relay-transport';
 import { GET_PACE_KIND, isPaceMode } from '../../engine/pace-setting';
@@ -22,6 +22,8 @@ import { SCHEMA_REPORT_KIND, type SchemaReportMessage } from '../../engine/schem
 import { getDetectedUnknowns } from '../../engine/schema-watch';
 import { recordEvent } from '../../diagnostics';
 import { t } from '../../ui/i18n';
+import { normalizeZipFilename } from '../../ui/zip-filename';
+import { ESTIMATE_FROM_CHANNELS } from './launch-guards';
 import { formatClock, formatMegabytes } from '../../ui/locale-format';
 import {
   ALL_MEDIA,
@@ -44,7 +46,7 @@ import {
   type Snowflake,
   type StopKind,
 } from '../../engine/types';
-import type { EnqueueExtras, PurgeItemView, VespryState } from '../../messaging';
+import type { EnqueueExtras, ExportWait, PurgeItemView, VespryState } from '../../messaging';
 
 const MAX_LOG = 250;
 const ZERO_KINDS: Record<AssetKind, number> = {
@@ -76,6 +78,8 @@ export interface QueueItem {
   messages: number;
   /** Total estimé de messages attendus (cf. `QueueItemView.estimatedMessages`). */
   estimatedMessages: number | null;
+  etaMs: number | null;
+  waiting: ExportWait;
   assetsByKind: Record<AssetKind, number>;
   reactions: number;
   /** Lignes de la mini-console (plafonné). */
@@ -250,6 +254,12 @@ export interface DmThreadProbe {
   getMessages: (channelId: string, before?: string) => Promise<RawMessage[]>;
 }
 
+function propagateDiscoveryError(e: unknown): void {
+  if (e instanceof DOMException && e.name === 'AbortError') throw e;
+  // Seul un salon réellement inaccessible peut être omis du plan.
+  if (e instanceof DiscordApiError && e.kind !== 'forbidden' && e.kind !== 'not_found') throw e;
+}
+
 /**
  * Étend une liste de DMs / group DMs avec leurs threads. Fonction pure
  * paramétrée par une `DmThreadProbe` — extraite pour être directement
@@ -275,7 +285,7 @@ export async function collectDmThreads(
       }
     } catch (e) {
       // Un refus de Discord n'est JAMAIS avalé : il doit arrêter la tâche.
-      if (isStopError(e)) throw e;
+      propagateDiscoveryError(e);
       /* DM inaccessible (révoqué, vidé) — ignoré */
     }
   }
@@ -325,7 +335,7 @@ export async function collectGuildThreads(
           if (m.thread) threads.set(m.thread.id, m.thread);
         }
       } catch (e) {
-        if (isStopError(e)) throw e;
+        propagateDiscoveryError(e);
       }
     }
     if (!THREAD_PARENT_TYPES.has(ch.type)) continue;
@@ -335,7 +345,7 @@ export async function collectGuildThreads(
       try {
         res = await api.searchArchivedThreads(ch.id, offset);
       } catch (e) {
-        if (isStopError(e)) throw e;
+        propagateDiscoveryError(e);
         break;
       }
       for (const th of res.threads) threads.set(th.id, th);
@@ -419,6 +429,7 @@ export class VespryController {
   ready = false;
 
   private draining = false;
+  private activeRun: { id: string; controller: AbortController } | null = null;
   /** Vrai tant qu'une purge est en cours (singleton de file). */
   private purging = false;
   /** Vrai tant qu'un `watchForToken` tourne — empêche les doublons. */
@@ -725,8 +736,9 @@ export class VespryController {
    * queue active, on le retire aussi côté state.
    */
   async deleteRun(runId: string): Promise<void> {
-    await this.store.deleteRun(runId);
+    if (this.activeRun?.id === runId) this.activeRun.controller.abort();
     this.queue = this.queue.filter((q) => q.runId !== runId);
+    await this.store.deleteRun(runId);
     this.notify();
   }
 
@@ -797,35 +809,6 @@ export class VespryController {
     }
   }
 
-  /** Fils des salons d'un serveur (cf. `collectGuildThreads`). */
-  private async withThreads(channels: RawChannel[]): Promise<RawChannel[]> {
-    if (!this.api) return channels;
-    return collectGuildThreads(this.api, channels);
-  }
-
-  /**
-   * Étend une liste de DMs / group DMs avec leurs threads.
-   *
-   * Pourquoi un chemin séparé. La recherche de fils (`threads/search`) ne
-   * vaut que pour les salons de serveur ; il n'y a pas d'équivalent pour les
-   * DMs. Les threads de DM ne sont découvrables qu'à travers le champ
-   * `message.thread` quand un message a ouvert un fil. On parcourt donc
-   * la page la plus récente de messages de chaque conversation (~100) et
-   * on collecte chaque thread non nul, dédupliqué par id.
-   *
-   * Limite assumée et documentée : les threads dont le message d'origine
-   * est plus ancien que les 100 derniers messages d'un DM ne sont PAS
-   * détectés. Une exploration plus profonde (paginer avant) serait coûteuse
-   * pour un gain marginal — les utilisateurs ouvrant un thread dans un DM
-   * y restent généralement actifs, donc le message d'ancrage reste récent.
-   * Si Sam veut couvrir le cas inverse, on ajoutera un mode « profond »
-   * paginé en arrière, opt-in pour ne pas tripler le temps d'extension.
-   */
-  private async withDmThreads(channels: RawChannel[]): Promise<RawChannel[]> {
-    if (!this.api) return channels;
-    return collectDmThreads(this.api, channels);
-  }
-
   /**
    * Date de début du dernier export abouti d'un serveur — sert de plancher
    * à l'export incrémental. `undefined` si le serveur n'a jamais été exporté.
@@ -876,23 +859,7 @@ export class VespryController {
         incrementalNote = () => journal('log.incremental_first');
       }
     }
-    // Fils : serveurs (`withThreads`) et DMs (`withDmThreads`), chacun avec
-    // les requêtes que le client ferait lui-même.
-    let expanded = channels;
-    if (extras.includeThreads) {
-      try {
-        expanded = guild.id === '@me'
-          ? await this.withDmThreads(channels)
-          : await this.withThreads(channels);
-      } catch (e) {
-        if (!isStopError(e)) throw e;
-        // Discord a refusé pendant la découverte : le verrou est posé, la
-        // tâche est créée sans les fils et s'arrête à sa première requête,
-        // avec la raison affichée (rien n'est émis entre-temps).
-        recordEvent('warn', `thread discovery stopped: ${String(e)}`);
-      }
-    }
-    const runId = await planGuildExport(this.store, guild, expanded, options);
+    const runId = await planGuildExport(this.store, guild, channels, options, true);
     const initialLog: string[] = [];
     if (incrementalNote) initialLog.push(incrementalNote());
     this.queue.push({
@@ -901,14 +868,14 @@ export class VespryController {
       guildName: guild.name,
       status: 'in_progress',
       triggeredBy,
-      channelsTotal: expanded.length,
+      channelsTotal: channels.length,
       channelsDone: 0,
       messages: 0,
-      // null = pré-comptage pas encore exécuté (le runner le calcule au
-      // démarrage et le pousse via onProgress). La UI affichera une barre
-      // indéterminée pendant cette ~1 s, puis fluide quand l'estimation
-      // arrive.
+      // Un petit export démarre avec la progression par salons si le
+      // pré-vol n'a pas déjà fourni de total.
       estimatedMessages: null,
+      etaMs: null,
+      waiting: null,
       assetsByKind: { ...ZERO_KINDS },
       reactions: 0,
       log: initialLog,
@@ -1173,8 +1140,8 @@ export class VespryController {
     const zip = await this.ensureZip(item);
     if (!zip) return;
     const url = URL.createObjectURL(zip);
-    const filename = filenameOverride
-      ?? `vespry-${item.guildName.replace(/[^\w-]/gu, '_')}.zip`;
+    const filename = normalizeZipFilename(filenameOverride
+      ?? `vespry-${item.guildName.replace(/[^\w-]/gu, '_')}`);
     try {
       await this.startDownload(url, filename);
     } catch (e) {
@@ -1251,6 +1218,8 @@ export class VespryController {
         channelsDone: q.channelsDone,
         messages: q.messages,
         estimatedMessages: q.estimatedMessages,
+        etaMs: q.etaMs,
+        waiting: q.waiting,
         assetsByKind: q.assetsByKind,
         reactions: q.reactions,
         log: q.log,
@@ -1298,8 +1267,26 @@ export class VespryController {
     if (!this.api) return;
     // Un salon à la fois : plusieurs salons en parallèle sont la signature
     // d'un aspirateur. Le Pacer sérialise de toute façon chaque requête.
+    const api = this.api;
+    const abort = new AbortController();
+    this.activeRun = { id: item.runId, controller: abort };
+    const { signal } = abort;
+    const longWait = () => item.waiting === 'rest' || item.waiting === 'rate-limit';
+    let paceWait: PaceWait | null = null;
+    let mediaWait = false;
+    const updateWaiting = (): void => {
+      const waiting = mediaWait ? 'media' : paceWait;
+      if (waiting === item.waiting) return;
+      item.waiting = waiting;
+      if (longWait()) item.etaMs = null;
+      this.notify();
+    };
+    const stopListening = this.pacer.subscribeWait((waiting) => {
+      paceWait = waiting;
+      updateWaiting();
+    });
     const runner = new ExportRunner(
-      this.api,
+      api,
       this.store,
       {
         onProgress: (s) => {
@@ -1307,10 +1294,12 @@ export class VespryController {
           item.channelsDone = s.channelsDone;
           item.messages = s.messagesTotal;
           item.estimatedMessages = s.estimatedMessagesTotal;
+          item.etaMs = longWait() ? null : s.etaMs;
           item.assetsByKind = s.assetsByKind;
           item.reactions = s.reactions;
           this.notify();
         },
+        onMediaWait: (waiting) => { mediaWait = waiting; updateWaiting(); },
         onLog: (e) => {
           const seen = (item.channelNames ??= []);
           if (seen.length < MAX_CHANNEL_NAMES && !seen.includes(e.channel)) seen.push(e.channel);
@@ -1319,7 +1308,18 @@ export class VespryController {
         },
       },
       {
+        signal,
         channelConcurrency: 1,
+        preCountFromChannels: item.triggeredBy === 'user' ? ESTIMATE_FROM_CHANNELS : 0,
+        discoverThreads: (guildId, channels, getMessages) => guildId === '@me'
+          ? collectDmThreads({ getMessages }, channels)
+          : collectGuildThreads({
+              getMessages,
+              searchArchivedThreads: (id, offset) => {
+                signal.throwIfAborted();
+                return api.searchArchivedThreads(id, offset, signal);
+              },
+            }, channels),
         preciseCount: this.pacer.currentMode === 'normal',
         knownCount: (channelId) => this.cachedCount(item.guildId, channelId),
       },
@@ -1328,6 +1328,7 @@ export class VespryController {
     try {
       status = await runner.run(item.runId);
     } catch (e) {
+      if (signal.aborted) return;
       // Échec dur du runner — l'utilisateur a déjà la trace courte dans le
       // panneau (pushLog ↓). On enregistre la version complète (stack si
       // dispo) dans le buffer diagnostic pour étoffer le rapport GitHub.
@@ -1337,8 +1338,14 @@ export class VespryController {
         'error',
         `runItem(${item.runId}): ${e instanceof Error ? `${e.message}\n${e.stack ?? ''}` : String(e)}`,
       );
+    } finally {
+      stopListening();
+      this.activeRun = null;
     }
+    if (signal.aborted) return;
     item.status = status;
+    item.waiting = null;
+    item.etaMs = null;
     if (status === 'paused') {
       // Arrêt net (refus Discord, onglet fermé…) : la raison est dans le
       // checkpoint. Sans cette ligne l'utilisateur ne voyait que « EN PAUSE ».
@@ -1395,6 +1402,8 @@ export class VespryController {
       // Le run repris n'a pas refait de pré-comptage — le runner va re-tirer
       // l'estimation au prochain `run()`, donc null en attendant.
       estimatedMessages: null,
+      etaMs: null,
+      waiting: null,
       assetsByKind: byKind,
       reactions: 0,
       log: [journal('log.resumed')],

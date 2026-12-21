@@ -1,6 +1,6 @@
 {
   "extName": {
-    "message": "Vespry — Discord-Export & Backup"
+    "message": "Vespry: Discord-Chat exportieren & sichern"
   },
   "extDescription": {
     "message": "Discord-Nachrichten, DMs und Server als HTML, JSON, CSV oder TXT sichern. Lokal gespeichert, setzt nach einem Absturz fort."

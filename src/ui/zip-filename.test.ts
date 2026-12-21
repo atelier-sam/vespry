@@ -3,6 +3,7 @@ import {
   DEFAULT_ZIP_TEMPLATE,
   ZIP_TEMPLATE_STORAGE_KEY,
   loadZipTemplate,
+  normalizeZipFilename,
   renderZipFilename,
   sanitizeFilename,
   saveZipTemplate,
@@ -34,6 +35,17 @@ describe('sanitizeFilename', () => {
   it('tronque à 200 caractères', () => {
     const long = 'a'.repeat(500);
     expect(sanitizeFilename(long).length).toBe(200);
+  });
+
+  it('borne les noms Unicode en octets, sans couper un emoji', () => {
+    const name = normalizeZipFilename(`étage ${'🐾'.repeat(100)}.ZIP`);
+    expect(new TextEncoder().encode(name).byteLength).toBeLessThanOrEqual(204);
+    expect(name).toMatch(/^étage (🐾)+\.zip$/u);
+  });
+
+  it('nettoie les noms réservés et les points finaux', () => {
+    expect(normalizeZipFilename('LPT1. notes... .zip')).toBe('_LPT1. notes.zip');
+    expect(normalizeZipFilename('... .zip')).toBe('export.zip');
   });
 
   it('retombe sur "export" pour une chaîne vide', () => {

@@ -1,6 +1,6 @@
 {
   "extName": {
-    "message": "Vespry — Discord-vienti ja varmuuskopio"
+    "message": "Vespry: Discord-keskustelujen vienti"
   },
   "extDescription": {
     "message": "Vie ja tallenna Discord-viestit, yksityisviestit ja palvelimet: HTML, JSON, CSV tai TXT. Paikallisesti, jatkuu kaatumisen jälkeen."

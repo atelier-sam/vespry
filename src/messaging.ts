@@ -17,7 +17,7 @@ import type {
 } from './engine/checkpoint-types';
 import type { RawChannel, RawGuild, RawMessage, Snowflake, StopKind } from './engine/types';
 import type { DonorFeed } from './donors';
-import type { PaceMode } from './engine/pacer';
+import type { PaceMode, PaceWait } from './engine/pacer';
 
 // --- bridge MAIN → ISOLATED (capture du jeton) ---
 
@@ -66,6 +66,8 @@ export function progressPct(item: {
   return 0;
 }
 
+export type ExportWait = PaceWait | 'media' | null;
+
 export interface QueueItemView {
   runId: string;
   guildName: string;
@@ -88,6 +90,9 @@ export interface QueueItemView {
    * pour rendre la barre fluide ; sinon retombe sur channelsDone/channelsTotal.
    */
   estimatedMessages: number | null;
+  /** Temps restant estimé au débit du run, en millisecondes. */
+  etaMs: number | null;
+  waiting: ExportWait;
   assetsByKind: { image: number; video: number; audio: number; file: number };
   reactions: number;
   log: string[];

@@ -57,6 +57,25 @@ const SELECTION_KEY: Partial<Record<AssetKind, keyof MediaSelection>> = {
   file: 'files',
 };
 
+/**
+ * Discord renouvelle la signature d'une pièce jointe sans changer son chemin.
+ * Après reprise, le message peut donc porter la nouvelle URL alors que le
+ * blob déjà téléchargé était associé à l'ancienne.
+ */
+export function attachmentUrlKey(url: string): string {
+  if (!/^https:\/\/(?:cdn\.discordapp\.com|media\.discordapp\.net)\/(?:attachments|ephemeral-attachments)\//.test(url)) {
+    return url;
+  }
+  const parsed = new URL(url);
+  for (const key of ['ex', 'is', 'hm']) parsed.searchParams.delete(key);
+  // Un alias ne doit jamais occuper la clé d'une URL exacte sans signature.
+  return 'alias:' + parsed.href;
+}
+
+export function localAssetPath(urlToPath: ReadonlyMap<string, string>, url: string): string | undefined {
+  return urlToPath.get(url) ?? urlToPath.get(attachmentUrlKey(url));
+}
+
 /** Hash court et stable d'une URL (pour les médias d'embed sans id). */
 export function hashUrl(url: string): string {
   let h = 5381;

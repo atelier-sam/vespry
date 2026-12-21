@@ -32,7 +32,7 @@ import {
   type RawMessage,
   type Snowflake,
 } from './types';
-import { collectAssets } from './media';
+import { collectAssets, type AssetDescriptor } from './media';
 import { watchMessageSchema } from './schema-watch';
 import { clampParallel } from './perf-profile';
 
@@ -47,6 +47,26 @@ function clampChannelConcurrency(n: number): 1 | 2 | 3 {
 
 /** Au-delà de ce ratio d'occupation IndexedDB, on met le run en pause. */
 const QUOTA_PAUSE_RATIO = 0.9;
+const MEDIA_CONCURRENCY = 6;
+// Huit pages de 100 messages au plus, même pour un serveur de 1 000 salons.
+const MAX_FIRST_PAGES = 8;
+
+function canRetryMedia(asset: AssetDescriptor): boolean {
+  return asset.kind !== 'avatar' && asset.kind !== 'emoji' && !asset.assetId.startsWith('sticker_');
+}
+
+// Même borne et même attente des écritures en vol pour un lot et pour
+// les médias dont le message a déjà été dépassé par le curseur.
+async function processMedia<T>(
+  remaining: IterableIterator<T>, size: number, visit: (asset: T) => Promise<void>,
+): Promise<void> {
+  const workers = Array.from({ length: Math.min(size, MEDIA_CONCURRENCY) }, async () => {
+    for (const asset of remaining) await visit(asset);
+  });
+  for (const result of await Promise.allSettled(workers)) {
+    if (result.status === 'rejected') throw result.reason;
+  }
+}
 
 export interface ProgressSnapshot {
   runId: string;
@@ -56,10 +76,9 @@ export interface ProgressSnapshot {
   currentChannel: string | null;
   messagesTotal: number;
   /**
-   * Total estimé de messages attendus sur tout le run, calculé via
-   * `DiscordApi.searchMessageCount` au démarrage (un appel par salon, en
-   * parallèle). `null` si l'estimation a échoué (perms, rate-limit,
-   * DM non supporté) — la UI retombe alors sur `channelsDone/channelsTotal`.
+   * Total estimé de messages, issu du pré-vol ou d'une recherche au
+   * démarrage. `null` si aucun résultat n'est disponible, par exemple pour
+   * une petite sélection — l'UI utilise alors `channelsDone/channelsTotal`.
    *
    * Permet une barre de progression FLUIDE qui ne saute plus de 0 à 80 %
    * en avalant des petits salons puis stagne sur le gros — le rapport
@@ -69,6 +88,7 @@ export interface ProgressSnapshot {
    * pour une barre indicative).
    */
   estimatedMessagesTotal: number | null;
+  etaMs: number | null;
   assetsDone: number;
   assetsFailed: number;
   /** Décompte des médias téléchargés par type (pour le détail 100 %). */
@@ -86,6 +106,7 @@ export type RunnerLogEvent =
 
 export interface RunnerEvents {
   onProgress?: (p: ProgressSnapshot) => void;
+  onMediaWait?: (waiting: boolean) => void;
   /** Flux d'évènements de bas niveau (lots, médias) — alimente la console. */
   onLog?: (e: RunnerLogEvent) => void;
   onPaused?: (reason: string) => void;
@@ -96,6 +117,7 @@ export interface RunnerEvents {
  * Options de l'exécution d'un run — concurrence salons typiquement.
  */
 export interface RunnerOptions {
+  signal?: AbortSignal;
   /**
    * Nombre maximum de salons traités en parallèle dans un même run.
    * Défaut 1 (comportement historique séquentiel). Capé à 3 par
@@ -112,11 +134,15 @@ export interface RunnerOptions {
    * plus : chaque appel `search` compte dans la signature). Défaut true.
    */
   preciseCount?: boolean;
+  /** En dessous de ce nombre de salons, réutilise seulement les comptages du pré-vol. */
+  preCountFromChannels?: number;
+  /** Développe un plan enregistré, en réutilisant la page lue pour trouver les fils. */
+  discoverThreads?: (
+    guildId: Snowflake, channels: RawChannel[], readFirstPage: (id: Snowflake) => Promise<RawMessage[]>,
+  ) => Promise<RawChannel[]>;
   /**
-   * Comptage déjà connu d'un salon (pré-vol de l'UI, mis en cache) :
-   * `undefined` = inconnu, à chercher ; `null` = recherche déjà tentée et
-   * échouée. Évite de refaire au lancement la recherche que le pré-vol vient
-   * de faire : chaque appel `search` compte dans le volume vu par Discord.
+   * Comptage par salon déjà connu (pré-vol mis en cache) : `undefined` si
+   * inconnu, `null` si la recherche a été tentée sans résultat.
    */
   knownCount?: (channelId: Snowflake) => number | null | undefined;
 }
@@ -158,6 +184,7 @@ export async function planGuildExport(
   guild: { id: Snowflake; name: string },
   channels: RawChannel[],
   options: ExportOptions,
+  deferThreads = false,
 ): Promise<string> {
   const runId = `run_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const now = Date.now();
@@ -167,21 +194,26 @@ export async function planGuildExport(
     guildName: guild.name,
     status: 'in_progress',
     options,
+    ...(deferThreads && { threadsPending: options.includeThreads, selectedChannelCount: channels.length }),
     createdAt: now,
     updatedAt: now,
   };
-  await store.putRun(run);
+  await store.putRunPlan(run, channelPlan(runId, channels));
+  return runId;
+}
+
+function channelPlan(runId: string, channels: RawChannel[]): ChannelProgress[] {
   // Map id → nom pour résoudre le parent d'un thread (types 10/11/12).
   // Permet au packager de préfixer le slug d'un thread par son parent
   // (Sam 2026-05-19 : threads séparés en fichiers, nommage clair).
   const nameById = new Map<string, string>();
   for (const ch of channels) nameById.set(ch.id, ch.name ?? ch.id);
-  for (const ch of channels) {
+  return channels.map((ch): ChannelProgress => {
     const isThread = ch.type === 10 || ch.type === 11 || ch.type === 12;
     const parentName = (isThread && ch.parent_id)
       ? nameById.get(ch.parent_id) ?? null
       : null;
-    const progress: ChannelProgress = {
+    return {
       runId,
       channelId: ch.id,
       name: ch.name ?? ch.id,
@@ -191,15 +223,20 @@ export async function planGuildExport(
       cursor: null,
       messageCount: 0,
     };
-    await store.putChannel(progress);
-  }
-  return runId;
+  });
 }
 
 export class ExportRunner {
   private assetsDone = 0;
   private assetsFailed = 0;
   private reactions = 0;
+  private readonly assetResults = new Map<string, Pick<StoredAsset, 'status' | 'url' | 'cdnRefusal'>>();
+  private readonly assetRequests = new Map<string, Promise<boolean>>();
+  private readonly mediaSlots = new Set<Promise<boolean>>();
+  private readonly firstPages = new Map<Snowflake, RawMessage[]>();
+  private readonly inaccessible = new Map<Snowflake, string>();
+  private readonly failedThisRun = new Set<string>();
+  private cachedCountsOnly = false;
   /**
    * Total estimé de messages attendus sur tout le run, calculé via l'API
    * `search` au démarrage. `null` tant que le pré-comptage n'a pas eu lieu
@@ -208,6 +245,8 @@ export class ExportRunner {
    * `channelsDone/channelsTotal`.
    */
   private estimatedMessagesTotal: number | null = null;
+  private etaCountReliable = false;
+  private firstSample: { messages: number; at: number } | null = null;
   private readonly assetsByKind: Record<AssetKind, number> = {
     image: 0,
     video: 0,
@@ -236,14 +275,45 @@ export class ExportRunner {
    * sans curseur cohérent.
    */
   async run(runId: string): Promise<RunStatus> {
+    try {
+      return await this.execute(runId);
+    } catch (e) {
+      if (this.options.signal?.aborted) return 'paused';
+      if (isStopError(e) || !(e instanceof DiscordApiError)) throw e;
+      // Une panne persistante est reprenable au curseur, même pendant
+      // la découverte. Ne pas laisser un faux « en cours » dans IndexedDB.
+      await this.store.patchRun(runId, { status: 'paused', error: e.message });
+      return 'paused';
+    } finally {
+      this.firstPages.clear();
+      this.inaccessible.clear();
+    }
+  }
+
+  private async execute(runId: string): Promise<RunStatus> {
     const run = await this.store.getRun(runId);
     if (!run) throw new Error(`run introuvable : ${runId}`);
     await this.store.patchRun(runId, { status: 'in_progress', stopReason: undefined });
+    this.assetResults.clear();
+    this.failedThisRun.clear();
+    this.assetsDone = 0;
+    this.assetsFailed = 0;
+    this.reactions = 0;
+    this.firstSample = null;
+    this.etaCountReliable = false;
+    for (const kind of Object.keys(this.assetsByKind) as AssetKind[]) this.assetsByKind[kind] = 0;
+    const retry: StoredAsset[] = [];
+    await this.store.forEachAsset(runId, (asset) => {
+      this.recordAsset(asset);
+      if (asset.status === 'failed' && !asset.cdnRefusal && canRetryMedia(asset)) {
+        retry.push(asset);
+      }
+    });
 
-    const channels = await this.store.getChannels(runId);
-    const pending = channels.filter(
-      (ch) => ch.status !== 'done' && ch.status !== 'skipped',
-    );
+    let channels = await this.store.getChannels(runId);
+    const selectionSize = run.selectedChannelCount ?? channels.length;
+    this.cachedCountsOnly = selectionSize < (this.options.preCountFromChannels ?? 0);
+    let pending: ChannelProgress[];
     const concurrency = clampChannelConcurrency(
       this.options.channelConcurrency ?? 1,
     );
@@ -255,7 +325,26 @@ export class ExportRunner {
     // Échec d'estimation = on retombe sur le calcul historique côté UI ;
     // pas de blocage du run sur un pré-comptage qui foire.
     try {
+      if (run.threadsPending && this.options.discoverThreads) {
+        const selected = channels.map((ch) => ({ id: ch.channelId, type: ch.type, name: ch.name }));
+        const expanded = await this.options.discoverThreads(
+          run.guildId, selected, (id) => this.discoverPage(id),
+        );
+        this.options.signal?.throwIfAborted();
+        // Seuls les nouveaux fils sont ajoutés. Le plan complet et le
+        // drapeau forment un seul checkpoint, même si l'offscreen s'arrête.
+        const existing = new Set(channels.map((ch) => ch.channelId));
+        const added = channelPlan(runId, expanded).filter((ch) => !existing.has(ch.channelId));
+        if (!await this.store.finishThreadDiscovery(runId, added)) return 'paused';
+        channels = [...channels, ...added];
+      }
+      pending = channels.filter((ch) => ch.status !== 'done' && ch.status !== 'skipped');
       await this.preCount(run.guildId, pending);
+      if (this.estimatedMessagesTotal !== null) {
+        this.estimatedMessagesTotal += channels.reduce((sum, ch) =>
+          sum + (ch.status === 'done' || ch.status === 'skipped' ? ch.messageCount : 0), 0);
+      }
+      if (run.options.zones.length > 0 || run.options.sinceMs !== undefined) this.etaCountReliable = false;
     } catch (e) {
       if (!isStopError(e)) throw e;
       await this.pauseForStop(runId, e);
@@ -264,7 +353,7 @@ export class ExportRunner {
     // Premier broadcast avec l'estimation totale, AVANT toute pagination —
     // la barre est ainsi prête à afficher du % dès le premier batch.
     if (this.events.onProgress) {
-      void this.snapshot(runId, null).then(this.events.onProgress);
+      await this.emitProgress(runId, null);
     }
 
     let anyPartial = false;
@@ -306,7 +395,10 @@ export class ExportRunner {
     for (let i = 0; i < Math.max(1, Math.min(concurrency, pending.length)); i += 1) {
       workers.push(worker());
     }
-    await Promise.all(workers);
+    const results = await Promise.allSettled(workers);
+    for (const result of results) {
+      if (result.status === 'rejected') throw result.reason;
+    }
 
     if (paused) {
       const latest = await this.store.getRun(runId);
@@ -315,10 +407,37 @@ export class ExportRunner {
       return 'paused';
     }
 
+    // Un ancien échec peut être derrière le curseur. Laisser d'abord la
+    // pagination présenter une URL renouvelée, puis traiter les oubliés.
+    await processMedia(retry.values(), retry.length, async (asset) => {
+      await this.fetchAsset(runId, asset.channelId, asset);
+    });
     const finalStatus: RunStatus = anyPartial ? 'partial' : 'completed';
     await this.store.patchRun(runId, { status: finalStatus });
+    await this.emitProgress(runId, null);
     this.events.onDone?.(finalStatus);
     return finalStatus;
+  }
+
+  private async discoverPage(id: Snowflake, retry = true): Promise<RawMessage[]> {
+    const { signal } = this.options;
+    signal?.throwIfAborted();
+    try {
+      const page = await this.api.getMessages(id, undefined, signal);
+      signal?.throwIfAborted();
+      if (this.firstPages.size < MAX_FIRST_PAGES) this.firstPages.set(id, page);
+      return page;
+    } catch (e) {
+      // Récupérer aussi les fils actifs de la page, avant de figer le plan.
+      // Seul un HTTP 5xx explicite, sans arrêt Discord, autorise un autre GET.
+      if (e instanceof DiscordApiError) {
+        if (retry && e.kind === 'unknown' && e.status >= 500 && e.status < 600) {
+          return this.discoverPage(id, false);
+        }
+        if (e.kind === 'forbidden' || e.kind === 'not_found') this.inaccessible.set(id, e.message);
+      }
+      throw e;
+    }
   }
 
   /** Met le run en pause sur un arrêt net, avec sa raison (reprenable). */
@@ -335,6 +454,12 @@ export class ExportRunner {
     run: ExportRun,
     channel: ChannelProgress,
   ): Promise<'done' | 'partial' | 'paused'> {
+    this.options.signal?.throwIfAborted();
+    const denied = this.inaccessible.get(channel.channelId);
+    if (denied !== undefined) {
+      await this.store.patchChannel(run.id, channel.channelId, { status: 'partial', error: denied });
+      return 'partial';
+    }
     await this.store.patchChannel(run.id, channel.channelId, {
       status: 'in_progress',
     });
@@ -368,7 +493,11 @@ export class ExportRunner {
 
       let batch: RawMessage[];
       try {
-        batch = await this.api.getMessages(channel.channelId, cursor ?? undefined);
+        this.options.signal?.throwIfAborted();
+        const firstPage = cursor === null ? this.firstPages.get(channel.channelId) : undefined;
+        this.firstPages.delete(channel.channelId);
+        batch = firstPage ?? await this.api.getMessages(channel.channelId, cursor ?? undefined, this.options.signal);
+        this.options.signal?.throwIfAborted();
       } catch (e) {
         if (
           e instanceof DiscordApiError
@@ -395,7 +524,7 @@ export class ExportRunner {
         cursor,
         messageCount: count,
       });
-      this.emitProgress(run, channel.channelId, count);
+      await this.emitProgress(run.id, channel.channelId);
 
       // Borne basse atteinte (plus vieux que `afterMs`) → on arrête ce salon.
       if (this.reachedLowerBound(batch, run.options)) break;
@@ -431,6 +560,7 @@ export class ExportRunner {
       messageId: m.id,
       message: m,
     }));
+    this.options.signal?.throwIfAborted();
     await this.store.appendMessages(stored);
     for (const m of messages) {
       for (const r of m.reactions ?? []) this.reactions += r.count;
@@ -443,13 +573,15 @@ export class ExportRunner {
       });
     }
 
-    const byKind: Partial<Record<AssetKind, number>> = {};
+    const assets = new Map<string, AssetDescriptor>();
     for (const message of messages) {
-      for (const asset of collectAssets(message, run.options.media)) {
-        const ok = await this.downloadAsset(run.id, channel.channelId, asset);
-        if (ok) byKind[asset.kind] = (byKind[asset.kind] ?? 0) + 1;
-      }
+      for (const asset of collectAssets(message, run.options.media)) assets.set(asset.assetId, asset);
     }
+    const byKind: Partial<Record<AssetKind, number>> = {};
+    await processMedia(assets.values(), assets.size, async (asset) => {
+      const ok = await this.fetchAsset(run.id, channel.channelId, asset);
+      if (ok) byKind[asset.kind] = (byKind[asset.kind] ?? 0) + 1;
+    });
     for (const [kind, count] of Object.entries(byKind)) {
       this.events.onLog?.({
         type: 'media',
@@ -472,13 +604,68 @@ export class ExportRunner {
     for (const m of messages) {
       for (const r of m.reactions ?? []) {
         try {
+          this.options.signal?.throwIfAborted();
           r.users = await this.api.getReactions(channelId, m.id, r.emoji);
         } catch (e) {
           // Un arrêt net remonte (le run se met en pause) ; un échec ponctuel
           // sur une réaction n'interrompt pas l'export.
+          this.options.signal?.throwIfAborted();
           if (isStopError(e)) throw e;
         }
       }
+    }
+  }
+
+  private recordAsset(asset: StoredAsset): void {
+    if (this.assetResults.get(asset.assetId)?.status === 'failed') this.assetsFailed -= 1;
+    this.assetResults.set(asset.assetId, {
+      status: asset.status, url: asset.url, ...(asset.cdnRefusal && { cdnRefusal: asset.cdnRefusal }),
+    });
+    if (asset.status === 'done') {
+      this.assetsDone += 1;
+      this.assetsByKind[asset.kind] += 1;
+    }
+    if (asset.status === 'failed') this.assetsFailed += 1;
+  }
+
+  /** Réserve l'identifiant avant l'attente de concurrence, même entre salons. */
+  private async fetchAsset(runId: string, channelId: string, asset: AssetDescriptor): Promise<boolean> {
+    if (this.assetRequests.has(asset.assetId)) {
+      await this.assetRequests.get(asset.assetId);
+      return false;
+    }
+    const previous = this.assetResults.get(asset.assetId);
+    if (previous?.status === 'done') return false;
+    // Un lien signé renouvelé peut débloquer une pièce jointe. En revanche,
+    // les URLs d'avatars et d'emojis en échec ne sont pas signées.
+    if (previous?.status === 'failed' && (
+      this.failedThisRun.has(asset.assetId) || (previous.cdnRefusal && previous.url === asset.url)
+      || !canRetryMedia(asset)
+    )) return false;
+
+    const job = this.downloadWithSlot(runId, channelId, asset);
+    this.assetRequests.set(asset.assetId, job);
+    try {
+      return await job;
+    } finally {
+      this.assetRequests.delete(asset.assetId);
+    }
+  }
+
+  private async downloadWithSlot(runId: string, channelId: string, asset: AssetDescriptor): Promise<boolean> {
+    while (this.mediaSlots.size >= MEDIA_CONCURRENCY) {
+      // Un échec de stockage est propagé à son worker. Les autres places
+      // restent valides et les requêtes déjà parties peuvent finir.
+      await Promise.race([...this.mediaSlots].map((job) => job.catch(() => false)));
+    }
+    const job = this.downloadAsset(runId, channelId, asset);
+    this.mediaSlots.add(job);
+    if (this.mediaSlots.size === 1) this.events.onMediaWait?.(true);
+    try {
+      return await job;
+    } finally {
+      this.mediaSlots.delete(job);
+      if (this.mediaSlots.size === 0) this.events.onMediaWait?.(false);
     }
   }
 
@@ -497,21 +684,33 @@ export class ExportRunner {
       filename: asset.filename,
       status: 'pending',
     };
-    await this.store.putAsset(pending);
+    const { signal } = this.options;
+    signal?.throwIfAborted();
+    // En cas de crash pendant une reprise, conserver le refus précédent et
+    // sa portée jusqu'au remplacement atomique par le résultat du transfert.
+    if (!this.assetResults.has(asset.assetId)) await this.store.putAsset(pending);
 
-    const blob = await this.api.downloadAsset(asset.url);
+    let cdnRefusal: 403 | 404 | undefined;
+    const blob = await this.api.downloadAsset(asset.url, {
+      ...(signal && { signal }),
+      onPermanentFailure: (status) => { cdnRefusal = status; },
+    });
+    signal?.throwIfAborted();
     if (blob) {
-      await this.store.putAsset({ ...pending, status: 'done', blob });
-      this.assetsDone += 1;
-      this.assetsByKind[asset.kind] += 1;
+      const done: StoredAsset = { ...pending, status: 'done', blob };
+      await this.store.putAsset(done);
+      this.recordAsset(done);
       return true;
     }
-    await this.store.putAsset({
+    const failed: StoredAsset = {
       ...pending,
       status: 'failed',
-      error: 'téléchargement échoué (lien expiré ?)',
-    });
-    this.assetsFailed += 1;
+      ...(cdnRefusal && { cdnRefusal }),
+      error: cdnRefusal ? `CDN HTTP ${cdnRefusal}` : 'téléchargement interrompu',
+    };
+    await this.store.putAsset(failed);
+    this.failedThisRun.add(asset.assetId);
+    this.recordAsset(failed);
     return false;
   }
 
@@ -550,14 +749,18 @@ export class ExportRunner {
     return batch.some((m) => Date.parse(m.timestamp) < bound);
   }
 
-  private emitProgress(
-    run: ExportRun,
-    currentChannel: string,
-    messagesInChannel: number,
-  ): void {
-    void messagesInChannel;
-    if (!this.events.onProgress) return;
-    void this.snapshot(run.id, currentChannel).then(this.events.onProgress);
+  private async emitProgress(runId: string, currentChannel: string | null): Promise<void> {
+    if (this.events.onProgress) this.events.onProgress(await this.snapshot(runId, currentChannel));
+  }
+
+  private eta(messages: number): number | null {
+    if (!this.etaCountReliable || this.estimatedMessagesTotal === null) return null;
+    const now = performance.now();
+    const first = this.firstSample ??= { messages, at: now };
+    const delta = messages - first.messages;
+    const remaining = this.estimatedMessagesTotal - messages;
+    if (delta <= 0 || remaining <= 0) return null;
+    return Math.round(remaining * (now - first.at) / delta);
   }
 
   private async snapshot(
@@ -577,6 +780,7 @@ export class ExportRunner {
       && messagesTotal > this.estimatedMessagesTotal
     ) {
       this.estimatedMessagesTotal = messagesTotal;
+      this.etaCountReliable = false;
     }
     return {
       runId,
@@ -588,6 +792,7 @@ export class ExportRunner {
       currentChannel,
       messagesTotal,
       estimatedMessagesTotal: this.estimatedMessagesTotal,
+      etaMs: run?.status === 'in_progress' ? this.eta(messagesTotal) : null,
       assetsDone: this.assetsDone,
       assetsFailed: this.assetsFailed,
       assetsByKind: { ...this.assetsByKind },
@@ -629,10 +834,12 @@ export class ExportRunner {
         if (i === null) return;
         const ch = pending[i];
         if (!ch) return;
+        this.options.signal?.throwIfAborted();
         counts[i] = await this.countChannelMessages(guildId, ch, isDmGuild);
       }
     });
     await Promise.all(workers);
+    this.etaCountReliable = counts.every((count) => count !== null && count < SEARCH_CAP_THRESHOLD);
     const total = counts.reduce<number>((s, c) => s + (c ?? 0), 0);
     const anySuccess = counts.some((c) => c !== null);
     this.estimatedMessagesTotal = anySuccess ? total : null;
@@ -663,6 +870,7 @@ export class ExportRunner {
         : this.api.searchMessageCount(guildId, ch.channelId, maxId, minId);
 
     const known = this.options.knownCount?.(ch.channelId);
+    if (this.cachedCountsOnly) return known ?? null;
     const initial = known !== undefined ? known : await search();
     if (initial === null) return null;
     // Seuil 8000 = plafond ES Discord. < 8000 = valeur exacte, on s'arrête.

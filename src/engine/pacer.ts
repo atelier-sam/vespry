@@ -21,6 +21,9 @@
  */
 
 export type PaceMode = 'discreet' | 'normal';
+export type PaceWait = 'pace' | 'rest' | 'rate-limit';
+
+declare const __VESPRY_TEST_PACER__: boolean;
 
 /** Type de requête — chacun a sa fourchette de délai. */
 export type RequestKind = 'read' | 'search' | 'delete';
@@ -71,9 +74,15 @@ export interface PacerDeps {
   random(): number;
 }
 
+// Injecté uniquement dans la construction Chromium dédiée au banc. L'horloge
+// et le sommeil partagent la même échelle, même pendant un retry_after.
+const clockScale = typeof __VESPRY_TEST_PACER__ !== 'undefined' && __VESPRY_TEST_PACER__
+  ? (globalThis.performance.mark('vespry-e2e-pacer-clock'), 40)
+  : 1;
+
 export const realPacerDeps: PacerDeps = {
-  now: () => Date.now(),
-  sleep: (ms) => new Promise<void>((r) => setTimeout(r, ms)),
+  now: () => Date.now() * clockScale,
+  sleep: (ms) => new Promise<void>((r) => setTimeout(r, ms / clockScale)),
   random: () => Math.random(),
 };
 
@@ -99,6 +108,8 @@ export class Pacer {
   private activeLimitMs = 0;
   private requests = 0;
   private restingUntil: number | null = null;
+  private readonly waitListeners = new Set<(waiting: PaceWait | null) => void>();
+  private waiting: PaceWait | null = null;
   private slowdown = 1;
   /** Aucune émission avant cet instant (ms epoch), cf. `blockFor`. */
   private notBefore = 0;
@@ -172,12 +183,25 @@ export class Pacer {
     return PACE_PROFILES[this.mode];
   }
 
-  private async rest(ms: number): Promise<void> {
-    this.restingUntil = this.deps.now() + ms;
+  subscribeWait(listener: (waiting: PaceWait | null) => void): () => void {
+    this.waitListeners.add(listener);
+    listener(this.waiting);
+    return () => this.waitListeners.delete(listener);
+  }
+
+  private notifyWait(waiting: PaceWait | null): void {
+    this.waiting = waiting;
+    for (const listener of this.waitListeners) listener(waiting);
+  }
+
+  private async wait(ms: number, reason: PaceWait): Promise<void> {
+    if (reason !== 'pace') this.restingUntil = this.deps.now() + ms;
+    this.notifyWait(reason);
     try {
       await this.deps.sleep(ms);
     } finally {
       this.restingUntil = null;
+      this.notifyWait(null);
     }
   }
 
@@ -186,7 +210,7 @@ export class Pacer {
 
     // 1. Plafond de session : pause longue, puis compteur remis à zéro.
     if (this.requests >= p.sessionBudget) {
-      await this.rest(p.budgetRestMs);
+      await this.wait(p.budgetRestMs, 'rest');
       this.requests = 0;
       this.activeSince = null;
     }
@@ -198,7 +222,7 @@ export class Pacer {
       this.activeSince = now;
       this.activeLimitMs = this.pick(p.activeSpan);
     } else if (now - this.activeSince >= this.activeLimitMs) {
-      await this.rest(this.pick(p.restSpan));
+      await this.wait(this.pick(p.restSpan), 'rest');
       this.activeSince = this.deps.now();
       this.activeLimitMs = this.pick(p.activeSpan);
     }
@@ -208,13 +232,13 @@ export class Pacer {
     const delay = Math.round(this.pick(p.delays[kind]) * this.slowdown);
     if (this.lastRequestAt !== null) {
       const remaining = this.lastRequestAt + delay - this.deps.now();
-      if (remaining > 0) await this.deps.sleep(remaining);
+      if (remaining > 0) await this.wait(remaining, this.notBefore > this.deps.now() ? 'rate-limit' : 'pace');
     }
 
     // 4. Interdiction d'émettre posée par un `retry_after` (`blockFor`),
     //    relue après chaque attente : elle a pu être repoussée entre-temps.
     for (let wait = this.notBefore - this.deps.now(); wait > 0; wait = this.notBefore - this.deps.now()) {
-      await this.rest(wait);
+      await this.wait(wait, 'rate-limit');
     }
 
     this.lastRequestAt = this.deps.now();

@@ -42,9 +42,13 @@ describe('enqueue — fils d\'un salon texte (essai réel 06/11)', () => {
       partitionSize: 0,
       formats: ['html'],
     } as never);
+    expect(c.queue).toHaveLength(1);
+    await expect.poll(() => c.queue[0]?.status).toBe('completed');
     const paths = t.calls.map((r) => r.path);
     const search = paths.findIndex((p) => p.includes('/threads/search'));
     expect(search, `requêtes émises : ${paths.join(' , ')}`).toBeGreaterThan(-1);
+    expect(paths.filter((p) => p.includes('/messages?limit=100'))).toHaveLength(1);
+    expect(paths.some((p) => p.includes('/messages/search'))).toBe(false);
     // Même forme que le client Discord (cf. discord-api.searchArchivedThreads).
     expect(paths[search]).toBe(
       `/channels/${CHANNEL.id}/threads/search?archived=true&sort_by=last_message_time&sort_order=desc&limit=25&offset=0`,

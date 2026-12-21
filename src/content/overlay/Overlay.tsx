@@ -762,7 +762,11 @@ export function Overlay({
       </div>
 
       {view === 'backup' ? (
-        <BackupView guilds={controller.guilds} />
+        <>
+          <BackupView guilds={controller.guilds} />
+          {/* La sauvegarde qui tourne se suit ici aussi. */}
+          <ExportQueue controller={controller} />
+        </>
       ) : view === 'credits' ? (
         <CreditsPanel
           onBack={() => setView('export')}

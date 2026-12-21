@@ -34,7 +34,7 @@ describe('textes des stores', () => {
     ) as Messages;
     const name = messages['extName']?.message ?? '';
     const summary = messages['extDescription']?.message ?? '';
-    expect(name).toMatch(/^Vespry — .*Discord/);
+    expect(name).toMatch(/^Vespry ?: .*Discord/);
     expect(name.length).toBeLessThanOrEqual(NAME_MAX);
     expect(summary).toContain('Discord');
     expect(summary.length).toBeGreaterThan(40);

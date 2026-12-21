@@ -256,10 +256,17 @@ export async function selectFormat(page, wanted) {
   }
 }
 
+/** Déplie un groupe de réglages : filters, file ou pace. */
+export async function openGroup(page, name) {
+  await page.locator(`.v-group[data-group=${name}]:not([open]) > summary`).click();
+}
+
 export async function prepare(page, { target = channel, wanted = ['html'], advanced = true, includeThreads = false } = {}) {
-  if (advanced) await page.getByText('Advanced', { exact: true }).click();
   if ([dm, group].includes(target)) await page.locator('.v-sic').first().click();
-  if (advanced && !includeThreads) await page.getByText('Include threads', { exact: true }).click();
+  if (advanced && !includeThreads) {
+    await openGroup(page, 'filters');
+    await page.getByText('Include threads', { exact: true }).click();
+  }
   const row = page.locator('.v-crow').filter({ hasText: target.name ?? target.recipients[0].username });
   await row.locator('.v-cbx').click();
   await selectFormat(page, wanted);

@@ -1,6 +1,6 @@
 {
   "extName": {
-    "message": "Vespry — Discord 聊天导出与备份"
+    "message": "Vespry: Discord 聊天记录导出与备份"
   },
   "extDescription": {
     "message": "将 Discord 消息、私信和服务器导出并备份为 HTML、JSON、CSV 或 TXT。保存在你的电脑上，崩溃后可继续。"

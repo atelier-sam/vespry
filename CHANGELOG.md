@@ -3,6 +3,32 @@
 Versionnage sémantique (semver). La version affichée dans le header de
 l'overlay et le popup vient de `package.json`.
 
+## [1.3.0] — 2026-12-21 — plus lisible, plus rapide, un vrai .zip
+
+### Corrigé
+- **L'export se téléchargeait en `.txt`** : le fichier était un zip valide, mais sans
+  type déclaré, et le navigateur en devinait un. Il porte maintenant `application/zip`.
+- **Un petit salon prenait très longtemps** : les avatars et les emojis étaient
+  retéléchargés à chaque message. Chaque fichier n'est plus pris qu'une fois, six à la
+  fois au plus. Le rythme des requêtes vers Discord n'a pas changé.
+- Une vidéo lente n'est jamais coupée tant qu'elle avance ; un transfert muet depuis
+  trente secondes est abandonné, puis retenté à la reprise.
+- Supprimer un export pendant son démarrage ne le fait plus réapparaître.
+- Une panne passagère de Discord met l'export en pause au lieu de le laisser bloqué.
+- Les bulles d'aide étaient transparentes et coupées.
+
+### Interface
+- Textes plus gros partout. La fenêtre se redimensionne par ses bords et ses coins et
+  garde la taille choisie.
+- **Sauvegarde automatique** a sa page, à l'heure de l'ordinateur (c'était en UTC).
+- Plus de mode Simple / Avancé : l'essentiel est visible, le reste se déplie.
+- La file dit le temps restant et pourquoi elle attend.
+
+### Tests
+- Banc dans un vrai Chromium (`npm run test:e2e:local`) : il ouvre les fichiers
+  réellement téléchargés, coupe et reprend un export, joue les refus de Discord. Aucun
+  paquet n'est produit s'il échoue.
+
 ## [1.2.3] — 2026-12-18 — plus de polyfill pour vieux navigateurs
 
 - Le paquet n'embarque plus core-js, que la bibliothèque de zip tirait avec elle

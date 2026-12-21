@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { channel, dm, formats, group, openFixture, prepare, start, thread } from './browser.mjs';
+import { openGroup, channel, dm, formats, group, openFixture, prepare, start, thread } from './browser.mjs';
 import { formattedFiles, inspectMessages, inspectRenderedHtml, inspectZip, readCsvRow } from './archive.mjs';
 
 for (const [target, wanted] of [
@@ -50,6 +50,7 @@ test('archive chiffrée enregistrée, ouverte avec son mot de passe', { timeout:
   const page = await f.open();
   const password = 'Fixture-Archive-94';
   await prepare(page, { wanted: ['json'] });
+  await openGroup(page, 'file');
   await page.getByPlaceholder('Type a password').fill(password);
   const saved = await f.download(await start(page));
   const files = await inspectZip(saved, password);

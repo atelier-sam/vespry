@@ -61,15 +61,16 @@ for (const [status, response, visible, downloads] of [
 test('sauvegarde planifiée, retrouvée après réouverture et exécutée par Chromium', { timeout: 48_000 }, async (t) => {
   const fixture = await openFixture(t);
   const page = await fixture.open();
-  await page.getByText('Advanced', { exact: true }).click();
-  await page.getByText('Daily', { exact: true }).click();
+  await page.getByRole('button', { name: 'Automatic backup' }).click();
+  await page.getByRole('radio', { name: 'Daily' }).click();
   const server = page.locator('select').filter({ has: page.getByRole('option', { name: 'Choose a server…' }) });
   await server.selectOption(guild.id);
-  await page.getByText('Save backup', { exact: true }).click();
-  await page.getByText(/Active backup:.*Daily at 03:00 UTC/i).waitFor();
+  await page.getByRole('button', { name: 'Turn on the backup' }).click();
+  await page.getByRole('status').getByText(/Backup on/).waitFor();
   await page.close();
   const reopened = await fixture.open();
-  await reopened.getByText(/Active backup:.*Daily at 03:00 UTC/i).waitFor();
+  await reopened.getByRole('button', { name: 'Automatic backup' }).click();
+  await reopened.getByRole('status').getByText(/Backup on/).waitFor();
   const alarmName = 'vespry-scheduled-export';
   const alarm = await eventually(() => fixture.sw.evaluate((name) => chrome.alarms.get(name), alarmName), 'alarme enregistrée');
   assert.ok(alarm.scheduledTime > Date.now());

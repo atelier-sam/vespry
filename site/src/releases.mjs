@@ -5,6 +5,16 @@
  */
 export const RELEASES = [
   {
+    v: '1.3.1', date: '2026-12-21',
+    en: { h: 'Vespry now works on Firefox', items: ['On Firefox, Vespry never found the open Discord session, so no export could start. It does now.', 'Chrome was not affected.'] },
+    fr: { h: 'Firefox fonctionne', items: ['Sur Firefox, Vespry ne trouvait jamais la session Discord ouverte : aucun export ne pouvait partir. C’est réparé.', 'Chrome n’était pas touché.'] },
+  },
+  {
+    v: '1.3.0', date: '2026-12-21',
+    en: { h: 'Easier to read, faster, and a real .zip', items: ['The export downloads as a .zip. Some browsers saved it as .txt.', 'Avatars and emoji are downloaded once instead of at every message, so channels with pictures finish much sooner.', 'Text is larger, and you can resize the window. It remembers its size.', 'Automatic backup has its own page and uses your local time.', 'The queue shows the time left and why it is waiting.'] },
+    fr: { h: 'Plus lisible, plus rapide, un vrai .zip', items: ['L’export se télécharge en .zip. Certains navigateurs l’enregistraient en .txt.', 'Les avatars et les emojis ne sont plus téléchargés à chaque message, mais une seule fois : un salon avec des images se termine bien plus vite.', 'Les textes sont plus gros et la fenêtre se redimensionne. Elle garde sa taille.', 'La sauvegarde automatique a sa page, à l’heure de ton ordinateur.', 'La file montre le temps restant et pourquoi elle attend.'] },
+  },
+  {
     v: '1.2.3', date: '2026-12-18',
     en: { h: 'Available on the Chrome Web Store', items: ['Vespry can now be installed from the Chrome Web Store, in Chrome, Brave, Vivaldi, Opera and Arc.', 'The export script is a third lighter: code meant for very old browsers is gone.', 'A GitHub Sponsors link sits next to the donation button.'] },
     fr: { h: 'Disponible sur le Chrome Web Store', items: ['Vespry s’installe maintenant depuis le Chrome Web Store, dans Chrome, Brave, Vivaldi, Opera et Arc.', 'Le script d’export est plus léger d’un tiers : le code prévu pour de très vieux navigateurs est parti.', 'Un lien GitHub Sponsors est placé à côté du bouton de don.'] },

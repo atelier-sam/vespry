@@ -57,6 +57,7 @@ import type { EnqueueExtras, QueueItemView } from '../../messaging';
 import type { RemoteController } from '../../ui/remote-controller';
 import { BackupView } from './BackupView';
 import { SettingsGroup } from './SettingsGroup';
+import { useWindowSize } from './window-size';
 import { PurgeModal } from './PurgeModal';
 import { PaceSetting } from './PaceSetting';
 import { FilenameTemplateField } from './FilenameTemplateField';
@@ -69,7 +70,7 @@ import {
   loadZipTemplate,
   renderZipFilename,
 } from '../../ui/zip-filename';
-import { t } from '../../ui/i18n';
+import { currentLocale, t } from '../../ui/i18n';
 import { REVIEW_KEY, REVIEW_URLS, detectStoreBrowser, parseReviewState, shouldAskReview } from '../../ui/review';
 import { formatDate, formatEuros, formatMessageTime } from '../../ui/locale-format';
 import {
@@ -1294,6 +1295,7 @@ function Shell({
   /** Fenêtre réduite (carte « connecte-toi ») — grandit à la connexion. */
   compact?: boolean;
 }): JSX.Element {
+  const { size, handles } = useWindowSize();
   return (
     <div class="v-root" data-theme={theme}>
       <div class="v-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
@@ -1301,7 +1303,13 @@ function Shell({
         <div class="v-bokeh" aria-hidden="true">
           {Array.from({ length: 12 }, (_, i) => <i key={i} />)}
         </div>
-        <div class={`v-win ${compact ? 'v-win--compact' : ''}`}>{children}</div>
+        <div
+          class={`v-frame ${compact ? 'v-frame--compact' : ''}`}
+          style={compact ? undefined : { width: `${size.width}px`, height: `${size.height}px` }}
+        >
+          <div class="v-win">{children}</div>
+          {!compact && handles}
+        </div>
       </div>
     </div>
   );
@@ -2602,7 +2610,8 @@ function TaskCard({
         <span class="v-task-n">
           {item.messages.toLocaleString()}
           {!done && item.estimatedMessages ? ` / ${item.estimatedMessages.toLocaleString()}` : ''}{' '}
-          {t('stat.messages').toLowerCase()}
+          {/* L'allemand garde la majuscule de ses noms. */}
+          {currentLocale() === 'de' ? t('stat.messages') : t('stat.messages').toLowerCase()}
         </span>
         <div class="v-bar">
           <i class={done ? 'ok' : ''} style={`width:${done ? 100 : pct}%`} />

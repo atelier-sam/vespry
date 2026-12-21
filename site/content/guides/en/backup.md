@@ -6,6 +6,9 @@ nav: Back up a server
 navline: Messages, not roles or settings
 title: How to back up the messages of a Discord server
 desc: Save the messages and files of a Discord server, then update the backup every day or week. What a message backup covers and what it leaves out.
+seo: How to Back Up a Discord Server’s Messages
+updated: 2026-12-15
+published: 2026-12-15
 next: [resume, export-channel, ban]
 ---
 People mean three different things by "Discord backup", so check that you are on the right page.

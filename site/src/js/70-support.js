@@ -56,6 +56,7 @@ if (give) {
   const thanks = () => {
     checkout?.destroy(); checkout = null;
     show('done');
+    window.umami?.track('donate'); // le fait seul : ni montant ni nom
     lantern?.style.setProperty('--glow', '2.2');
     $('[data-done]', give).focus({ preventScroll: true });
     // Le soutien est inscrit quand Stripe prévient le service : quelques secondes.

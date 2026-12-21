@@ -1,7 +1,8 @@
 # Site public de Vespry
 
 https://vespry.atelier-sam.fr : pages statiques en anglais (`/`) et en français
-(`/fr/`), servies par Cloudflare, sans service tiers ni mesure d'audience.
+(`/fr/`), servies par Cloudflare. Mesure d'audience : Umami auto-hébergé, sans cookie ; les clics
+d'installation (`data-umami-event`) y sont les conversions.
 
 - `src/home.mjs`, `src/home-strings.mjs` : page d'accueil et ses textes.
   `src/strings.mjs` : textes communs. `content/guides/` : guides, un fichier par langue.
@@ -16,6 +17,10 @@ https://vespry.atelier-sam.fr : pages statiques en anglais (`/`) et en français
   n'est chargé qu'au clic sur « Donner ».
 - `src/stores.json` : état des boutiques. Passer `live` à `true` change les
   boutons et les textes partout.
+- `src/releases.mjs` : page des nouveautés, à compléter AVANT de changer `version` dans `stores.json`.
+- Guides : `seo` = titre pour les moteurs, `updated` = date à changer avec le texte (sitemap compris).
+- Après une mise en ligne : `node indexnow.mjs` (Bing, Copilot, ChatGPT). Ce sous-domaine seulement,
+  jamais atelier-sam.fr.
 - Les pages de confidentialité sont générées depuis `../PRIVACY*.md`.
 
 ## Le dessin : « la ronde de nuit »

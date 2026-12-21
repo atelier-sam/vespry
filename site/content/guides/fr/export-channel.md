@@ -6,6 +6,9 @@ nav: Exporter un salon
 navline: Tout l’historique, pas à pas
 title: Comment exporter une conversation Discord
 desc: Enregistre un salon Discord avec ses réponses, ses images et ses messages vocaux dans un fichier sur ton ordinateur, en HTML, JSON, CSV ou TXT.
+seo: Exporter une conversation Discord, pas à pas
+updated: 2026-12-15
+published: 2026-12-15
 next: [export-dms, ban, resume]
 ---
 Discord n'a pas de bouton pour enregistrer un salon. Sa demande de données officielle ne renvoie que les messages que tu as écrits, avec les pièces jointes sous forme de liens. Pour garder toute une conversation, il faut un autre outil. Voici comment faire avec Vespry, une extension de navigateur gratuite.

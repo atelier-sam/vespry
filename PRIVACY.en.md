@@ -138,7 +138,8 @@ message of supporters who chose to appear on the public wall.
 
 The website (not the extension) counts visits with Umami, hosted by
 L'Atelier de Sam (`analytics.atelier-sam.fr`): page views, referrer, country,
-browser type, as aggregate numbers. No cookie, no IP address kept, nothing sold
+browser type, and clicks on the install buttons or a completed donation (the
+event only, never the amount or the name), as aggregate numbers. No cookie, no IP address kept, nothing sold
 or shared. The extension itself sends nothing.
 
 ## Cookies

@@ -41,7 +41,7 @@ export function owlSvg(rows, palette, cls = '') {
 
 const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path class="i-pause" d="M2 1h3v10H2zM7 1h3v10H7z"/><path class="i-play" d="M3 1h2v1h2v2h2v4H7v2H5v1H3z"/></svg>';
 
-export function homePage(l, { T, stores, page, owl, guide, support, footerLinks, esc, GITHUB, ORIGIN, home }) {
+export function homePage(l, { T, stores, page, owl, guide, support, footerLinks, esc, GITHUB, ORIGIN, home, storeLink, website }) {
   const t = T[l];
   const h = H[l];
   const d = h.demo;
@@ -55,11 +55,12 @@ export function homePage(l, { T, stores, page, owl, guide, support, footerLinks,
   const chat = conversation(l, h.whole.ui);
 
   const I = h.install;
-  const btn = (href, label, kind) => `<a class="btn${kind ? ` btn--${kind}` : ''}" href="${href}">${label}</a>`;
+  // `event` : clic compté par Umami. Ce sont les conversions du site, relevées chaque jour par le robot de suivi.
+  const btn = (href, label, kind, event) => `<a class="btn${kind ? ` btn--${kind}` : ''}" href="${href}"${event ? ` data-umami-event="${event}"` : ''}>${label}</a>`;
   const row = (icons, name, live, url, wait) => `<li class="browser">
           <span class="browser__icons">${icons.map((i) => `<img src="/img/${i}.svg" width="44" height="44" alt="" loading="lazy">`).join('')}</span>
           <div><h3>${name}</h3><p>${live ? I.live : wait}</p></div>
-          ${live ? btn(url, I.add.replace('{b}', name), 'ink') : btn(stores.releases, I.manual, 'line')}
+          ${live ? btn(storeLink(url), I.add.replace('{b}', name), 'ink', `install-${name.toLowerCase()}`) : btn(stores.releases, I.manual, 'line', 'install-zip')}
         </li>`;
   const mark = (v) => {
     const yes = /^(Yes|Oui|Built in|Incluses|Automatic|Automatique)\b/.test(v);
@@ -161,7 +162,7 @@ ${chat.html}
         ${row(['firefox'], 'Firefox', stores.firefox.live, stores.firefox.url, '')}
         ${row(['chrome'], 'Chrome', stores.chrome.live, stores.chrome.url, I.chromeWait)}
         ${row(['microsoft-edge'], 'Edge', stores.edge.live, stores.edge.url, I.edgeWait)}
-        <li class="browser"><span class="browser__icons browser__icons--set">${['brave', 'vivaldi', 'opera', 'arc'].map((i) => `<img src="/img/${i}.svg" width="24" height="24" alt="" loading="lazy">`).join('')}</span><div><h3>${I.others}</h3><p>${stores.chrome.live ? I.othersLive : I.othersWait}</p></div>${stores.chrome.live ? btn(stores.chrome.url, I.add.replace('{b}', 'Chrome'), 'line') : btn(stores.releases, I.manual, 'line')}</li>
+        <li class="browser"><span class="browser__icons browser__icons--set">${['brave', 'vivaldi', 'opera', 'arc'].map((i) => `<img src="/img/${i}.svg" width="24" height="24" alt="" loading="lazy">`).join('')}</span><div><h3>${I.others}</h3><p>${stores.chrome.live ? I.othersLive : I.othersWait}</p></div>${stores.chrome.live ? btn(storeLink(stores.chrome.url), I.add.replace('{b}', 'Chrome'), 'line', 'install-chrome') : btn(stores.releases, I.manual, 'line', 'install-zip')}</li>
       </ul>
       ${stores.chrome.live && stores.edge.live ? '' : `<div class="steps"><h3>${I.stepsH}</h3><ol>${I.steps.map((s) => `<li>${s}</li>`).join('')}</ol></div>`}
     </div>
@@ -189,13 +190,16 @@ ${chat.html}
   <div class="foot"><div class="wrap">${footerLinks(l)}</div></div>
 </footer>`;
 
+  const liveStores = [stores.chrome, stores.firefox, stores.edge].filter((s) => s.live).map((s) => s.url);
   const schema = [
+    website,
     {
-      '@type': 'SoftwareApplication', name: 'Vespry', url: ORIGIN + home(l), description: h.desc,
+      '@type': 'SoftwareApplication', '@id': `${ORIGIN}/#app`, name: 'Vespry', alternateName: 'Vespry Discord Chat Exporter', url: ORIGIN + home(l), description: h.desc, inLanguage: l,
       applicationCategory: 'BrowserApplication', operatingSystem: 'Windows, macOS, Linux',
       softwareVersion: stores.version, license: 'https://opensource.org/license/mit',
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
-      image: `${ORIGIN}/img/share-${l}.jpg`, downloadUrl: stores.firefox.url, sameAs: [GITHUB, stores.firefox.url],
+      isAccessibleForFree: true, featureList: h.features,
+      image: `${ORIGIN}/img/share-${l}.jpg`, screenshot: `${ORIGIN}/img/panel-${l}.webp`, installUrl: liveStores, sameAs: [GITHUB, ...liveStores],
       publisher: { '@type': 'Organization', name: 'L’Atelier de Sam', url: 'https://atelier-sam.fr' },
     },
     { '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a.replace(/href="\//g, `href="${ORIGIN}/`) } })) },

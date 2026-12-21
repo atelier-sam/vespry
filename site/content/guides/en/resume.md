@@ -6,6 +6,9 @@ nav: Resume a stopped export
 navline: After a crash or a closed tab
 title: Resume a Discord export that crashed
 desc: A long Discord export stopped halfway. Why most tools start from zero, how Vespry carries on from the last saved batch, and how to prepare a large export.
+seo: Resume a Discord Export That Crashed
+updated: 2026-12-15
+published: 2026-12-15
 next: [backup, alternative, export-channel]
 ---
 A large channel takes hours to export. In that time a laptop goes to sleep, a browser updates itself or the Wi-Fi drops. With many tools, the export is lost and you start from the first message.

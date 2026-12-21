@@ -6,6 +6,9 @@ nav: The risk of a ban
 navline: What is known, what is not
 title: Can you get banned for exporting Discord chats?
 desc: Yes, it can happen. What Discord's rules say, what users have reported since March 2026, what nobody knows, and how to lower the risk.
+seo: Is DiscordChatExporter Safe? The Risk of a Ban
+updated: 2026-12-21
+published: 2026-12-15
 next: [export-channel, alternative, export-dms]
 ---
 Yes, it can happen. Most exports go through without trouble, but Discord's rules are on its side and people have reported sanctions. If losing your account would be serious, use Discord's own data request and nothing else.
@@ -19,6 +22,12 @@ I make an export tool, so read this knowing that. Everything here links to its s
 ## What users have reported
 
 Since 1 March 2026, [a long thread on DiscordChatExporter](https://github.com/Tyrrrz/DiscordChatExporter/issues/1497) has collected reports of forced logouts, password resets, temporary restrictions and, in some cases, suspended accounts. [Discrub has a similar thread](https://github.com/pratherbytecraft/discrub/issues/14). The first report came from someone who had used the tool for years without a problem.
+
+## Are DiscordChatExporter and Discrub safe?
+
+As programs, yes, as far as anyone can check: their code is public and both are widely used. The risk comes from somewhere else. They read Discord with your account, which the rules forbid, and both have received reports of sanctions. The same goes for Vespry and for every other tool that works this way.
+
+One case is different: a bot that the server's owners have invited, used with DiscordChatExporter. Discord allows bots to read the channels they can see. It does not work for your direct messages.
 
 ## What nobody knows
 

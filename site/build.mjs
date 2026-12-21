@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { marked } from 'marked';
 import { T } from './src/strings.mjs';
 import { homePage, owlSvg } from './src/home.mjs';
+import { RELEASES } from './src/releases.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = process.env.VESPRY_REPO ?? join(here, '..');
@@ -29,10 +30,21 @@ const DISCORD = 'https://discord.gg/kQ5mAmapmE';
 const DONORS = 'https://vespry-donors.sam-muselet.workers.dev';
 /** Clé PUBLIABLE de Stripe : faite pour être dans une page, elle ne permet que d'afficher le formulaire. */
 const STRIPE_KEY = 'pk_live_51TY4WyDfkXElvZw82YuPciWH1LS6OZKnRDHqJH3D4ze0Lpeol8fECIJScBaSkQMQvT82PPcCR6swep64tjv9Mosw00jO87JfOx';
-const UPDATED = '2026-12-15';
+/** Dernière modification des pages sans date propre (accueil, soutien, confidentialité). À changer avec leur texte. */
+const UPDATED = '2026-12-21';
+/** Clé IndexNow (Bing, et par lui Copilot et ChatGPT) : publique par principe, elle ne vaut que pour CE sous-domaine. */
+const INDEXNOW_KEY = 'a08ecc467d603fb64a9587382dbe28c9';
 const LANGS = ['en', 'fr'];
 
 const stores = JSON.parse(await readFile(join(here, 'src', 'stores.json'), 'utf8'));
+if (RELEASES[0].v !== stores.version) throw new Error(`src/releases.mjs s'arrête à ${RELEASES[0].v}, stores.json annonce ${stores.version}`);
+/** Lien vers une boutique, marqué pour que son tableau de bord dise combien d'installations viennent du site. */
+const storeLink = (url) => `${url}?utm_source=vespry-site&amp;utm_medium=web`;
+/** Le nom que Google affiche au-dessus d'un résultat. Sans ce bloc à la racine, il écrivait « atelier-sam.fr ». */
+const website = {
+  '@type': 'WebSite', '@id': `${ORIGIN}/#website`, name: 'Vespry', url: `${ORIGIN}/`,
+  alternateName: ['Vespry Discord Chat Exporter', 'vespry.atelier-sam.fr'], inLanguage: LANGS,
+};
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 // ---------------------------------------------------------------- adresses
@@ -42,6 +54,7 @@ const PATHS = {
   guides: { en: '/guides/', fr: '/fr/guides/' },
   support: { en: '/support/', fr: '/fr/soutenir/' },
   privacy: { en: '/privacy/', fr: '/fr/confidentialite/' },
+  changelog: { en: '/changelog/', fr: '/fr/nouveautes/' },
 };
 
 // ---------------------------------------------------------------- guides
@@ -55,9 +68,12 @@ function frontmatter(src) {
   }
   meta.next = meta.next.replace(/[[\]]/g, '').split(',').map((s) => s.trim());
   meta.group = Number(meta.group);
+  for (const k of ['seo', 'updated', 'published']) if (!meta[k]) throw new Error(`« ${k} » absent du guide ${meta.id}`);
   return { ...meta, body: m[2] };
 }
-const ORDER = ['export-channel', 'export-dms', 'backup', 'resume', 'ban', 'alternative'];
+const ORDER = ['export-channel', 'export-dms', 'images', 'pdf', 'backup', 'resume', 'ban', 'alternative', 'firefox'];
+/** Titre pour les moteurs : coupé vers 60 caractères, donc la marque ne s'ajoute que si elle tient. */
+const seoTitle = (s) => (s.length <= 50 && !s.includes('Vespry') ?`${s} | Vespry` : s);
 const guides = {};
 for (const l of LANGS) {
   const dir = join(here, 'content', 'guides', l);
@@ -168,7 +184,7 @@ function footerLinks(l) {
       <div>${LOGO(l, ' loading="lazy"')}<p class="foot__lede">${f.lede}</p></div>
       <div><h3>${t.navGroups[0]}</h3><ul>${guides[l].filter((g) => g.group === 0).map((g) => li(guideUrl(l, g), g.nav)).join('')}</ul></div>
       <div><h3>${t.navGroups[1]}</h3><ul>${guides[l].filter((g) => g.group === 1).map((g) => li(guideUrl(l, g), g.nav)).join('')}${li(`${home(l)}#install`, t.nav.install)}${li(PATHS.support[l], t.nav.support)}</ul></div>
-      <div><h3>${f.project}</h3><ul>${li(GITHUB, f.source)}${li(`${GITHUB}/releases`, f.changelog)}${li(DISCORD, f.community)}${li(`${GITHUB}/issues`, f.report)}${li(`${GITHUB}/blob/main/docs/SCHEMA.md`, f.format)}</ul></div>
+      <div><h3>${f.project}</h3><ul>${li(GITHUB, f.source)}${li(PATHS.changelog[l], f.changelog)}${li(DISCORD, f.community)}${li(`${GITHUB}/issues`, f.report)}${li(`${GITHUB}/blob/main/docs/SCHEMA.md`, f.format)}</ul></div>
     </div>
     <div class="foot__legal">
       <span>© 2026 ${f.publisher}</span>
@@ -183,7 +199,7 @@ function page({ l, url, alt, title, desc, body, schema = [], home: isHome = fals
   const other = l === 'en' ? 'fr' : 'en';
   const en = l === 'en' ? url : alt;
   return `<!doctype html>
-<html lang="${l}"${stores.firefox.live ? ` data-firefox="${stores.firefox.url}"` : ''}>
+<html lang="${l}"${stores.firefox.live ? ` data-firefox="${storeLink(stores.firefox.url)}"` : ''}${stores.chrome.live ? ` data-chrome="${storeLink(stores.chrome.url)}"` : ''}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -234,7 +250,7 @@ function guidePage(l, g) {
   const t = T[l];
   const inner = `<article class="prose">
       <h1>${typo(esc(g.title), l)}</h1>
-      <p class="prose__meta">${t.updated.replace('{d}', `<time datetime="${UPDATED}">${date(l, UPDATED)}</time>`)}</p>
+      <p class="prose__meta">${t.updated.replace('{d}', `<time datetime="${g.updated}">${date(l, g.updated)}</time>`)}</p>
       ${md(g.body, l)}
     </article>
     <aside class="next" aria-labelledby="next-h">
@@ -243,9 +259,9 @@ function guidePage(l, g) {
       <a class="btn" href="${home(l)}#install">${t.cta}</a>
     </aside>`;
   return docPage({
-    l, inner, url, alt: guideUrl(o, guideById(o, g.id)), title: g.title, desc: g.desc,
+    l, inner, url, alt: guideUrl(o, guideById(o, g.id)), title: seoTitle(g.seo), desc: g.desc,
     schema: [
-      { '@type': 'Article', headline: g.title, description: g.desc, inLanguage: l, dateModified: UPDATED, datePublished: '2026-12-15', mainEntityOfPage: ORIGIN + url, image: `${ORIGIN}/img/share-${l}.jpg`, author: { '@type': 'Person', name: 'Samuel Muselet' }, publisher: { '@type': 'Organization', name: 'L’Atelier de Sam', url: 'https://atelier-sam.fr' } },
+      { '@type': 'Article', headline: g.title, description: g.desc, inLanguage: l, dateModified: g.updated, datePublished: g.published, mainEntityOfPage: ORIGIN + url, isPartOf: { '@id': `${ORIGIN}/#website` }, about: { '@id': `${ORIGIN}/#app` }, image: `${ORIGIN}/img/share-${l}.jpg`, author: { '@type': 'Person', name: 'Samuel Muselet' }, publisher: { '@type': 'Organization', name: 'L’Atelier de Sam', url: 'https://atelier-sam.fr' } },
       { '@type': 'BreadcrumbList', itemListElement: [['Vespry', home(l)], [t.nav.guides, PATHS.guides[l]], [g.nav, url]].map(([name, u], i) => ({ '@type': 'ListItem', position: i + 1, name, item: ORIGIN + u })) },
     ],
   });
@@ -256,6 +272,18 @@ function guidesIndex(l) {
   const inner = `<div class="prose prose--wide"><h1>${T[l].guidesTitle}</h1>
       <ul class="guide-list">${guides[l].map((g) => `<li><a href="${guideUrl(l, g)}"><h2>${typo(esc(g.title), l)}</h2><p>${esc(g.desc)}</p></a></li>`).join('')}</ul></div>`;
   return docPage({ l, inner, url: PATHS.guides[l], alt: PATHS.guides[o], title: `${T[l].guidesTitle} | Vespry`, desc: T[l].guidesDesc });
+}
+
+/** Nouveautés, écrites pour les utilisateurs (src/releases.mjs). */
+function changelogPage(l) {
+  const o = l === 'en' ? 'fr' : 'en';
+  const c = T[l].changelog;
+  const inner = `<article class="prose"><h1>${c.title}</h1>
+      ${RELEASES.map((r) => `<h2 id="v${r.v}">${typo(esc(r[l].h), l)}</h2>
+      <p class="prose__meta">${c.version.replace('{v}', r.v)}, <time datetime="${r.date}">${date(l, r.date)}</time></p>
+      <ul>${r[l].items.map((i) => `<li>${typo(esc(i), l)}</li>`).join('')}</ul>`).join('\n      ')}
+      <p><a href="${GITHUB}/blob/main/CHANGELOG.md">${c.tech}</a></p></article>`;
+  return docPage({ l, inner, url: PATHS.changelog[l], alt: PATHS.changelog[o], title: seoTitle(c.title), desc: c.desc });
 }
 
 const TIERS = [1, 10, 25, 50, 100, 250, 500, 1000]; // donor-service/src/milestones.ts
@@ -318,12 +346,13 @@ async function privacyPage(l) {
 const urls = [];
 for (const l of LANGS) {
   const o = l === 'en' ? 'fr' : 'en';
-  const add = async (url, alt, html) => { await write(url, html); urls.push({ l, url, alt }); };
+  const add = async (url, alt, html, updated = UPDATED) => { await write(url, html); urls.push({ l, url, alt, updated }); };
   await add(home(l), home(o), homePage(l, {
-    T, stores, page, owl, footerLinks, esc, GITHUB, ORIGIN, home, support: PATHS.support[l], guide: (id) => guideUrl(l, guideById(l, id)),
+    T, stores, storeLink, website, page, owl, footerLinks, esc, GITHUB, ORIGIN, home, support: PATHS.support[l], guide: (id) => guideUrl(l, guideById(l, id)),
   }));
   await add(PATHS.guides[l], PATHS.guides[o], guidesIndex(l));
-  for (const g of guides[l]) await add(guideUrl(l, g), guideUrl(o, guideById(o, g.id)), guidePage(l, g));
+  for (const g of guides[l]) await add(guideUrl(l, g), guideUrl(o, guideById(o, g.id)), guidePage(l, g), g.updated);
+  await add(PATHS.changelog[l], PATHS.changelog[o], changelogPage(l), RELEASES[0].date);
   await add(PATHS.support[l], PATHS.support[o], supportPage(l));
   await add(PATHS.privacy[l], PATHS.privacy[o], await privacyPage(l));
   const nf = docPage({ l, inner: `<div class="prose"><h1>${T[l].notFound[0]}</h1><p><a href="${home(l)}">${T[l].notFound[1]}</a></p></div>`, url: home(l), alt: home(o), title: `${T[l].notFound[0]} | Vespry`, desc: T[l].notFound[0], noindex: true });
@@ -331,10 +360,41 @@ for (const l of LANGS) {
 }
 await writeFile(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-${urls.map(({ l, url, alt }) => `<url><loc>${ORIGIN}${url}</loc><lastmod>${UPDATED}</lastmod><xhtml:link rel="alternate" hreflang="${l}" href="${ORIGIN}${url}"/><xhtml:link rel="alternate" hreflang="${l === 'en' ? 'fr' : 'en'}" href="${ORIGIN}${alt}"/></url>`).join('\n')}
+${urls.map(({ l, url, alt, updated }) => `<url><loc>${ORIGIN}${url}</loc><lastmod>${updated}</lastmod><xhtml:link rel="alternate" hreflang="${l}" href="${ORIGIN}${url}"/><xhtml:link rel="alternate" hreflang="${l === 'en' ? 'fr' : 'en'}" href="${ORIGIN}${alt}"/></url>`).join('\n')}
 </urlset>
 `);
 await writeFile(join(dist, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${ORIGIN}/sitemap.xml\n`);
+await writeFile(join(dist, `${INDEXNOW_KEY}.txt`), INDEXNOW_KEY);
+// Résumé pour les assistants (llmstxt.org) : les faits, les limites et l'adresse de chaque page. Google dit ne pas le lire.
+await writeFile(join(dist, 'llms.txt'), `# Vespry
+
+> Vespry is a free, open-source (MIT) browser extension for Chrome and Firefox that exports Discord servers, channels, threads, forums, direct messages and group chats to HTML, JSON, CSV or TXT. The file is a .zip saved on the user's own computer.
+
+- Price: free, no message limit, no paid plan, no account. Donations are optional.
+- Current version: ${stores.version} (${RELEASES[0].date}). Interface in 15 languages.
+- Install: ${[['Chrome Web Store (also for Brave, Vivaldi, Opera, Arc)', stores.chrome], ['Firefox Add-ons', stores.firefox], ['Microsoft Edge Add-ons', stores.edge]].filter(([, s]) => s.live).map(([n, s]) => `${n}: ${s.url}`).join(' ; ')}
+- Works inside the open Discord tab. The user never copies a token, and no Vespry server receives messages.
+- Saves progress as it goes and resumes after a crash. Later exports fetch only new messages. Daily or weekly backups run while a Discord tab is open.
+- Keeps pictures, videos, voice messages, files, reactions, replies, threads, polls and forwarded messages. Optional AES-256 password on the .zip.
+- Limits: no PDF or Excel output, no command line, no mobile app, cannot recover deleted messages, does not save roles or server settings.
+- Risk: Discord's terms forbid automating a user account and some people have reported sanctions since March 2026. Vespry lowers that risk by reading slowly and stopping at the first refusal. It does not remove it.
+- Vespry is independent and not affiliated with Discord Inc.
+
+## Guides
+
+${guides.en.map((g) => `- [${g.title}](${ORIGIN}${guideUrl('en', g)}): ${g.desc}`).join('\n')}
+
+## Project
+
+- [What's new](${ORIGIN}${PATHS.changelog.en})
+- [Privacy policy](${ORIGIN}${PATHS.privacy.en})
+- [Source code](${GITHUB})
+- [Export file format](${GITHUB}/blob/main/docs/SCHEMA.md)
+
+## Français
+
+${guides.fr.map((g) => `- [${g.title}](${ORIGIN}${guideUrl('fr', g)}): ${g.desc}`).join('\n')}
+`);
 await writeFile(join(dist, '_headers'), `/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin

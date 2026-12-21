@@ -41,7 +41,13 @@ if (toggle) {
 // Sous Firefox, le bouton principal va droit à la boutique.
 const ffUrl = document.documentElement.dataset.firefox;
 if (ffUrl && /Firefox\//.test(navigator.userAgent) && !/Mobile|Android/.test(navigator.userAgent)) {
-  $$('[data-install]').forEach((a) => { a.href = ffUrl; });
+  $$('[data-install]').forEach((a) => { a.href = ffUrl; a.dataset.umamiEvent = 'install-firefox'; });
+}
+
+// Pareil sous Chrome et ses cousins sur ordinateur (Brave, Vivaldi, Opera, Arc). Edge garde la liste : sa boutique vient.
+const crUrl = document.documentElement.dataset.chrome;
+if (crUrl && /Chrome\//.test(navigator.userAgent) && !/Edg\/|Mobile|Android/.test(navigator.userAgent)) {
+  $$('[data-install]').forEach((a) => { a.href = crUrl; a.dataset.umamiEvent = 'install-chrome'; });
 }
 
 /** Appelle `fn(visible)` quand l'élément entre ou sort de l'écran. */

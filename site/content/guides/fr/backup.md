@@ -6,6 +6,9 @@ nav: Sauvegarder un serveur
 navline: Les messages, pas les rôles
 title: Sauvegarder les messages d’un serveur Discord
 desc: Enregistre les messages et les fichiers d’un serveur Discord, puis mets la sauvegarde à jour chaque jour ou chaque semaine. Ce qu’elle contient et ce qu’elle laisse.
+seo: Sauvegarder les messages d’un serveur Discord
+updated: 2026-12-15
+published: 2026-12-15
 next: [resume, export-channel, ban]
 ---
 « Sauvegarde Discord » veut dire trois choses différentes. Vérifie que tu es sur la bonne page.

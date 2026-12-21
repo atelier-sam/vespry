@@ -6,6 +6,9 @@ nav: Export your DMs
 navline: Private and group messages
 title: How to export Discord DMs
 desc: Save a Discord direct message or group chat, both sides of it, with the pictures and voice messages, to a file on your computer.
+seo: How to Export Discord DMs and Group Chats
+updated: 2026-12-15
+published: 2026-12-15
 next: [export-channel, ban, backup]
 ---
 Vespry exports direct messages and group chats the same way as a server channel: both sides of the conversation, with the pictures, voice messages and files.

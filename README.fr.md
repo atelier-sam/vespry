@@ -10,7 +10,7 @@
 
 **[Site et guides](https://vespry.atelier-sam.fr/fr/)** · [Ce qu’on sait des bannissements](https://vespry.atelier-sam.fr/fr/guides/risque-bannissement-export-discord/)
 
-[![Chrome Web Store](https://img.shields.io/badge/Chrome_Web_Store-en_examen-7b6cf0?logo=googlechrome&logoColor=white)](#-installation)
+[![Chrome Web Store](https://img.shields.io/badge/Chrome_Web_Store-disponible-7b6cf0?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/fmlkibelgdmndpeafnjkcijdohphjcpb)
 [![Microsoft Edge Add-ons](https://img.shields.io/badge/Edge_Add--ons-bient%C3%B4t-7b6cf0?logo=microsoftedge&logoColor=white)](#-installation)
 [![Firefox Add-ons](https://img.shields.io/amo/v/vespry-discord-export?label=Firefox%20Add-ons&color=7b6cf0&logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/fr/firefox/addon/vespry-discord-export/)
 <br/>
@@ -245,9 +245,8 @@ Discord avec ton jeton. Une erreur ? [Ouvre une issue](https://github.com/atelie
 **Depuis les stores** (recommandé, mises à jour automatiques) :
 
 - **Firefox** (ordinateur et Android) : [Vespry sur Firefox Add-ons](https://addons.mozilla.org/fr/firefox/addon/vespry-discord-export/).
-- **Chrome Web Store** : envoyé le 15 décembre 2026, en examen chez Google.
-  **Microsoft Edge Add-ons** : ensuite. Les badges du haut y mèneront dès que
-  chaque store aura validé Vespry.
+- **Chrome, Brave, Vivaldi, Opera, Arc** : [Vespry sur le Chrome Web Store](https://chromewebstore.google.com/detail/fmlkibelgdmndpeafnjkcijdohphjcpb).
+- **Microsoft Edge Add-ons** : la suivante. D'ici là, installe-la à la main.
 
 **À la main, en attendant** : télécharge la dernière
 [version publiée](https://github.com/atelier-sam/vespry/releases/latest).

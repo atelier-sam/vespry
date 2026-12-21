@@ -6,6 +6,9 @@ nav: Reprendre un export
 navline: Après un plantage
 title: Reprendre un export Discord qui a planté
 desc: Un long export Discord s’est arrêté en route. Comment Vespry repart du dernier paquet enregistré, et comment préparer un très gros export.
+seo: Reprendre un export Discord qui a planté
+updated: 2026-12-15
+published: 2026-12-15
 next: [backup, alternative, export-channel]
 ---
 Un gros salon met des heures à s'exporter. Pendant ce temps, le portable se met en veille, le navigateur se met à jour ou le Wi-Fi coupe. Avec beaucoup d'outils, l'export est perdu et on repart du premier message.

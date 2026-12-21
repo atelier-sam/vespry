@@ -6,6 +6,9 @@ nav: Comparer les outils
 navline: Vespry et ses concurrents
 title: Une alternative à DiscordChatExporter, sans jeton à copier
 desc: Vespry, DiscordChatExporter, Discrub et les extensions payantes comparés en décembre 2026, avec ce que chacun fait mieux et les limites des versions gratuites.
+seo: Alternatives à DiscordChatExporter comparées
+updated: 2026-12-15
+published: 2026-12-15
 next: [ban, export-channel, resume]
 ---
 DiscordChatExporter est un bon logiciel et il reste la référence. On cherche autre chose pour deux raisons : il faut y copier le jeton de son compte, et un export arrêté repart de zéro. Vespry est une extension : il travaille dans l'onglet où tu es déjà connecté, et il reprend.

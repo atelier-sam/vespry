@@ -10,7 +10,7 @@
 
 **[Website and guides](https://vespry.atelier-sam.fr)** · [What we know about bans](https://vespry.atelier-sam.fr/guides/discord-export-ban-risk/)
 
-[![Chrome Web Store](https://img.shields.io/badge/Chrome_Web_Store-in_review-7b6cf0?logo=googlechrome&logoColor=white)](#-install)
+[![Chrome Web Store](https://img.shields.io/badge/Chrome_Web_Store-available-7b6cf0?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/fmlkibelgdmndpeafnjkcijdohphjcpb)
 [![Microsoft Edge Add-ons](https://img.shields.io/badge/Edge_Add--ons-coming_soon-7b6cf0?logo=microsoftedge&logoColor=white)](#-install)
 [![Firefox Add-ons](https://img.shields.io/amo/v/vespry-discord-export?label=Firefox%20Add-ons&color=7b6cf0&logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/firefox/addon/vespry-discord-export/)
 <br/>
@@ -240,11 +240,10 @@ Spotted a mistake? [Open an issue](https://github.com/atelier-sam/vespry/issues)
 **From the stores** (recommended, automatic updates):
 
 - **Firefox** (desktop and Android): [Vespry on Firefox Add-ons](https://addons.mozilla.org/firefox/addon/vespry-discord-export/).
-- **Chrome Web Store**: submitted on 15 December 2026, in review at Google.
-  **Microsoft Edge Add-ons**: next. The badges at the top will link to them as
-  soon as each store approves Vespry.
+- **Chrome, Brave, Vivaldi, Opera, Arc**: [Vespry on the Chrome Web Store](https://chromewebstore.google.com/detail/fmlkibelgdmndpeafnjkcijdohphjcpb).
+- **Microsoft Edge Add-ons**: next. Until then, install it by hand.
 
-**By hand, in the meantime**: download the latest
+**By hand**: download the latest
 [release](https://github.com/atelier-sam/vespry/releases/latest).
 
 <table>

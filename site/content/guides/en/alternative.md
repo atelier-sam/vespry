@@ -6,6 +6,9 @@ nav: Compare the tools
 navline: Vespry, DiscordChatExporter, Discrub
 title: A DiscordChatExporter alternative that needs no token
 desc: Vespry, DiscordChatExporter, Discrub and the paid extensions compared in December 2026, with what each one does better and the limits of the free plans.
+seo: DiscordChatExporter Alternatives Compared
+updated: 2026-12-15
+published: 2026-12-15
 next: [ban, export-channel, resume]
 ---
 DiscordChatExporter is a good program and it is still the reference. People look for something else for two reasons: you have to copy your account token into it, and an export that stops has to start again. Vespry is an extension, so it works in the tab where you are already signed in, and it resumes.

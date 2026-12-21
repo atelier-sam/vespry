@@ -145,7 +145,8 @@ et le message des soutiens qui ont choisi d'apparaître sur le mur public.
 
 Le site (pas l'extension) compte ses visites avec Umami, hébergé par
 L'Atelier de Sam (`analytics.atelier-sam.fr`) : pages vues, page d'origine,
-pays, type de navigateur, en chiffres agrégés. Pas de cookie, pas d'adresse IP
+pays, type de navigateur, clics sur les boutons d'installation et don terminé
+(le fait seul, jamais le montant ni le nom), en chiffres agrégés. Pas de cookie, pas d'adresse IP
 conservée, rien de revendu ni partagé. L'extension, elle, n'envoie rien.
 
 ## Cookies

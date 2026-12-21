@@ -1,7 +1,7 @@
 {
-  "version": "1.2.2",
+  "version": "1.2.3",
   "firefox": { "live": true, "url": "https://addons.mozilla.org/firefox/addon/vespry-discord-export/" },
-  "chrome": { "live": false, "url": "https://chromewebstore.google.com/detail/fmlkibelgdmndpeafnjkcijdohphjcpb" },
+  "chrome": { "live": true, "url": "https://chromewebstore.google.com/detail/fmlkibelgdmndpeafnjkcijdohphjcpb" },
   "edge": { "live": false, "url": "" },
   "releases": "https://github.com/atelier-sam/vespry/releases/latest"
 }

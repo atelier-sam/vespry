@@ -6,6 +6,9 @@ nav: Exporter tes MP
 navline: Messages privés et groupes
 title: Exporter ses messages privés Discord
 desc: Enregistre un message privé ou un groupe Discord, des deux côtés, avec les images et les messages vocaux, dans un fichier sur ton ordinateur.
+seo: Exporter ses messages privés Discord
+updated: 2026-12-15
+published: 2026-12-15
 next: [export-channel, ban, backup]
 ---
 Vespry exporte les messages privés et les groupes comme un salon de serveur : les deux côtés de la conversation, avec les images, les messages vocaux et les fichiers.

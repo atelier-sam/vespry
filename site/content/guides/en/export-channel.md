@@ -6,6 +6,9 @@ nav: Export a channel
 navline: The whole history, step by step
 title: How to export Discord chat history
 desc: Save a Discord channel with its replies, images and voice messages to a file on your computer, in HTML, JSON, CSV or TXT, step by step.
+seo: How to Export Discord Chat History, Step by Step
+updated: 2026-12-15
+published: 2026-12-15
 next: [export-dms, ban, resume]
 ---
 Discord has no button for saving a channel. Its own data request only sends back the messages you wrote yourself, with attachments as links. To keep a whole conversation, you need another tool. Here is how to do it with Vespry, a free browser extension.

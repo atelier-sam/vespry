@@ -6,6 +6,9 @@ nav: Le risque de bannissement
 navline: Ce qu’on sait, ce qu’on ignore
 title: Peut-on être banni pour avoir exporté Discord ?
 desc: Oui, ça peut arriver. Ce que disent les règles de Discord, ce que des utilisateurs signalent depuis mars 2026, ce que personne ne sait, et comment réduire le risque.
+seo: DiscordChatExporter est-il sûr ? Le risque de ban
+updated: 2026-12-21
+published: 2026-12-15
 next: [export-channel, alternative, export-dms]
 ---
 Oui, ça peut arriver. La plupart des exports se passent bien, mais les règles de Discord sont de son côté et des personnes ont signalé des sanctions. Si perdre ton compte serait grave, sers-toi de la demande de données officielle et de rien d'autre.
@@ -19,6 +22,12 @@ Je fabrique un outil d'export, alors lis cette page en le sachant. Chaque fait r
 ## Ce que des utilisateurs signalent
 
 Depuis le 1er mars 2026, [une longue discussion chez DiscordChatExporter](https://github.com/Tyrrrz/DiscordChatExporter/issues/1497) rassemble des témoignages : déconnexions forcées, mots de passe à changer, restrictions temporaires et, dans certains cas, comptes suspendus. [Discrub a une discussion semblable](https://github.com/pratherbytecraft/discrub/issues/14). Le premier témoignage vient de quelqu'un qui utilisait l'outil depuis des années sans souci.
+
+## DiscordChatExporter et Discrub sont-ils sûrs ?
+
+Comme programmes, oui, pour autant qu'on puisse le vérifier : leur code est public et beaucoup de gens s'en servent. Le risque vient d'ailleurs. Ils lisent Discord avec ton compte, ce que les règles interdisent, et des sanctions ont été signalées pour les deux. C'est pareil pour Vespry et pour tous les outils qui marchent ainsi.
+
+Un cas est à part : un bot invité par les responsables du serveur, utilisé avec DiscordChatExporter. Discord autorise un bot à lire les salons qu'il voit. Ça ne marche pas pour tes messages privés.
 
 ## Ce que personne ne sait
 

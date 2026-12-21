@@ -28,7 +28,7 @@ const url = `http://localhost:${server.address().port}/harness.html?v=1.3.0`;
 const media = JSON.parse(await readFile(join(root, 'scripts/demo/dist', `media-${locale.slice(0, 2)}.json`), 'utf8'));
 const browser = await chromium.launch({ args: [`--lang=${locale}`] });
 
-async function state(name, [width, height], act) {
+async function state(name, [width, height], act, scene = '') {
   const ctx = await browser.newContext({ viewport: { width, height }, locale, reducedMotion: 'reduce', colorScheme: 'dark' });
   await ctx.route(/^https:\/\//, (route) => {
     const file = media[route.request().url().split('?')[0]];
@@ -37,7 +37,7 @@ async function state(name, [width, height], act) {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(url);
+  await page.goto(url + scene);
   await page.waitForSelector('.v-crow', { timeout: 10_000 });
   await act?.(page);
   await page.waitForTimeout(400);
@@ -54,7 +54,10 @@ await Promise.all([
   state('salon-1440', [1440, 900], open),
   state('salon-1280', [1280, 720], open),
   state('groupes-1440', [1440, 1000], async (p) => { await open(p); for (const g of ['filters', 'file']) await p.locator(`.v-group[data-group=${g}] > summary`).click(); }),
-  state('aide-clair-1440', [1440, 900], async (p) => { await open(p); for (let i = 0; i < 2; i += 1) await p.locator('.v-theme-btn').click(); await p.locator('.v-side .v-help-tip-btn').first().hover(); }),
+  state('aide-clair-1440', [1440, 900], async (p) => { await open(p); for (let i = 0; i < 1; i += 1) await p.locator('.v-theme-btn').click(); await p.locator('.v-side .v-help-tip-btn').first().hover(); }),
+  state('encours-1440', [1440, 900], open, '&scene=encours'),
+  state('sauvegarde-active-1440', [1440, 900], async (p) => { await p.locator('.v-tabs button').nth(1).click(); await p.locator('.v-backup select').first().selectOption({ index: 1 }); await p.locator('.v-backup-save').click(); await p.waitForSelector('.v-backup-on'); }),
+  state('allemand-1280', [1280, 720], open, '&lang=de'),
   state('sauvegarde-1440', [1440, 900], async (p) => { await p.locator('.v-tabs button').nth(1).click(); }),
 ]);
 await browser.close();

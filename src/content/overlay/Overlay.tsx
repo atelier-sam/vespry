@@ -2552,6 +2552,26 @@ function isAutoResumeStop(item: QueueItemView): boolean {
   return item.stopReason === 'no-tab';
 }
 
+/**
+ * Ce que l'export fait en ce moment, et combien de temps il reste. Sans elle,
+ * la lenteur voulue (cf. Pacer) passait pour un blocage (retour du 21/12/2026).
+ */
+function ProgressNote({ item }: { item: QueueItemView }): JSX.Element {
+  const why = item.waiting === 'rest' ? 'progress.rest'
+    : item.waiting === 'rate-limit' ? 'progress.rate'
+      : item.waiting === 'media' ? 'progress.media'
+        : item.messages === 0 ? 'progress.starting' : 'progress.pace';
+  const minutes = item.etaMs === null ? null : Math.round(item.etaMs / 60_000);
+  return (
+    <p class="v-task-note">
+      {minutes !== null && (
+        <><b>{minutes < 1 ? t('progress.eta_soon') : t('progress.eta', { n: minutes })}</b>{' · '}</>
+      )}
+      {t(why)}
+    </p>
+  );
+}
+
 function TaskCard({
   item,
   expanded,
@@ -2624,6 +2644,7 @@ function TaskCard({
           {expanded ? t('queue.details_hide') : t('queue.details_show')}
         </button>
       </div>
+      {item.status === 'in_progress' && <ProgressNote item={item} />}
       {item.status === 'paused' && item.stopReason && (
         /* Arrêt net : on dit pourquoi, et quoi faire. Sans ça l'utilisateur
            ne voyait que « EN PAUSE » et relançait aussitôt, ce qui est

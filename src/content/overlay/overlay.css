@@ -1270,7 +1270,7 @@
 .v-backup-on strong { font-size: 16px; }
 .v-backup-on span { display: block; font-size: 15px; color: var(--muted); }
 .v-backup-on span::first-letter { text-transform: uppercase; }
-.v-backup-on .v-btn { flex: none; }
+.v-backup-on .v-btn { flex: none; color: var(--text); border: 1px solid currentColor; }
 .v-backup-row {
   display: grid; grid-template-columns: 180px minmax(0, 1fr); align-items: center; gap: 16px;
   padding: 14px 0; border-top: 1px solid var(--border); font-size: 16px;

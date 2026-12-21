@@ -115,6 +115,13 @@ const QUEUE: QueueItemView[] = [
  * jamais aux captures du store (capture.mjs charge la page sans paramètre). */
 
 const SCENE = new URLSearchParams(location.search).get('scene');
+// Export en cours (capture-ecran.mjs) : temps restant et raison de l'attente.
+if (SCENE === 'encours') {
+  QUEUE.splice(0, QUEUE.length, {
+    ...QUEUE[0]!, runId: 'run_demo_running', status: 'in_progress', channelsTotal: 1, channelsDone: 0,
+    messages: 3_100, estimatedMessages: 12_480, etaMs: 4 * 60_000, waiting: 'pace', zipReady: false,
+  });
+}
 if (SCENE === 'discret') {
   QUEUE.unshift({
     runId: 'run_demo_stopped',

@@ -226,6 +226,7 @@ test('Automatic backup : activation quotidienne et état retrouvé après réouv
   await f.press('button', 'Turn on the backup');
   await backupOn();
   await f.closeTab();
+  await f.switchTo(f.control);
   await f.newTab();
   await f.openDiscord();
   await f.press('button', 'Automatic backup');

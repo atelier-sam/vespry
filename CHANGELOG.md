@@ -3,6 +3,17 @@
 Versionnage sémantique (semver). La version affichée dans le header de
 l'overlay et le popup vient de `package.json`.
 
+## [1.3.1] — 2026-12-21 — Firefox
+
+### Corrigé
+- **Sur Firefox, Vespry ne détectait jamais la session Discord**, dans toutes les
+  versions publiées : le script qui la lit importait un fichier que Firefox cherchait
+  sur discord.com. Il est maintenant autonome. Chrome n'était pas touché.
+
+### Tests
+- Banc dans un vrai Firefox (`scripts/e2e-firefox/run.sh`) : export, reprise, refus de
+  Discord, fenêtre, sauvegarde automatique.
+
 ## [1.3.0] — 2026-12-21 — plus lisible, plus rapide, un vrai .zip
 
 ### Corrigé

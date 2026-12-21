@@ -77,7 +77,7 @@ async function shoot(name) {
   console.log('  ✓', `${name}${suffix}.png`);
 }
 async function advanced() {
-  await page.locator('.v-side .v-modeswitch span').nth(1).click();
+  await page.locator('.v-group[data-group=pace] > summary').click();
 }
 async function scrollSideTo(selector) {
   await page.evaluate((sel) => {

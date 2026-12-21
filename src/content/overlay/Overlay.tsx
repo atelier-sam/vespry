@@ -55,7 +55,8 @@ import {
 import { snapshotsOf } from '../../engine/message-parts';
 import type { EnqueueExtras, QueueItemView } from '../../messaging';
 import type { RemoteController } from '../../ui/remote-controller';
-import { ScheduleSection } from './ScheduleSection';
+import { BackupView } from './BackupView';
+import { SettingsGroup } from './SettingsGroup';
 import { PurgeModal } from './PurgeModal';
 import { PaceSetting } from './PaceSetting';
 import { FilenameTemplateField } from './FilenameTemplateField';
@@ -333,25 +334,7 @@ export function Overlay({
    * juste après comme `manualSel` / `selected`.
    */
   const [zipPassword, setZipPassword] = useState('');
-  /**
-   * Panneau d'export : mode avancé (options pointues visibles) ou simple.
-   * Défaut `true` au premier launch : l'utilisateur power-user trouve ainsi
-   * directement les filtres (texte, dates, période). Le choix est persisté
-   * dans `chrome.storage.local` sous `vespry.advancedMode` pour respecter la
-   * préférence ensuite. Cf. feedback Sam 2026-05-21 : les filtres étaient
-   * invisibles en mode Simple, perçus comme « ne fonctionnent pas du tout ».
-   */
-  const [advanced, setAdvanced] = useState(true);
-  useEffect(() => {
-    void chrome.storage.local.get('vespry.advancedMode').then((r) => {
-      const stored = r['vespry.advancedMode'];
-      if (typeof stored === 'boolean') setAdvanced(stored);
-    });
-  }, []);
-  useEffect(() => {
-    void chrome.storage.local.set({ 'vespry.advancedMode': advanced });
-  }, [advanced]);
-  const [view, setView] = useState<'export' | 'credits'>('export');
+  const [view, setView] = useState<'export' | 'backup' | 'credits'>('export');
   const [theme, setTheme] = useState<ThemePref>('dark');
   const [credits, setCredits] = useState<Credits | null>(null);
   const [donorFeed, setDonorFeed] = useState<DonorFeed | null>(null);
@@ -680,6 +663,13 @@ export function Overlay({
     }
   }
 
+  /** Critères du groupe « Filtres » réellement posés, pour l'annoncer sans l'ouvrir. */
+  const filterCount = [fAuthor, fContent, fMention].filter((v) => v.trim()).length + flags.size;
+  /** Même règle que `doEnqueue` : salons cochés OU porteurs d'une sélection manuelle. */
+  const pickedCount = channels.filter(
+    (c) => selected.has(c.id) || (manualSel.get(c.id)?.size ?? 0) > 0,
+  ).length;
+
   if (minimized) {
     return (
       <div class="v-root" data-theme={resolvedTheme}>
@@ -746,20 +736,21 @@ export function Overlay({
       {/* header de confirmation */}
       <div class="v-top">
         <span class="v-logo"><OwlMark class="v-mark" />Vespry</span>
-        <span style="font-size:11px;color:var(--muted);font-weight:600">v{getVersion()}</span>
-        <ReportLink summary="Problem reported from Vespry" log={[]} label={t('report.problem')} />
+        <nav class="v-tabs">
+          {(['export', 'backup'] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-current={view === v ? 'page' : undefined}
+              onClick={() => setView(v)}
+            >
+              {t(`tab.${v}`)}
+            </button>
+          ))}
+        </nav>
+        <span class="v-sum" />
         <span class="v-theme-btn" onClick={cycleTheme} title={t(`theme.${theme}`)}>
           <ThemeIcon pref={theme} /> {t(`theme.${theme}`)}
-        </span>
-        <span class="v-sum">
-          {activeGuild ? (
-            <>
-              <b>{activeGuild.name}</b> ·{' '}
-              {t('overlay.channels_summary', { n: selected.size, total: totalChannels })}
-            </>
-          ) : (
-            t('overlay.choose_server')
-          )}
         </span>
         <span class="v-close" onClick={() => setMinimized(true)} title={t('overlay.minimize')}>
           <IconMinimize />
@@ -769,7 +760,9 @@ export function Overlay({
         </span>
       </div>
 
-      {view === 'credits' ? (
+      {view === 'backup' ? (
+        <BackupView guilds={controller.guilds} />
+      ) : view === 'credits' ? (
         <CreditsPanel
           onBack={() => setView('export')}
           credits={credits}
@@ -900,31 +893,16 @@ export function Overlay({
           />
         </div>
 
-        {/* panneau d'export — à droite */}
+        {/* panneau d'export — à droite : l'essentiel visible, le reste replié en
+            groupes qui disent leur état (cf. SettingsGroup). */}
         <div class="v-side">
           <div class="v-side-hd">
             <span>{t('overlay.settings')}</span>
-            <div class="v-modeswitch">
-              <span
-                class={advanced ? '' : 'on'}
-                onClick={() => setAdvanced(false)}
-              >
-                {t('overlay.mode_simple')}
-              </span>
-              <span
-                class={advanced ? 'on' : ''}
-                onClick={() => setAdvanced(true)}
-              >
-                {t('overlay.mode_advanced')}
-              </span>
-            </div>
           </div>
           <div class="v-side-body">
-            <div class="v-field v-field--zones">
-              <label>{t('zones.active')}</label>
-              {zones.length === 0 ? (
-                <div class="v-hint">{t('zones.empty')}</div>
-              ) : (
+            {zones.length > 0 && (
+              <div class="v-field v-field--zones">
+                <label>{t('zones.active')}</label>
                 <>
                   {zones.filter((z) => z.kind !== 'manual').length >= 2 && (
                     <div class="v-zonemode">
@@ -966,8 +944,8 @@ export function Overlay({
                     ))}
                   </div>
                 </>
-              )}
-            </div>
+              </div>
+            )}
             <div class="v-field">
               <label>
                 {t('overlay.period_label')}
@@ -992,6 +970,28 @@ export function Overlay({
                   onClick={(e) => e.stopPropagation()}
                 />
               </div>
+              <CheckRow
+                on={incremental}
+                onToggle={() => setIncremental(!incremental)}
+                label={t('filter.incremental')}
+                help={t('tip.incremental')}
+              />
+              {/* Indique la fraîcheur du dernier export du serveur courant.
+                  Si aucun export précédent, on le dit aussi : l'utilisateur
+                  sait que cocher Incrémental fera un export complet la
+                  première fois. Cf. feedback Sam 2026-05-21. */}
+              {activeGuild && (
+                <div class="v-help" style="margin-top:0;padding-left:26px">
+                  {lastRunByGuild.has(activeGuild.id)
+                    ? t('incremental.last_export', {
+                        when: formatRelativePast(
+                          lastRunByGuild.get(activeGuild.id) as number,
+                          Date.now(),
+                        ),
+                      })
+                    : t('incremental.never_exported')}
+                </div>
+              )}
             </div>
             <div class="v-field">
               <label>{t('overlay.media_label')}</label>
@@ -1032,29 +1032,26 @@ export function Overlay({
                 })}
               </div>
             </div>
-            {advanced && (
-            <>
-            <div class="v-field">
-              <label>
-                {t('overlay.partition_label')}
-                <HelpTip text={t('tip.partition')} />
-              </label>
-              <div class="v-mchips">
-                {PARTITION_SIZES.map((size) => (
-                  <span
-                    key={size}
-                    class={`v-mchip ${partitionSize === size ? 'on' : ''}`}
-                    onClick={() => setPartitionSize(size)}
-                  >
-                    {size === 0
-                      ? t('partition.none')
-                      : t('partition.size', { n: size.toLocaleString() })}
-                  </span>
-                ))}
+            {focus && activeGuild && (manualSel.get(focus.id)?.size ?? 0) > 0 && (
+              <div class="v-field">
+                <label>{t('purge.section')}</label>
+                <button
+                  class="v-btn v-btn-danger"
+                  onClick={() => setPurgeTarget(focus)}
+                >
+                  {t('purge.button', {
+                    n: String(manualSel.get(focus.id)?.size ?? 0),
+                  })}
+                </button>
+                <div class="v-help">{t('purge.section_help')}</div>
               </div>
-            </div>
-            <div class="v-field">
-              <label>{t('filter.section')}</label>
+            )}
+            <SettingsGroup
+              name="filters"
+              title={t('group.filters')}
+              state={filterCount > 0 ? t('group.active', { n: filterCount }) : t('group.none')}
+              active={filterCount > 0}
+            >
               <div class="v-filter-inputs">
                 <input
                   class="v-input"
@@ -1101,9 +1098,6 @@ export function Overlay({
                   </span>
                 ))}
               </div>
-            </div>
-            <div class="v-field">
-              <label>{t('filter.options')}</label>
               <CheckRow
                 on={includeThreads}
                 onToggle={() => setIncludeThreads(!includeThreads)}
@@ -1114,66 +1108,60 @@ export function Overlay({
                 onToggle={() => setReactionUsers(!reactionUsers)}
                 label={t('filter.reaction_users')}
               />
-              <CheckRow
-                on={incremental}
-                onToggle={() => setIncremental(!incremental)}
-                label={t('filter.incremental')}
-                help={t('tip.incremental')}
-              />
-              {/* Indique la fraîcheur du dernier export du serveur courant.
-                  Si aucun export précédent, on le dit aussi : l'utilisateur
-                  sait que cocher Incrémental fera un export complet la
-                  première fois. Cf. feedback Sam 2026-05-21. */}
-              {activeGuild && (
-                <div class="v-help" style="margin-top:4px;padding-left:24px">
-                  {lastRunByGuild.has(activeGuild.id)
-                    ? t('incremental.last_export', {
-                        when: formatRelativePast(
-                          lastRunByGuild.get(activeGuild.id) as number,
-                          Date.now(),
-                        ),
-                      })
-                    : t('incremental.never_exported')}
-                </div>
-              )}
-            </div>
-            {/* Section Confidentialité — dédiée pour bien séparer un opt-in
-                de télémétrie (envoi anonyme côté réseau) d'un simple filtre
-                local. Cf. feedback Sam 2026-05-21 : le toggle était mal placé
-                dans « Filtres » et son intitulé n'était pas compréhensible. */}
-            <PaceSetting controller={controller} />
-            <div class="v-field">
-              <label>{t('privacy.section')}</label>
-              <CheckRow
-                on={schemaOptIn}
-                onToggle={() => {
-                  const next = !schemaOptIn;
-                  setSchemaOptIn(next);
-                  void setSchemaReportEnabled(next);
-                }}
-                label={t('privacy.schema_optin')}
-                help={t('tip.schema_optin')}
-              />
-            </div>
-            {focus && activeGuild && (manualSel.get(focus.id)?.size ?? 0) > 0 && (
+            </SettingsGroup>
+            <SettingsGroup
+              name="file"
+              title={t('group.file')}
+              state={zipPassword ? `.zip · ${t('group.encrypted')}` : '.zip'}
+              active={zipPassword.length > 0 || partitionSize > 0}
+            >
               <div class="v-field">
-                <label>{t('purge.section')}</label>
-                <button
-                  class="v-btn v-btn-danger"
-                  onClick={() => setPurgeTarget(focus)}
-                >
-                  {t('purge.button', {
-                    n: String(manualSel.get(focus.id)?.size ?? 0),
-                  })}
-                </button>
-                <div class="v-help">{t('purge.section_help')}</div>
+                <label>
+                  {t('overlay.partition_label')}
+                  <HelpTip text={t('tip.partition')} />
+                </label>
+                <div class="v-mchips">
+                  {PARTITION_SIZES.map((size) => (
+                    <span
+                      key={size}
+                      class={`v-mchip ${partitionSize === size ? 'on' : ''}`}
+                      onClick={() => setPartitionSize(size)}
+                    >
+                      {size === 0
+                        ? t('partition.none')
+                        : t('partition.size', { n: size.toLocaleString() })}
+                    </span>
+                  ))}
+                </div>
               </div>
-            )}
-            <FilenameTemplateField activeGuild={activeGuild} />
-            <ScheduleSection guilds={controller.guilds} />
-            <PasswordSection password={zipPassword} onChange={setZipPassword} />
-            </>
-            )}
+              <FilenameTemplateField activeGuild={activeGuild} />
+              <PasswordSection password={zipPassword} onChange={setZipPassword} />
+            </SettingsGroup>
+            <SettingsGroup
+              name="pace"
+              title={t('group.pace')}
+              state={(t(`pace.${controller.pace}`).split(' · ')[0] ?? '')}
+              active={controller.pace === 'normal'}
+            >
+              {/* Section Confidentialité — dédiée pour bien séparer un opt-in
+                  de télémétrie (envoi anonyme côté réseau) d'un simple filtre
+                  local. Cf. feedback Sam 2026-05-21 : le toggle était mal placé
+                  dans « Filtres » et son intitulé n'était pas compréhensible. */}
+              <PaceSetting controller={controller} />
+              <div class="v-field">
+                <label>{t('privacy.section')}</label>
+                <CheckRow
+                  on={schemaOptIn}
+                  onToggle={() => {
+                    const next = !schemaOptIn;
+                    setSchemaOptIn(next);
+                    void setSchemaReportEnabled(next);
+                  }}
+                  label={t('privacy.schema_optin')}
+                  help={t('tip.schema_optin')}
+                />
+              </div>
+            </SettingsGroup>
           </div>
           <div class="v-side-foot">
             {controller.halt && (
@@ -1187,6 +1175,15 @@ export function Overlay({
                 </button>
               </div>
             )}
+            <p class="v-launch-sum">
+              {pickedCount === 0
+                ? t('launch.none')
+                : t('launch.summary', {
+                    n: pickedCount,
+                    period: afterDate || beforeDate ? t('launch.dates') : t('launch.all_history'),
+                    formats: (formats.length > 0 ? formats : DEFAULT_FORMATS).map((f) => t(`format.${f}`)).join(', '),
+                  })}
+            </p>
             <button
               class="v-btn v-tuto-launch"
               disabled={
@@ -1206,13 +1203,12 @@ export function Overlay({
         </div>
       </div>
 
-      <ExportQueue controller={controller} onSupport={() => setShowSupport(true)} />
+      <ExportQueue controller={controller} />
       <DonorWall
         feed={donorFeed}
         credits={credits}
         onSupport={() => setShowSupport(true)}
       />
-      <Credit />
       </>
       )}
     </Shell>
@@ -2086,6 +2082,8 @@ function DonorWall({
       </div>
 
       <div class="v-wall-aside">
+        <span class="v-wall-ver">v{getVersion()}</span>
+        <ReportLink summary="Problem reported from Vespry" log={[]} label={t('report.problem')} />
         {line && <span class="v-wall-next">{line}</span>}
         <button
           class="v-wall-cta"
@@ -2501,17 +2499,12 @@ function CreditsPanel({
           )}
         </div>
       </div>
+      <Credit />
     </div>
   );
 }
 
-function ExportQueue({
-  controller,
-  onSupport,
-}: {
-  controller: RemoteController;
-  onSupport: () => void;
-}): JSX.Element {
+function ExportQueue({ controller }: { controller: RemoteController }): JSX.Element {
   const [open, setOpen] = useState(true);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const { queue } = controller;
@@ -2524,6 +2517,7 @@ function ExportQueue({
     setExpanded(next);
   }
 
+  if (queue.length === 0) return <></>;
   return (
     <div class="v-queue">
       <div class="v-q-hd" onClick={() => setOpen(!open)}>
@@ -2532,9 +2526,6 @@ function ExportQueue({
       </div>
       {open && (
         <div class="v-q-body">
-          {queue.length === 0 && (
-            <span class="v-muted" style="font-size:13px">{t('queue.empty')}</span>
-          )}
           {queue.map((item) => (
             <TaskCard
               key={item.runId}
@@ -2543,7 +2534,6 @@ function ExportQueue({
               onToggle={() => toggle(item.runId)}
               onDownload={() => void downloadWithTemplate(controller, item)}
               onResume={() => controller.resume(item.runId)}
-              onSupport={onSupport}
             />
           ))}
         </div>
@@ -2568,14 +2558,12 @@ function TaskCard({
   onToggle,
   onDownload,
   onResume,
-  onSupport,
 }: {
   item: QueueItemView;
   expanded: boolean;
   onToggle: () => void;
   onDownload: () => void;
   onResume: () => void;
-  onSupport: () => void;
 }): JSX.Element {
   // Même règle que MiniWidget : préfère le ratio messages/estimation
   // quand dispo, sinon retombe sur channelsDone/channelsTotal.
@@ -2591,11 +2579,16 @@ function TaskCard({
       <div class="v-task-main">
         <span class="v-nm">{item.guildName}</span>
         <span class={`v-st v-st--${item.status}`}>{t(`status.${item.status}`)}</span>
+        <span class="v-task-n">
+          {item.messages.toLocaleString()}
+          {!done && item.estimatedMessages ? ` / ${item.estimatedMessages.toLocaleString()}` : ''}{' '}
+          {t('stat.messages').toLowerCase()}
+        </span>
         <div class="v-bar">
           <i class={done ? 'ok' : ''} style={`width:${done ? 100 : pct}%`} />
         </div>
         {item.status === 'paused' && !isAutoResumeStop(item) && (
-          <button type="button" class="v-exp" onClick={onResume}>{t('queue.resume')}</button>
+          <button type="button" class="v-btn v-dl" onClick={onResume}>{t('queue.resume')}</button>
         )}
         {item.status === 'failed' && (
           <ReportLink
@@ -2611,7 +2604,7 @@ function TaskCard({
             checkpoint. Avant, ces tâches restaient « Préparation… » pour
             toujours (essai réel du 06/11/2026). */}
         {done && !item.zipPacking && !item.zipUnavailable && (
-          <button type="button" class="v-exp" onClick={onDownload}>
+          <button type="button" class="v-btn v-dl" onClick={onDownload}>
             <IconDownload />{t('queue.download')}
           </button>
         )}
@@ -2636,11 +2629,6 @@ function TaskCard({
            ne voyait que « EN PAUSE » et relançait aussitôt, ce qui est
            exactement le geste à éviter après un refus de Discord. */
         <div class="v-stop-reason" role="status">{t(`stop.${item.stopReason}`)}</div>
-      )}
-      {done && (
-        <button type="button" class="v-thanks" onClick={onSupport}>
-          <IconHeart />{t('credits.thanks')}
-        </button>
       )}
       {done && <ReviewAsk />}
       {expanded && (

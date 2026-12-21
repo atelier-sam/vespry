@@ -133,7 +133,7 @@ await shoot('overlay');
 await fresh();
 await page.locator('.v-crow', { hasText: channel }).first().click();
 await page.waitForSelector('.v-msg', { timeout: 10_000 });
-await page.locator('.v-side .v-modeswitch span', { hasText: label('overlay.mode_advanced') }).click();
+await page.locator('.v-group[data-group=filters] > summary').click();
 const inputs = page.locator('.v-filter-inputs .v-input');
 await inputs.nth(0).fill('Kitsune');
 await inputs.nth(1).fill(locale.startsWith('fr') ? 'lanterne' : 'lantern');

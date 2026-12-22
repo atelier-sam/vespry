@@ -69,36 +69,35 @@ const endAt = sec(TOTAL_FRAMES);
 const silent = (t) => t >= crashAt && t < backAt;
 
 /** Joue une mesure (bar = index global) à partir de t0, avec les voies demandées. */
-function bar(t0, idx, { lead, arp = true, bass = true, drums = 0, vol = 1 }) {
+/*
+ * Version 2 (Samuel, 22/12 : « le son en arrière-plan est très stressant », mais celui du tout
+ * début, sous le titre, lui va). Toute la musique garde donc le caractère de l'ouverture :
+ * l'arpège doux seul, une basse longue et une mélodie au triangle (son de flûte), sans
+ * aucune batterie ni bruit blanc (le « frottement aigu »).
+ */
+function bar(t0, idx, { lead, arp = true, bass = true, vol = 1 }) {
   const ch = CHORDS[idx % 4];
-  // Arpège en doubles croches, discret.
+  // Arpège en doubles croches : exactement celui de l'ouverture.
   if (arp) for (let k = 0; k < 16; k += 1) {
     const t = t0 + (k * BEAT) / 4;
     if (silent(t) || t >= endAt) continue;
     const m = [ch[0], ch[1], ch[2], ch[0] + 12][k % 4] + 12;
-    note(music, t, BEAT / 4 - 0.02, { f: mtof(m), duty: 0.125, vol: 0.045 * vol, d: 0.05, s: 0.35, r: 0.03 });
+    note(music, t, BEAT / 4 - 0.02, { f: mtof(m), duty: 0.125, vol: 0.042 * vol, d: 0.05, s: 0.35, r: 0.03 });
   }
-  // Basse au triangle.
-  if (bass) [0, 0, 7, 12].forEach((dv, k) => {
-    const t = t0 + k * BEAT;
+  // Basse au triangle : deux notes longues par mesure, attaque douce.
+  if (bass) [0, 7].forEach((dv, k) => {
+    const t = t0 + k * BEAT * 2;
     if (silent(t) || t >= endAt) return;
-    note(music, t, BEAT * 0.8, { f: mtof(ch[0] - 12 + dv), wave: 'tri', vol: 0.16 * vol, d: 0.1, s: 0.7, r: 0.05 });
+    note(music, t, BEAT * 1.8, { f: mtof(ch[0] - 12 + dv), wave: 'tri', vol: 0.1 * vol, a: 0.03, d: 0.3, s: 0.6, r: 0.2 });
   });
-  // Batterie au bruit : charleston à contretemps, caisse claire sur 2 et 4.
-  if (drums) for (let k = 0; k < 8; k += 1) {
-    const t = t0 + (k * BEAT) / 2;
-    if (silent(t) || t >= endAt) continue;
-    if (k % 2 === 1) note(music, t, 0.03, { f: 1, wave: 'noise', vol: 0.05 * vol, a: 0.001, d: 0.02, s: 0.2, r: 0.02 });
-    if (drums > 1 && (k === 2 || k === 6)) note(music, t, 0.09, { f: 1, wave: 'noise', vol: 0.09 * vol, a: 0.001, d: 0.06, s: 0.3, r: 0.05 });
-  }
-  // Mélodie au carré 25 %, avec un léger vibrato.
+  // Mélodie au triangle, tenue, avec un léger vibrato.
   if (lead) lead[idx % 4].forEach((m, k) => {
     if (m === null) return;
     const t = t0 + (k * BEAT) / 2;
     if (silent(t) || t >= endAt) return;
     let hold = 1;
     while (k + hold < 8 && lead[idx % 4][k + hold] === null) hold += 1;
-    note(music, t, (hold * BEAT) / 2 - 0.03, { f: mtof(m), duty: 0.25, vol: 0.085 * vol, d: 0.12, s: 0.55, r: 0.08, vib: 0.006 });
+    note(music, t, (hold * BEAT) / 2 - 0.02, { f: mtof(m), wave: 'tri', vol: 0.11 * vol, a: 0.02, d: 0.2, s: 0.7, r: 0.18, vib: 0.008 });
   });
 }
 
@@ -108,16 +107,16 @@ const resumeBar = Math.ceil(backAt / BAR - 0.05);
 const endingBar = Math.round(sec(start.ending) / BAR);
 for (let b = 0; b < bars; b += 1) {
   const t0 = b * BAR;
-  if (b < 2) bar(t0, b, { lead: null, bass: false, drums: 0, vol: 0.9 }); // la nuit tombe : l'arpège seul
-  else if (b < 4) bar(t0, b, { lead: LEAD_A, drums: 1 });
-  else if (t0 < crashAt) bar(t0, b, { lead: LEAD_A, drums: 2 });
+  if (b < 2) bar(t0, b, { lead: null, bass: false, vol: 0.9 }); // la nuit tombe : l'arpège seul
+  else if (b < 4) bar(t0, b, { lead: null });
+  else if (t0 < crashAt) bar(t0, b, { lead: LEAD_A });
   else if (b < resumeBar) bar(t0, b, { lead: null, arp: false, bass: false });
-  else if (b < endingBar) bar(t0, b, { lead: LEAD_B, drums: 2 });
-  else if (b < bars - 1) bar(t0, b, { lead: b % 2 ? LEAD_B : LEAD_A, drums: 1, vol: 0.9 });
+  else if (b < endingBar) bar(t0, b, { lead: LEAD_B });
+  else if (b < bars - 1) bar(t0, b, { lead: null, vol: 0.85 });
 }
-// Accord final tenu sur le nom, qui s'éteint avec l'image.
+// Accord final tenu sur le nom, au triangle, qui s'éteint avec l'image.
 const lastT = sec(start.ending + 100);
-for (const m of [57, 64, 69, 72]) note(music, lastT, endAt - lastT - 0.6, { f: mtof(m), duty: 0.25, vol: 0.05, a: 0.02, d: 0.4, s: 0.5, r: 0.6, vib: 0.004 });
+for (const m of [57, 64, 69, 72]) note(music, lastT, endAt - lastT - 0.6, { f: mtof(m), wave: 'tri', vol: 0.06, a: 0.05, d: 0.4, s: 0.6, r: 0.6, vib: 0.004 });
 
 // Pendant le plantage : un bourdon grave qui grésille.
 note(music, crashAt + 0.3, backAt - crashAt - 0.4, { f: mtof(33), wave: 'tri', vol: 0.12, a: 0.2, d: 0.2, s: 0.8, r: 0.2 });
@@ -136,7 +135,6 @@ for (let k = 1; k <= 6; k += 1) blip(start.opening + 44 + k * 3, 72 + [0, 2, 4, 
 sweep(start.opening + 66, 72, 84, 0.12, 0.05, 0.25);
 
 // Tout le salon (History.tsx) : défilement, puis extinction (104) et rallumage (140).
-for (let f = 12; f < 92; f += Math.max(2, Math.round(8 - f / 14))) puff(start.history + f, 0.018, 0.02);
 sweep(start.history + 104, 76, 60, 0.25, 0.06);
 chime(start.history + 140, 72, 0.06);
 

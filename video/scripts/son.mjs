@@ -25,9 +25,14 @@ const sec = (frame) => frame / FPS;
 // ---------------------------------------------------------------- oscillateurs
 const frac = (x) => x - Math.floor(x);
 const mtof = (m) => 440 * 2 ** ((m - 69) / 12);
-const pulse = (f, t, duty) => (frac(f * t) < duty ? 1 : -1);
+/*
+ * Les ondes reçoivent une PHASE accumulée, jamais « fréquence × temps » : avec une fréquence qui bouge (vibrato,
+ * glissé), ce produit s'emballe à mesure que le temps absolu grandit. C'était le « frottement aigu qui accélère de
+ * plus en plus » entendu par Samuel (22 et 23/12).
+ */
+const pulse = (p, duty) => (frac(p) < duty ? 1 : -1);
 /** Triangle en 16 marches, comme la voie triangle d'une NES. */
-const tri = (f, t) => Math.round((4 * Math.abs(frac(f * t) - 0.5) - 1) * 8) / 8;
+const tri = (p) => Math.round((4 * Math.abs(frac(p) - 0.5) - 1) * 8) / 8;
 let lfsr = 1;
 const noise = () => { const bit = (lfsr ^ (lfsr >> 1)) & 1; lfsr = (lfsr >> 1) | (bit << 14); return lfsr & 1 ? 1 : -1; };
 
@@ -35,6 +40,7 @@ const noise = () => { const bit = (lfsr ^ (lfsr >> 1)) & 1; lfsr = (lfsr >> 1) |
 function note(buf, t0, dur, { f, f2 = f, wave = 'pulse', duty = 0.5, vol = 0.2, a = 0.004, d = 0.08, s = 0.6, r = 0.06, vib = 0 }) {
   const i0 = Math.max(0, Math.floor(t0 * SR));
   const len = Math.floor((dur + r) * SR);
+  let phase = 0;
   for (let i = 0; i < len && i0 + i < buf.length; i += 1) {
     const t = i / SR;
     const k = Math.min(1, t / dur);
@@ -44,8 +50,8 @@ function note(buf, t0, dur, { f, f2 = f, wave = 'pulse', duty = 0.5, vol = 0.2, 
     else if (t < a + d) env = 1 - (1 - s) * ((t - a) / d);
     else if (t < dur) env = s;
     else env = s * (1 - (t - dur) / r);
-    const tt = t0 + t;
-    const x = wave === 'tri' ? tri(freq, tt) : wave === 'noise' ? noise() : pulse(freq, tt, duty);
+    phase += freq / SR;
+    const x = wave === 'tri' ? tri(phase) : wave === 'noise' ? noise() : pulse(phase, duty);
     buf[i0 + i] += x * env * vol;
   }
 }
@@ -141,7 +147,7 @@ chime(start.pick + PICK.launch, 76, 0.08);
 
 // Plantage et reprise : écriture, déchirure, chute de tension, reprise, fin, téléchargement.
 for (let f = CRASH.run; f < CRASH.crash; f += 5) blip(start.crash + f, 96, 0.018, 0.015);
-for (let f = CRASH.crash; f < CRASH.dead; f += 1) puff(start.crash + f, 0.09, 0.03);
+for (let f = CRASH.crash; f < CRASH.dead; f += 1) puff(start.crash + f, 0.05, 0.03);
 sweep(start.crash + CRASH.crash, 72, 24, 0.6, 0.12, 0.5);
 chime(start.crash + CRASH.back, 69, 0.08);
 for (let f = CRASH.resume; f < CRASH.finish; f += 5) blip(start.crash + f, 96, 0.018, 0.015);
@@ -160,7 +166,8 @@ chime(start.backup + BACKUP.save, 74, 0.07);
 BACKUP.nights.forEach((f, i) => { blip(start.backup + f, 76 + i * 3, 0.06, 0.06); blip(start.backup + f + 3, 83 + i * 3, 0.05, 0.08); });
 
 // Fin (Ending.tsx) : ailes, atterrissage, le nom.
-for (let f = 0; f < 64; f += 3) puff(start.ending + f, 0.03);
+// Ailes : de petits battements graves et feutrés, sans souffle.
+for (let f = 2; f < 62; f += 6) note(sfx, sec(start.ending + f), 0.07, { f: mtof(50), f2: mtof(43), wave: 'tri', vol: 0.05, a: 0.012, d: 0.05, s: 0.3, r: 0.05 });
 thud(start.ending + 64, 0.14);
 
 // ---------------------------------------------------------------- mixage
@@ -181,7 +188,7 @@ const L = new Int16Array(N * 2);
 let peak = 0;
 for (let i = 0; i < N; i += 1) peak = Math.max(peak, Math.abs(music[i] + sfx[i]));
 // Réglé pour environ -15 LUFS (YouTube vise -14) : présent sans être fatigant. L'écrêtage doux arrondit les crêtes.
-const gain = 0.84 * (0.89 / (peak || 1));
+const gain = 0.72 * (0.89 / (peak || 1));
 const soft = (x) => (Math.abs(x) < 0.6 ? x : Math.sign(x) * (0.6 + 0.3 * Math.tanh((Math.abs(x) - 0.6) / 0.3)));
 // Fondu de fin sur la dernière seconde.
 const fadeFrom = (TOTAL_FRAMES / FPS - 1) * SR;

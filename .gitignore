@@ -34,3 +34,7 @@ AGENTS.md
 .cursor/
 
 /dist-e2e/
+
+# Vidéo : dépendances, rendus et bande-son générée (scripts/son.mjs)
+/video/out/
+/video/public/audio/

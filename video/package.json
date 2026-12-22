@@ -1,0 +1,25 @@
+{
+  "name": "vespry-video",
+  "private": true,
+  "description": "Vidéo de présentation de Vespry, écrite avec Remotion. Rendu sur l'Unraid, jamais sur le Mac.",
+  "license": "MIT",
+  "scripts": {
+    "studio": "remotion studio",
+    "audio": "node scripts/son.mjs",
+    "render:en": "remotion render Intro-en out/vespry-intro-en.mp4",
+    "render:fr": "remotion render Intro-fr out/vespry-intro-fr.mp4",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.551",
+    "@remotion/fonts": "4.0.551",
+    "@remotion/transitions": "4.0.551",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.551"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "typescript": "5.9.3"
+  }
+}

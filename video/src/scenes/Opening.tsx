@@ -29,7 +29,7 @@ export const Opening: React.FC<{ s: Strings }> = ({ s }) => {
         {name.slice(0, typed)}
         <span style={{ opacity: typed < name.length && Math.floor(frame / 6) % 2 === 0 ? 1 : 0, color: C.beak }}>_</span>
       </div>
-      <div style={{ position: 'absolute', top: 760, ...enter(frame, 66, 24, 16), fontFamily: FONT.sans, fontWeight: 600, fontSize: 64, color: C.soft, textShadow: `0 4px 0 ${C.night}` }}>{s.tagline}</div>
+      <div style={{ position: 'absolute', top: 760, ...enter(frame, 66, 24, 16), fontFamily: FONT.serif, fontStyle: 'italic', fontSize: 84, color: C.text, textShadow: `0 4px 0 ${C.night}` }}>{s.tagline}</div>
     </AbsoluteFill>
   );
 };

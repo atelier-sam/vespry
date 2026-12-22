@@ -4,19 +4,14 @@
  * Rien n'est emprunté : trois voies comme une console 8 bits (deux carrés, un triangle)
  * et un bruit. Sortie : public/audio/bande-son.wav (44,1 kHz, 16 bits, stéréo).
  *
- * Les débuts de scène sont lus dans src/Intro.tsx (SCENES, WIPE) : si une scène change
- * de durée, le son suit. Les instants À L'INTÉRIEUR d'une scène (salon coché, plantage…)
- * reprennent les constantes des fichiers de scène, citées à chaque ligne.
+ * Tous les instants viennent de src/timing.ts, lu aussi par les scènes : le son ne peut pas se décaler.
  */
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SCENES as scenes, WIPE, FPS, HISTORY, PICK, CRASH, PACKAGE, BACKUP } from '../src/timing.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const intro = readFileSync(join(root, 'src/Intro.tsx'), 'utf8');
-const scenes = Object.fromEntries([...intro.match(/SCENES = \{([^}]+)\}/)[1].matchAll(/(\w+): (\d+)/g)].map(([, k, v]) => [k, Number(v)]));
-const WIPE = Number(intro.match(/WIPE = (\d+)/)[1]);
-const FPS = 30;
 const start = {};
 let acc = 0;
 for (const [k, d] of Object.entries(scenes)) { start[k] = acc; acc += d - WIPE; }
@@ -62,9 +57,9 @@ const CHORDS = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]]; // la m
 const LEAD_A = [[76, null, 81, null, 84, 83, 81, null], [84, null, 81, null, 77, null, 81, 84], [79, null, 76, null, 79, 81, 79, 76], [74, null, 79, null, 83, null, 81, null]];
 const LEAD_B = [[81, null, 84, null, 88, null, 86, 84], [81, null, null, null, 84, null, 81, null], [79, null, 76, null, 72, null, 76, 79], [83, null, null, null, 81, null, null, null]];
 
-// Le plantage coupe la musique ; la reprise la relance (Crash.tsx : CRASH = 100, BACK = 172).
-const crashAt = sec(start.crash + 100);
-const backAt = sec(start.crash + 172);
+// Le plantage coupe la musique ; la reprise la relance.
+const crashAt = sec(start.crash + CRASH.crash);
+const backAt = sec(start.crash + CRASH.back);
 const endAt = sec(TOTAL_FRAMES);
 const silent = (t) => t >= crashAt && t < backAt;
 
@@ -134,30 +129,35 @@ thud(start.opening + 34);
 for (let k = 1; k <= 6; k += 1) blip(start.opening + 44 + k * 3, 72 + [0, 2, 4, 7, 9, 12][k - 1], 0.07, 0.04);
 sweep(start.opening + 66, 72, 84, 0.12, 0.05, 0.25);
 
-// Tout le salon (History.tsx) : défilement, puis extinction (104) et rallumage (140).
-sweep(start.history + 104, 76, 60, 0.25, 0.06);
-chime(start.history + 140, 72, 0.06);
+// Tout le salon : l'export de Discord éteint les autres, Vespry les rallume. Rien pendant le défilement
+// (Samuel, 22/12 : le frottement « qui accélère de plus en plus » le gênait).
+sweep(start.history + HISTORY.dim, 76, 60, 0.25, 0.06);
+chime(start.history + HISTORY.light, 72, 0.06);
 
-// Choisir et lancer (Pick.tsx : TICK_AT 22/34/46/58, HTML_AT 84, LAUNCH_AT 128).
-[22, 34, 46, 58].forEach((f, k) => blip(start.pick + f, 79 + k * 2, 0.09));
-blip(start.pick + 84, 88, 0.08);
-chime(start.pick + 128, 76, 0.08);
+// Choisir et lancer : un clic par case, un par format, le lancement.
+PICK.ticks.forEach((f, k) => blip(start.pick + f, 79 + k * 2, 0.09));
+PICK.formats.forEach((f, k) => blip(start.pick + f, 86 + k * 2, 0.08));
+chime(start.pick + PICK.launch, 76, 0.08);
 
-// Plantage et reprise (Crash.tsx) : écriture, bruit de déchirure, chute de tension, reprise, fin.
-for (let f = 10; f < 100; f += 5) blip(start.crash + f, 96, 0.018, 0.015);
-for (let f = 100; f < 110; f += 1) puff(start.crash + f, 0.09, 0.03);
-sweep(start.crash + 100, 72, 24, 0.6, 0.12, 0.5);
-chime(start.crash + 172, 69, 0.08);
-for (let f = 184; f < 248; f += 5) blip(start.crash + f, 96, 0.018, 0.015);
-chime(start.crash + 248, 81, 0.09);
+// Plantage et reprise : écriture, déchirure, chute de tension, reprise, fin, téléchargement.
+for (let f = CRASH.run; f < CRASH.crash; f += 5) blip(start.crash + f, 96, 0.018, 0.015);
+for (let f = CRASH.crash; f < CRASH.dead; f += 1) puff(start.crash + f, 0.09, 0.03);
+sweep(start.crash + CRASH.crash, 72, 24, 0.6, 0.12, 0.5);
+chime(start.crash + CRASH.back, 69, 0.08);
+for (let f = CRASH.resume; f < CRASH.finish; f += 5) blip(start.crash + f, 96, 0.018, 0.015);
+chime(start.crash + CRASH.finish, 81, 0.09);
+blip(start.crash + CRASH.download, 88, 0.09);
 
-// Le .zip (Package.tsx) : arrivée, fichiers qui se déplient, cadenas.
-thud(start.package + 16, 0.18);
-for (let i = 0; i < 13; i += 1) blip(start.package + 22 + i * 4, 84 + (i % 5) * 2, 0.035, 0.025);
-blip(start.package + 104, 64, 0.08, 0.04); blip(start.package + 107, 76, 0.06, 0.05);
+// Le .zip : il tombe, sa fermeture descend cran par cran, la page sort, le cadenas se ferme.
+thud(start.package + PACKAGE.drop, 0.2);
+for (let i = 0; i < 8; i += 1) blip(start.package + PACKAGE.drop + 14 + i * 3.4, 72 + i * 2, 0.045, 0.025);
+sweep(start.package + PACKAGE.open, 67, 84, 0.3, 0.05, 0.25);
+blip(start.package + PACKAGE.lock, 64, 0.08, 0.04); blip(start.package + PACKAGE.lock + 3, 76, 0.06, 0.05);
 
-// Sauvegardes (Backup.tsx) : une petite archive par jour.
-for (let i = 0; i < 7; i += 1) blip(start.backup + 24 + (i + 1) * 12, 76 + [0, 2, 3, 5, 7, 8, 10][i], 0.05, 0.04);
+// Sauvegardes : les clics, la mise en route, une note par nuit.
+blip(start.backup + BACKUP.tab, 79, 0.08); blip(start.backup + BACKUP.server, 81, 0.08);
+chime(start.backup + BACKUP.save, 74, 0.07);
+BACKUP.nights.forEach((f, i) => { blip(start.backup + f, 76 + i * 3, 0.06, 0.06); blip(start.backup + f + 3, 83 + i * 3, 0.05, 0.08); });
 
 // Fin (Ending.tsx) : ailes, atterrissage, le nom.
 for (let f = 0; f < 64; f += 3) puff(start.ending + f, 0.03);
@@ -180,7 +180,9 @@ for (let i = D; i < music.length; i += 1) music[i] += music[i - D] * 0.22;
 const L = new Int16Array(N * 2);
 let peak = 0;
 for (let i = 0; i < N; i += 1) peak = Math.max(peak, Math.abs(music[i] + sfx[i]));
-const gain = Math.min(1, 0.89 / (peak || 1));
+// Réglé pour environ -15 LUFS (YouTube vise -14) : présent sans être fatigant. L'écrêtage doux arrondit les crêtes.
+const gain = 0.84 * (0.89 / (peak || 1));
+const soft = (x) => (Math.abs(x) < 0.6 ? x : Math.sign(x) * (0.6 + 0.3 * Math.tanh((Math.abs(x) - 0.6) / 0.3)));
 // Fondu de fin sur la dernière seconde.
 const fadeFrom = (TOTAL_FRAMES / FPS - 1) * SR;
 const fadeTo = (TOTAL_FRAMES / FPS) * SR;
@@ -189,8 +191,8 @@ for (let i = 0; i < N; i += 1) {
   // Légère largeur stéréo : la musique un peu à gauche, les bruitages un peu à droite.
   const m = music[i] * gain * fade;
   const x = sfx[i] * gain * fade;
-  L[i * 2] = Math.round(Math.max(-1, Math.min(1, m * 1.0 + x * 0.85)) * 32767);
-  L[i * 2 + 1] = Math.round(Math.max(-1, Math.min(1, m * 0.85 + x * 1.0)) * 32767);
+  L[i * 2] = Math.round(soft(m * 1.0 + x * 0.85) * 32767);
+  L[i * 2 + 1] = Math.round(soft(m * 0.85 + x * 1.0) * 32767);
 }
 const samples = Math.ceil((TOTAL_FRAMES / FPS) * SR);
 const data = Buffer.from(L.buffer, 0, samples * 4);

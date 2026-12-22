@@ -5,6 +5,7 @@ import { loadFont } from '@remotion/fonts';
 import { Sky } from './Sky';
 import { pixelWipe } from './ui';
 import { STRINGS, type Lang } from './strings';
+import { SCENES, WIPE } from './timing';
 import { Opening } from './scenes/Opening';
 import { History } from './scenes/History';
 import { Pick } from './scenes/Pick';
@@ -15,11 +16,9 @@ import { Ending } from './scenes/Ending';
 
 loadFont({ family: 'Jersey 10', url: staticFile('fonts/jersey-10-latin.woff2') });
 loadFont({ family: 'Mona Sans', url: staticFile('fonts/mona-sans-latin.woff2'), weight: '200 900' });
-
-/** Durées des scènes, en images à 30 i/s. Une transition dure WIPE images et chevauche deux scènes. */
-export const SCENES = { opening: 135, history: 180, pick: 180, crash: 270, package: 150, backup: 150, ending: 165 } as const;
-export const WIPE = 14;
-export const DURATION = Object.values(SCENES).reduce((s, n) => s + n, 0) - WIPE * (Object.keys(SCENES).length - 1);
+loadFont({ family: 'Instrument Serif', url: staticFile('fonts/instrument-serif-latin.woff2') });
+loadFont({ family: 'Instrument Serif', url: staticFile('fonts/instrument-serif-italic-latin.woff2'), style: 'italic' });
+loadFont({ family: 'Departure Mono', url: staticFile('fonts/departure-mono.woff2') });
 
 export type IntroProps = { lang: Lang; sound: boolean };
 
@@ -36,23 +35,23 @@ export const Intro: React.FC<IntroProps> = ({ lang, sound }) => {
         </TransitionSeries.Sequence>
         {wipe}
         <TransitionSeries.Sequence name="Tout le salon" durationInFrames={SCENES.history}>
-          <History s={s} />
+          <History s={s} lang={lang} />
         </TransitionSeries.Sequence>
         {wipe}
         <TransitionSeries.Sequence name="Choisir et lancer" durationInFrames={SCENES.pick}>
-          <Pick s={s} />
+          <Pick s={s} lang={lang} />
         </TransitionSeries.Sequence>
         {wipe}
         <TransitionSeries.Sequence name="Plantage et reprise" durationInFrames={SCENES.crash}>
-          <Crash s={s} />
+          <Crash s={s} lang={lang} />
         </TransitionSeries.Sequence>
         {wipe}
         <TransitionSeries.Sequence name="Le .zip" durationInFrames={SCENES.package}>
-          <Package s={s} />
+          <Package s={s} lang={lang} />
         </TransitionSeries.Sequence>
         {wipe}
         <TransitionSeries.Sequence name="Sauvegardes" durationInFrames={SCENES.backup}>
-          <Backup s={s} />
+          <Backup s={s} lang={lang} />
         </TransitionSeries.Sequence>
         {wipe}
         <TransitionSeries.Sequence name="Fin" durationInFrames={SCENES.ending}>

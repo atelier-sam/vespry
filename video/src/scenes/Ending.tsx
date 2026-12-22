@@ -25,8 +25,8 @@ export const Ending: React.FC<{ s: Strings }> = ({ s }) => {
         <Owl cell={CELL} wings={wings} blink={blink} look={flying ? [-1, 0] : [0, 1]} />
       </div>
       <div style={{ position: 'absolute', top: 400, ...enter(frame, 58, 30, 16), fontFamily: FONT.pixel, fontSize: 230, lineHeight: 1, color: C.text, textShadow: `0 10px 0 ${C.night}`, letterSpacing: 6 }}>Vespry</div>
-      <div style={{ position: 'absolute', top: 650, ...enter(frame, 76), fontFamily: FONT.sans, fontWeight: 700, fontSize: 60, color: C.text, textShadow: `0 4px 0 ${C.night}` }}>{s.end.badges}</div>
-      <div style={{ position: 'absolute', top: 742, ...enter(frame, 86), fontFamily: FONT.sans, fontWeight: 600, fontSize: 48, color: C.soft, textShadow: `0 4px 0 ${C.night}` }}>{s.end.stores}</div>
+      <div style={{ position: 'absolute', top: 640, ...enter(frame, 76), fontFamily: FONT.serif, fontSize: 76, color: C.text, textShadow: `0 4px 0 ${C.night}` }}>{s.end.badges}</div>
+      <div style={{ position: 'absolute', top: 752, ...enter(frame, 86), fontFamily: FONT.pixelMono, fontSize: 34, letterSpacing: 1, color: C.soft, textShadow: `0 3px 0 ${C.night}`, textTransform: 'uppercase' }}>{s.end.stores}</div>
       <div style={{ position: 'absolute', top: 840, ...enter(frame, 98), fontFamily: FONT.mono, fontWeight: 700, fontSize: 46, color: C.ink, background: C.beak, padding: '10px 26px', clipPath: notch(5) }}>vespry.atelier-sam.fr</div>
     </AbsoluteFill>
   );

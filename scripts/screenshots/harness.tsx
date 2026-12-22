@@ -147,6 +147,92 @@ if (SCENE === 'discret') {
   });
 }
 
+/* ── Scène « film » (?scene=film) : prises de vue de la vidéo ───────────
+ * File VIDE au départ ; `enqueue()` y ajoute un run « Studio Kitsune » que
+ * Playwright fait avancer pas à pas (`window.__film`, voir video/capture/).
+ * Les lignes de journal sont celles du moteur réel (mêmes clés i18n).
+ * Jamais utilisée par capture.mjs. */
+
+const FILM = SCENE === 'film';
+const FILM_CHANNELS = [
+  { name: tr('croquis', 'sketches'), total: 1_204 },
+  { name: 'animation', total: 2_310 },
+  { name: tr('musique', 'music'), total: 2_486 },
+  { name: tr('général', 'general'), total: 6_480 },
+];
+const FILM_TOTAL = FILM_CHANNELS.reduce((n, c) => n + c.total, 0); // 12 480
+const FILM_START_S = 9 * 3600 + 10 * 60; // 09:10:00, horloge du journal (fixe : prises reproductibles)
+
+interface FilmState { messages: number; channelsDone: number; log: string[]; clock: number; started: boolean }
+const film: FilmState = { messages: 0, channelsDone: 0, log: [], clock: FILM_START_S, started: false };
+
+function filmStamp(advanceS: number): string {
+  film.clock += advanceS;
+  const s = film.clock;
+  const p = (n: number): string => String(Math.floor(n)).padStart(2, '0');
+  return `${p(s / 3600)}:${p((s % 3600) / 60)}:${p(s % 60)}`;
+}
+function filmLine(key: string, params: Record<string, string | number>, advanceS = 2): void {
+  film.log.push(demoLog(filmStamp(advanceS), key, params));
+}
+/** Remplace le run unique de la file (nouvel objet : l'overlay le voit changer) et prévient les abonnés. */
+function filmPublish(patch: Partial<QueueItemView>): void {
+  const cur = QUEUE[0];
+  const base: QueueItemView = cur ?? {
+    runId: 'run_demo_film', guildName: 'Studio Kitsune', status: 'in_progress', triggeredBy: 'user',
+    channelsTotal: FILM_CHANNELS.length, channelsDone: 0, messages: 0, waiting: null, etaMs: null,
+    estimatedMessages: FILM_TOTAL, assetsByKind: { image: 0, video: 0, audio: 0, file: 0 }, reactions: 0,
+    log: [], zipReady: false, zipPacking: false,
+  };
+  QUEUE.splice(0, QUEUE.length, { ...base, ...patch, log: film.log.slice() });
+  for (const l of listeners) l();
+}
+/** Avance le run de démonstration jusqu'à `messages` messages et `channelsDone` salons finis. */
+function filmProgress(messages: number, channelsDone: number): void {
+  if (!film.started) { film.started = true; filmLine('log.channel_start', { channel: FILM_CHANNELS[0]!.name }, 0); }
+  const delta = Math.max(0, messages - film.messages);
+  if (delta > 0 && film.channelsDone < FILM_CHANNELS.length) {
+    // Des lots de ~100 messages, comme le moteur ; au plus six lignes par pas pour garder le journal lisible.
+    const lines = Math.min(6, Math.max(1, Math.round(delta / 100)));
+    for (let i = 0; i < lines; i += 1) {
+      filmLine('log.batch', { channel: FILM_CHANNELS[Math.min(film.channelsDone, 3)]!.name, count: Math.round(delta / lines) });
+    }
+  }
+  while (film.channelsDone < channelsDone && film.channelsDone < FILM_CHANNELS.length) {
+    const c = FILM_CHANNELS[film.channelsDone]!;
+    filmLine('log.channel_done', { channel: c.name, total: c.total });
+    film.channelsDone += 1;
+    const next = FILM_CHANNELS[film.channelsDone];
+    if (next) filmLine('log.channel_start', { channel: next.name });
+  }
+  film.messages = messages;
+  const ratio = messages / FILM_TOTAL;
+  filmPublish({
+    status: 'in_progress', messages, channelsDone: film.channelsDone, etaMs: Math.round((1 - ratio) * 9 * 60_000),
+    assetsByKind: { image: Math.round(312 * ratio), video: Math.round(18 * ratio), audio: Math.round(24 * ratio), file: Math.round(41 * ratio) },
+    reactions: Math.round(1_894 * ratio), zipReady: false,
+  });
+}
+function filmReopen(): void {
+  filmLine('log.tab_reopened', {}, 4);
+  filmLine('log.resumed', {}, 1);
+  filmPublish({ status: 'in_progress' });
+}
+function filmFinish(): void {
+  filmProgress(FILM_TOTAL, FILM_CHANNELS.length);
+  filmLine('log.package_ready', { size: formatMegabytes(48_000_000) }, 6);
+  filmPublish({ status: 'completed', channelsDone: FILM_CHANNELS.length, messages: FILM_TOTAL, etaMs: null, zipReady: true });
+}
+
+if (FILM) {
+  QUEUE.splice(0, QUEUE.length); // file vide au départ
+  // Les mentions légales de premier lancement ne font pas partie des prises.
+  void chrome.storage.local.set({ 'vespry.tosAcked': true });
+  (window as unknown as { __film: unknown }).__film = {
+    progress: filmProgress, reopen: filmReopen, finish: filmFinish,
+  };
+}
+
 /* ── Contrôleur factice : même surface que RemoteController ────────────── */
 
 const noop = (): void => {};
@@ -170,11 +256,19 @@ const FakeController = {
   },
   async init(): Promise<void> {},
   async loadChannels(guildId: string): Promise<RawChannel[]> { return channelsFor(guildId); },
-  async estimate(): Promise<number | null> { return 12_480; },
+  // Scène film : le moteur réel rend { total, stop } ; la page normale garde sa réponse historique.
+  async estimate(): Promise<unknown> { return FILM ? { total: 9_000, stop: null } : 12_480; },
   async listRuns(): Promise<unknown[]> { return []; },
   async deleteRun(): Promise<void> {},
   async preview(): Promise<RawMessage[]> { return DEMO.messages.slice().reverse(); },
-  async enqueue(): Promise<void> {},
+  async enqueue(): Promise<void> {
+    if (!FILM) return;
+    // Scène film : le lancement crée le run, que Playwright fera avancer.
+    film.messages = 0; film.channelsDone = 0; film.log = []; film.clock = FILM_START_S; film.started = false;
+    QUEUE.splice(0, QUEUE.length);
+    filmPublish({ status: 'in_progress', messages: 0, channelsDone: 0 });
+    filmProgress(0, 0);
+  },
   async getDonors(): Promise<DonorFeed | null> { return DONORS; },
   async startCheckout(): Promise<string | null> { return null; },
   resume: noop,

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Composition } from 'remotion';
-import { DURATION, Intro, type IntroProps } from './Intro';
+import { Intro, type IntroProps } from './Intro';
+import { DURATION } from './timing';
 
 export const Root: React.FC = () => (
   <>

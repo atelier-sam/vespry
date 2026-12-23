@@ -14,6 +14,7 @@
  *   node scripts/publier-stores.mjs firefox-editeur           présentation, site et logo de l'éditeur chez Firefox
  *   node scripts/publier-stores.mjs fiche-texte chrome|edge [langue]   texte à coller dans la fiche
  *   node scripts/publier-stores.mjs chrome <version>          envoie au Chrome Web Store
+ *   node scripts/publier-stores.mjs chrome-retirer            retire l'envoi en attente d'examen (Chrome refuse un paquet pendant)
  *
  * Secrets lus dans l'environnement, jamais en argument :
  *   AMO_API_KEY, AMO_API_SECRET     clés d'API Firefox Add-ons
@@ -274,6 +275,14 @@ async function chrome(version) {
   console.log(`soumission : ${JSON.stringify(publication)}`);
 }
 
+/** Un seul envoi à la fois chez Chrome. La fiche modifiée reste en brouillon et repart avec l'envoi suivant. */
+async function chromeRetirer() {
+  await appeler(`${CWS}/v2/${CWS_ELEMENT}:cancelSubmission`, {
+    method: 'POST', headers: { ...(await enTeteCws()), 'Content-Type': 'application/json' }, body: '{}',
+  });
+  console.log('envoi en attente retiré');
+}
+
 // ─── État ───────────────────────────────────────────────────────
 
 async function etat() {
@@ -288,10 +297,10 @@ async function etat() {
 }
 
 const [commande, ...args] = process.argv.slice(2);
-const COMMANDES = { etat, firefox, 'firefox-fiche': firefoxFiche, 'firefox-images': firefoxImages, 'firefox-editeur': firefoxEditeur, 'fiche-texte': ficheTexte, chrome };
+const COMMANDES = { etat, firefox, 'firefox-fiche': firefoxFiche, 'firefox-images': firefoxImages, 'firefox-editeur': firefoxEditeur, 'fiche-texte': ficheTexte, chrome, 'chrome-retirer': chromeRetirer };
 const avecVersion = commande === 'firefox' || commande === 'chrome';
 if (!COMMANDES[commande] || (avecVersion && !/^\d+\.\d+\.\d+$/.test(args[0] ?? ''))) {
-  console.error('usage : publier-stores.mjs etat | firefox <version> | firefox-fiche | firefox-images | firefox-editeur | fiche-texte chrome|edge [langue] | chrome <version>');
+  console.error('usage : publier-stores.mjs etat | firefox <version> | firefox-fiche | firefox-images | firefox-editeur | fiche-texte chrome|edge [langue] | chrome <version> | chrome-retirer');
   process.exit(2);
 }
 try {

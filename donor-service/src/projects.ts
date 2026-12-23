@@ -42,6 +42,12 @@ export const PROJECTS: Readonly<Record<string, Project>> = {
     label: "Soutien à L'Atelier de Sam",
     returnUrl: 'https://code.atelier-sam.fr/',
   },
+  // Application Mac libre. Sa page de retour ouvre à la publication de Muro.
+  muro: {
+    id: 'muro',
+    label: 'Soutien à Muro',
+    returnUrl: 'https://code.atelier-sam.fr/projets/muro',
+  },
 };
 
 /** Longueur maximale d'une page de retour demandée (Stripe accepte 5 000). */

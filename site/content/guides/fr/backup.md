@@ -7,7 +7,7 @@ navline: Les messages, pas les rôles
 title: Sauvegarder les messages d’un serveur Discord
 desc: Enregistre les messages et les fichiers d’un serveur Discord, puis mets la sauvegarde à jour chaque jour ou chaque semaine. Ce qu’elle contient et ce qu’elle laisse.
 seo: Sauvegarder les messages d’un serveur Discord
-updated: 2026-12-15
+updated: 2026-12-23
 published: 2026-12-15
 next: [resume, export-channel, ban]
 ---
@@ -29,9 +29,19 @@ Tu ne peux enregistrer que les salons que ton compte peut lire.
 
 ## La garder à jour
 
-L'export suivant du même serveur ne prend que les messages publiés depuis le précédent. Tu peux aussi laisser Vespry le faire une fois par jour ou par semaine.
+La sauvegarde automatique est un export que Vespry refait tout seul.
 
-Une sauvegarde planifiée a besoin d'un onglet Discord ouvert. S'il n'y en a pas à l'heure prévue, elle attend que tu rouvres Discord. Si ton ordinateur est éteint la nuit, choisis une heure où tu es devant.
+1. Coche tes salons et règle l'export comme d'habitude.
+2. Juste au-dessus du bouton Lancer, choisis « Refaire automatiquement », par jour ou par semaine, et l'heure.
+3. Clique sur **Lancer et programmer**. Le premier export part tout de suite.
+
+Ensuite, Vespry garde les mêmes salons et les mêmes réglages, ne prend que les nouveaux messages et enregistre le .zip dans tes téléchargements. S'il n'y a rien de neuf, il ne crée pas de fichier. L'onglet « Sauvegarde automatique » montre la prochaine échéance, et tu peux y changer l'heure ou tout arrêter. Une seule sauvegarde tourne à la fois, pour un serveur.
+
+Il faut un onglet Discord ouvert dans ce navigateur. S'il n'y en a pas à l'heure prévue, la sauvegarde attend que tu rouvres Discord. Si ton ordinateur est éteint la nuit, choisis une heure où tu es devant.
+
+Si un salon choisi est supprimé, Vespry te le dit et continue avec les autres. Si c'est le serveur, la sauvegarde s'arrête. Les .zip déjà enregistrés restent sur ton ordinateur.
+
+Vespry ne garde pas ton mot de passe : les .zip automatiques ne sont pas chiffrés.
 
 ## Avant la fermeture d'un serveur
 

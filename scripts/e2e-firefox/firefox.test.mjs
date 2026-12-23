@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import test, { after, before } from 'node:test';
 import { extractHtml, formattedFiles, inspectMessages, inspectZip } from '../e2e/archive.mjs';
-import { channel, discord, eventually, formats, guild } from '../e2e/fixture.mjs';
+import { channel, discord, eventually, formats, guild, movingWorld } from '../e2e/fixture.mjs';
 import { localDiscord } from './discord.mjs';
 import { results, session, startDriver } from './driver.mjs';
 
@@ -82,7 +82,7 @@ async function setup(t, options) {
 
   return {
     ...browser, ...discordFixture, control, openDiscord, reply,
-    async begin(format) {
+    async begin(format, beforeLaunch) {
       await browser.press('.v-group[data-group=filters]:not([open]) > summary');
       await browser.press('span', 'Include threads');
       const row = await browser.element('.v-crow', channel.name);
@@ -92,6 +92,7 @@ async function setup(t, options) {
         const on = await browser.js('return arguments[0].classList.contains("on")', chip);
         if (on !== (kind === format)) await browser.click(chip);
       }
+      await beforeLaunch?.();
       await browser.press('.v-tuto-launch');
     },
     async download() {
@@ -210,26 +211,57 @@ test('Taille initiale, redimensionnement au coin et taille conservée après rec
   await writeFile(join(results, 'fenetre-rechargee.png'), Buffer.from(await f.call('/screenshot'), 'base64'));
 });
 
-test('Automatic backup : activation quotidienne et état retrouvé après réouverture', { timeout: 30_000 }, async (t) => {
-  const f = await setup(t);
-  await f.newTab();
-  await f.openDiscord();
+test('Sauvegarde automatique : premier export, suite sans doublon, serveur supprimé', { timeout: 58_000 }, async (t) => {
+  const world = movingWorld();
+  const f = await setup(t, { world });
+  const openTab = async () => {
+    const tab = await f.newTab();
+    await f.openDiscord();
+    return tab;
+  };
+  const inPopup = async (tab, fn) => {
+    await f.switchTo(f.control);
+    const value = await fn();
+    await f.switchTo(tab);
+    return value;
+  };
+  const schedule = () => f.reply(async () => (await chrome.storage.local.get('vespry.scheduled'))['vespry.scheduled']);
+  const zips = async () => (await f.reply(async () => chrome.downloads.search({})))
+    .filter((d) => d.state === 'complete').sort((a, b) => a.id - b.id);
+  const messagesOf = async (item) => {
+    const files = await inspectZip({ item, filename: basename(item.filename), bytes: await readFile(item.filename) });
+    return JSON.parse(formattedFiles(files, ['json'], 1)('json')[0]).messages.map((m) => m.content);
+  };
+  const twoDaysLater = () => f.reply(async () => {
+    const { 'vespry.scheduled': s } = await chrome.storage.local.get('vespry.scheduled');
+    const back = 2 * 86_400_000;
+    await chrome.storage.local.set({ 'vespry.scheduled': {
+      ...s, startedAt: s.startedAt - back, lastFiredAt: s.lastFiredAt - back, lastAttemptAt: undefined,
+    } });
+    // Changer la date fait reposer l'alarme par Vespry : la laisser faire avant de l'avancer.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await chrome.alarms.create('vespry-scheduled-export', { when: Date.now() + 200 });
+  });
+
+  const tab = await openTab();
+  // Le salon se coche d'abord : « Refaire automatiquement » apparaît avec une sélection.
+  await f.begin('json', () => f.press('[role=radio]', 'Daily'));
+  const [first] = await inPopup(tab, () => eventually(async () => { const z = await zips(); return z.length === 1 && z; }, 'premier .zip enregistré seul'));
+  assert.equal((await messagesOf(first)).length, 4);
+
+  world.post(channel.id, 'nouveau');
+  const second = await inPopup(tab, async () => {
+    await twoDaysLater();
+    return (await eventually(async () => { const z = await zips(); return z.length === 2 && z; }, 'deuxième .zip'))[1];
+  });
+  assert.deepEqual(await messagesOf(second), ['nouveau']);
+
+  world.gone = true;
+  await inPopup(tab, async () => {
+    await twoDaysLater();
+    await eventually(async () => (await schedule()).problem === 'gone', 'serveur disparu noté');
+  });
   await f.press('button', 'Automatic backup');
-  await f.press('[role=radio]', 'Daily');
-  const option = await f.js(`
-    const root = document.querySelector('#vespry-overlay-host').shadowRoot;
-    return [...root.querySelectorAll('select option')].find((item) => item.value === arguments[0]);
-  `, guild.id);
-  assert.ok(option, 'serveur présent dans la liste de sauvegarde');
-  await f.click(option);
-  const backupOn = () => f.element('[role=status] strong', `Backup on · ${guild.name.trim()}`);
-  await f.press('button', 'Turn on the backup');
-  await backupOn();
-  await f.closeTab();
-  await f.switchTo(f.control);
-  await f.newTab();
-  await f.openDiscord();
-  await f.press('button', 'Automatic backup');
-  await backupOn();
-  await f.element('[role=radio][aria-checked=true]', 'Daily');
+  await f.element('[role=status] strong', `Backup stopped · ${guild.name.trim()}`);
+  await writeFile(join(results, 'sauvegarde-arretee.png'), Buffer.from(await f.call('/screenshot'), 'base64'));
 });

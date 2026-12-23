@@ -4,6 +4,7 @@
  * VUE : lit l'état de l'offscreen via le RemoteController. Les exports
  * continuent dans l'offscreen même popup fermé.
  */
+import { missingText, problemText } from '../ui/schedule-text';
 import { type JSX, render } from 'preact';
 import { useEffect, useReducer, useState } from 'preact/hooks';
 import { RemoteController } from '../ui/remote-controller';
@@ -16,7 +17,7 @@ import { resetAllVespryData } from '../ui/reset-vespry';
 import { checkForUpdate, getVersion } from '../version';
 import { getThemePref, resolveTheme } from '../ui/theme-pref';
 import {
-  computeNextFireTime, loadSchedule,
+  computeNextFireTime, isDue, isStopped, loadSchedule,
   type ScheduledExport,
 } from '../engine/scheduler';
 import type { ExportRunSummary } from '../messaging';
@@ -346,19 +347,26 @@ function ScheduleCard({ schedule }: { schedule: ScheduledExport }): JSX.Element 
   const now = Date.now();
   const next = computeNextFireTime(schedule, now);
   const freq = schedule.frequency === 'daily'
-    ? t('schedule.frequency_daily')
-    : t('schedule.frequency_weekly');
+    ? t('repeat.daily')
+    : t('repeat.weekly');
+  const stopped = isStopped(schedule);
+  const trouble = schedule.problem ? problemText(schedule.problem)
+    : schedule.missing?.length ? missingText(schedule)
+      : isDue(schedule, now) ? t('backup.waiting') : null;
   return (
     <div class="popup__schedule">
       <div class="popup__schedule-hd">
-        <span>🕒 {t('popup.schedule_active')}</span>
+        <span>🕒 {t(stopped ? 'backup.stopped' : 'popup.schedule_active')}</span>
         <span class="v-muted">{freq}</span>
       </div>
       <div class="popup__schedule-guild">{schedule.guildName}</div>
-      <div class="popup__schedule-row v-muted">
-        <span>{t('popup.schedule_next')}</span>
-        <span title={new Date(next).toUTCString()}>{formatRelativeFuture(next, now)}</span>
-      </div>
+      {trouble && <p class="popup__schedule-note" role="status">{trouble}</p>}
+      {!stopped && (
+        <div class="popup__schedule-row v-muted">
+          <span>{t('popup.schedule_next')}</span>
+          <span title={new Date(next).toUTCString()}>{formatRelativeFuture(next, now)}</span>
+        </div>
+      )}
       {schedule.lastFiredAt && (
         <div class="popup__schedule-row v-muted">
           <span>{t('popup.schedule_last')}</span>

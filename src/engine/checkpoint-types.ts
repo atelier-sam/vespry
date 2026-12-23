@@ -266,6 +266,10 @@ export interface ExportRun {
   options: ExportOptions;
   /** Qui a lancé ce run. Absent sur les runs d'avant le 23/12/2026. */
   origin?: 'user' | 'schedule';
+  /** Premier export d'une sauvegarde : ce qu'il contient, filtres et dates compris, est le point de départ choisi. */
+  baseline?: boolean;
+  /** Nom du .zip à enregistrer dès qu'il est prêt, sans clic. Retiré une fois l'enregistrement lancé. */
+  saveAs?: string | undefined;
   /** Découverte des fils à terminer avant la pagination. Les anciens runs
    * ont déjà leur plan complet et ne portent pas ce champ. */
   threadsPending?: boolean;

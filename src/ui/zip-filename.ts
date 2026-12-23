@@ -127,3 +127,15 @@ export async function saveZipTemplate(
   }
   await storage.set({ [ZIP_TEMPLATE_STORAGE_KEY]: template });
 }
+
+/**
+ * Nom du .zip d'une sauvegarde automatique : celui que l'utilisateur a réglé, plus la date s'il ne la porte pas, pour
+ * que les archives d'un même serveur se rangent dans l'ordre.
+ */
+export async function backupZipName(
+  storage: Parameters<typeof loadZipTemplate>[0], guildName: string, now = new Date(),
+): Promise<string> {
+  const template = await loadZipTemplate(storage).catch(() => null) ?? DEFAULT_ZIP_TEMPLATE;
+  const name = renderZipFilename(template, { guildName, now }).replace(/\.zip$/i, '');
+  return /\{(date|time)/.test(template) ? `${name}.zip` : `${name}-${now.toISOString().slice(0, 10)}.zip`;
+}

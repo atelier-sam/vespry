@@ -189,7 +189,7 @@ export async function planGuildExport(
   channels: RawChannel[],
   options: ExportOptions,
   deferThreads = false,
-  origin: NonNullable<ExportRun['origin']> = 'user',
+  meta: Pick<ExportRun, 'origin' | 'baseline' | 'saveAs'> = {},
 ): Promise<string> {
   const runId = `run_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const now = Date.now();
@@ -199,7 +199,8 @@ export async function planGuildExport(
     guildName: guild.name,
     status: 'in_progress',
     options,
-    origin,
+    origin: 'user',
+    ...meta,
     ...(deferThreads && { threadsPending: options.includeThreads, selectedChannelCount: channels.length }),
     createdAt: now,
     updatedAt: now,
@@ -433,7 +434,7 @@ export class ExportRunner {
   private async applyFloors(
     run: ExportRun, channels: ChannelProgress[], scope: CoverageScope,
   ): Promise<ChannelProgress[]> {
-    const covered = await loadCoverage(this.store, run.guildId, scope);
+    const covered = await loadCoverage(this.store, run.guildId, scope, run.options);
     return Promise.all(channels.map(async (ch) => {
       const sinceMs = covered.get(ch.channelId);
       if (sinceMs === undefined || ch.sinceMs !== undefined || ch.cursor !== null || ch.status === 'done') return ch;

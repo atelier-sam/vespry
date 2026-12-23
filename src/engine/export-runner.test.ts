@@ -878,7 +878,7 @@ describe('export incrémental : un plancher par salon', () => {
   const B: RawChannel = { id: 'b', type: 0, name: 'b' };
   const dated = (id: string, time: number): RawMessage => ({ ...batch(1, 1)[0]!, id, timestamp: new Date(time).toISOString() });
   const covered = async (chs: RawChannel[], createdAt: number, origin: 'user' | 'schedule' = 'schedule') => {
-    const id = await planGuildExport(store, G, chs, OPTS, false, origin);
+    const id = await planGuildExport(store, G, chs, OPTS, false, { origin });
     await store.patchRun(id, { status: 'completed', createdAt });
     for (const c of chs) await store.patchChannel(id, c.id, { status: 'done' });
   };

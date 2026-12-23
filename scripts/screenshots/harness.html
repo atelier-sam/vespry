@@ -14,6 +14,8 @@
       // minimum, en mémoire, pour que tout rende sans extension chargée.
       (function () {
         var store = {};
+        var watchers = [];
+        function tell(obj) { watchers.forEach(function (w) { w(obj, 'local'); }); }
         var port = {
           onMessage: { addListener: function () {}, removeListener: function () {} },
           onDisconnect: { addListener: function () {} },
@@ -45,10 +47,13 @@
                 } else { out = Object.assign({}, store); }
                 return Promise.resolve(out);
               },
-              set: function (obj) { Object.assign(store, obj); return Promise.resolve(); },
-              remove: function (k) { delete store[k]; return Promise.resolve(); },
+              set: function (obj) { Object.assign(store, obj); tell(obj); return Promise.resolve(); },
+              remove: function (k) { delete store[k]; var gone = {}; gone[k] = {}; tell(gone); return Promise.resolve(); },
             },
-            onChanged: { addListener: function () {}, removeListener: function () {} },
+            onChanged: {
+              addListener: function (w) { watchers.push(w); },
+              removeListener: function (w) { watchers = watchers.filter(function (x) { return x !== w; }); },
+            },
           },
         };
       })();

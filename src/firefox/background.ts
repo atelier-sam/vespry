@@ -53,9 +53,12 @@ import {
   onlyBookkeepingChanged,
 } from '../engine/scheduler';
 import {
-  runDueSchedule, scheduleNotice, syncSchedule, toOutcome,
+  runDueSchedule, syncSchedule, toResult,
   type ScheduleHost, type ScheduleTrigger,
 } from '../engine/schedule-host';
+import { scheduleNotice } from '../ui/schedule-text';
+import { backupZipName } from '../ui/zip-filename';
+import { t } from '../ui/i18n';
 import {
   isCommandEnvelope,
   isDoDownload,
@@ -122,10 +125,10 @@ void controller.init().then(broadcast);
 const scheduleHost: ScheduleHost = {
   storage: chrome.storage.local,
   alarms: chrome.alarms,
-  fire: async (s) => toOutcome(await exec({
-    cmd: 'scheduled-export-fire', guildId: s.guildId, guildName: s.guildName,
+  fire: async (schedule) => toResult(await exec({
+    cmd: 'scheduled-export-fire', schedule, saveAs: await backupZipName(chrome.storage.local, schedule.guildName),
   })),
-  notify: (outcome, s) => notify(...scheduleNotice(outcome, s.guildName)),
+  notify: (news, s) => notify(...scheduleNotice(news, s)),
 };
 
 /** Repose l'alarme, puis rattrape au besoin une échéance manquée. */
@@ -186,6 +189,7 @@ async function exec(command: VespryCommand): Promise<CommandResponse> {
       if (command.incremental) extras.incremental = true;
       // Phase 4 — propagation du mot de passe AES (cf. offscreen.ts).
       if (command.zipPassword) extras.zipPassword = command.zipPassword;
+      if (command.backup) extras.backup = command.backup;
       await controller.enqueue(command.guild, command.channels, command.media, extras);
       return { ok: true, state: controller.toState() };
     }
@@ -232,8 +236,8 @@ async function exec(command: VespryCommand): Promise<CommandResponse> {
       // Réveil par `chrome.alarms`. Sans onglet Discord ouvert, rien ne part :
       // le planifié est mis en attente et relancé à l'ouverture d'un onglet
       // (`discord-tab-ready`). Les requêtes ne partent QUE de la page.
-      const outcome = await controller.fireScheduledExport(command.guildId, command.guildName);
-      if (outcome === 'queued') return { ok: true, state: controller.toState() };
+      const { outcome, missing = [] } = await controller.fireScheduledExport(command.schedule, command.saveAs);
+      if (outcome === 'queued') return { ok: true, missing, state: controller.toState() };
       return { ok: false, error: outcome };
     }
     case 'checkout': {
@@ -305,11 +309,11 @@ function checkTransitions(state: VespryState): void {
       lastStatus.set(item.runId, item.status);
       if (prev === undefined) continue; // première observation, pas de notif
       if (item.status === 'completed' || item.status === 'partial') {
-        notify('Export terminé', `${item.guildName} — ${item.messages} messages prêts.`);
+        notify(t('notif.done'), `${item.guildName} · ${t('backup.count', { n: item.messages })}`);
       } else if (item.status === 'paused') {
-        notify('Export en pause', `${item.guildName} — reconnecte-toi à Discord pour reprendre.`);
+        notify(t('notif.paused'), `${item.guildName} · ${t('notif.paused_body')}`);
       } else if (item.status === 'failed') {
-        notify('Export échoué', `${item.guildName} — voir les détails dans le panneau.`);
+        notify(t('notif.failed'), `${item.guildName} · ${t('notif.failed_body')}`);
       }
     }
   }

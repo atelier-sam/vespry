@@ -6,18 +6,27 @@
  * l'ouverture d'un onglet Discord. Une seule question décide : `isDue`.
  */
 import {
-  SCHEDULE_PROBLEMS, installAlarmFor, isDue, loadSchedule, saveSchedule,
+  SCHEDULE_PROBLEMS, installAlarmFor, isDue, isStopped, loadSchedule, saveSchedule,
   type AlarmsLike, type ScheduleProblem, type ScheduledExport, type StorageLike,
 } from './scheduler';
 
 /** `no-tab` : aucun onglet Discord prêt. L'échéance reste due, elle partira à l'ouverture du prochain. */
 export type FireOutcome = 'queued' | 'no-tab' | ScheduleProblem;
 
+export interface FireResult {
+  outcome: FireOutcome;
+  /** Salons choisis introuvables : les autres sont partis quand même. */
+  missing?: string[];
+}
+
+/** Ce qui mérite une notification. `channel-gone` : la sauvegarde est partie, sans un salon disparu. */
+export type ScheduleNews = Exclude<FireOutcome, 'queued'> | 'channel-gone';
+
 export interface ScheduleHost {
   storage: StorageLike;
   alarms: AlarmsLike;
-  fire(schedule: ScheduledExport): Promise<FireOutcome>;
-  notify(outcome: Exclude<FireOutcome, 'queued'>, schedule: ScheduledExport): void;
+  fire(schedule: ScheduledExport): Promise<FireResult>;
+  notify(news: ScheduleNews, schedule: ScheduledExport): void;
   now?(): number;
 }
 
@@ -36,7 +45,7 @@ async function attempt(host: ScheduleHost, trigger: ScheduleTrigger): Promise<vo
   const now = host.now?.() ?? Date.now();
   const schedule = await loadSchedule(host.storage);
   if (!schedule || !isDue(schedule, now)) return;
-  const outcome = await host.fire(schedule);
+  const { outcome, missing = [] } = await host.fire(schedule);
   // Au démarrage et à l'ouverture d'un onglet, « pas encore prêt » est normal : seule l'alarme le signale.
   if (outcome === 'no-tab') {
     if (trigger === 'alarm') host.notify(outcome, schedule);
@@ -45,13 +54,16 @@ async function attempt(host: ScheduleHost, trigger: ScheduleTrigger): Promise<vo
   // L'utilisateur a pu changer ou arrêter le planning pendant l'essai : son choix gagne.
   const current = await loadSchedule(host.storage);
   if (!current || current.guildId !== schedule.guildId || current.startedAt !== schedule.startedAt) return;
-  const { problem: _previous, ...rest } = current;
+  const { problem: _previous, missing: known = [], ...kept } = current;
+  const rest = { ...kept, ...(missing.length > 0 && { missing }) };
   if (outcome === 'queued') {
     await saveSchedule(host.storage, { ...rest, lastFiredAt: now, lastAttemptAt: now });
+    // Dit une fois par salon, pas à chaque passage.
+    if (missing.some((id) => !known.includes(id))) host.notify('channel-gone', { ...schedule, missing });
     return;
   }
   await saveSchedule(host.storage, { ...rest, lastAttemptAt: now, problem: outcome });
-  if (outcome === 'gone') await installAlarmFor(host.alarms, null);
+  if (isStopped({ problem: outcome })) await installAlarmFor(host.alarms, null);
   host.notify(outcome, schedule);
 }
 
@@ -67,20 +79,8 @@ export async function syncSchedule(host: Pick<ScheduleHost, 'storage' | 'alarms'
 }
 
 /** Réponse de `scheduled-export-fire` → issue. Un texte inconnu (moteur injoignable) devient `error`. */
-export function toOutcome(result: { ok: boolean; error?: string | undefined }): FireOutcome {
-  if (result.ok) return 'queued';
+export function toResult(result: { ok: boolean; error?: string; missing?: string[] }): FireResult {
+  if (result.ok) return { outcome: 'queued', missing: result.missing ?? [] };
   const known: readonly string[] = ['no-tab', ...SCHEDULE_PROBLEMS];
-  return known.includes(result.error ?? '') ? (result.error as FireOutcome) : 'error';
-}
-
-/** Titre et texte de la notification. */
-export function scheduleNotice(outcome: Exclude<FireOutcome, 'queued'>, guild: string): [title: string, body: string] {
-  switch (outcome) {
-    case 'no-tab': return ['Sauvegarde en attente', `${guild} : ouvre Discord pour la lancer.`];
-    case 'gone': return ['Sauvegarde arrêtée', `Vespry n’a plus accès à ${guild} : serveur supprimé, ou tu n’en fais plus partie.`];
-    case 'signed-out': return ['Sauvegarde impossible', `${guild} : reconnecte-toi à Discord.`];
-    case 'refused': return ['Sauvegarde reportée', `${guild} : Discord a refusé. Prochain essai à la prochaine échéance.`];
-    case 'unfinished': return ['Sauvegarde déjà en cours', `${guild} : la précédente n’est pas terminée.`];
-    case 'error': return ['Sauvegarde impossible', `${guild} : nouvel essai à la prochaine échéance.`];
-  }
+  return { outcome: known.includes(result.error ?? '') ? (result.error as FireOutcome) : 'error' };
 }

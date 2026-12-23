@@ -33,9 +33,12 @@ import {
   onlyBookkeepingChanged,
 } from '../engine/scheduler';
 import {
-  runDueSchedule, scheduleNotice, syncSchedule, toOutcome,
+  runDueSchedule, syncSchedule, toResult,
   type ScheduleHost, type ScheduleTrigger,
 } from '../engine/schedule-host';
+import { scheduleNotice } from '../ui/schedule-text';
+import { backupZipName } from '../ui/zip-filename';
+import { t } from '../ui/i18n';
 
 installGlobalHandlers('service-worker');
 
@@ -81,10 +84,10 @@ chrome.runtime.onInstalled.addListener(() => {
 const scheduleHost: ScheduleHost = {
   storage: chrome.storage.local,
   alarms: chrome.alarms,
-  fire: async (s) => toOutcome(await forwardCommand({
-    cmd: 'scheduled-export-fire', guildId: s.guildId, guildName: s.guildName,
+  fire: async (schedule) => toResult(await forwardCommand({
+    cmd: 'scheduled-export-fire', schedule, saveAs: await backupZipName(chrome.storage.local, schedule.guildName),
   })),
-  notify: (outcome, s) => notify(...scheduleNotice(outcome, s.guildName)),
+  notify: (news, s) => notify(...scheduleNotice(news, s)),
 };
 
 /** Repose l'alarme, puis rattrape au besoin une échéance manquée. */
@@ -205,11 +208,11 @@ function checkTransitions(state: VespryState): void {
       lastStatus.set(item.runId, item.status);
       if (prev === undefined) continue; // première observation, pas de notif
       if (item.status === 'completed' || item.status === 'partial') {
-        notify('Export terminé', `${item.guildName} — ${item.messages} messages prêts.`);
+        notify(t('notif.done'), `${item.guildName} · ${t('backup.count', { n: item.messages })}`);
       } else if (item.status === 'paused') {
-        notify('Export en pause', `${item.guildName} — reconnecte-toi à Discord pour reprendre.`);
+        notify(t('notif.paused'), `${item.guildName} · ${t('notif.paused_body')}`);
       } else if (item.status === 'failed') {
-        notify('Export échoué', `${item.guildName} — voir les détails dans le panneau.`);
+        notify(t('notif.failed'), `${item.guildName} · ${t('notif.failed_body')}`);
       }
     }
   }

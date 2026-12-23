@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { runDueSchedule, syncSchedule, type FireOutcome } from './schedule-host';
+import { runDueSchedule, syncSchedule, type FireOutcome, type FireResult } from './schedule-host';
 import { SCHEDULE_STORAGE_KEY, type ScheduledExport } from './scheduler';
 
 const at = (day: number, h: number, m = 0): number => Date.UTC(2026, 11, day, h, m);
@@ -8,14 +8,14 @@ const base: ScheduledExport = { guildId: 'g', guildName: 'G', frequency: 'daily'
 function host(schedule: ScheduledExport, outcomes: FireOutcome[] = []) {
   const box: Record<string, unknown> = { [SCHEDULE_STORAGE_KEY]: schedule };
   const h = {
-    clock: at(1, 10), fired: 0, told: [] as string[], alarm: undefined as number | undefined,
+    clock: at(1, 10), fired: 0, missing: [] as string[], told: [] as string[], alarm: undefined as number | undefined,
     get saved() { return box[SCHEDULE_STORAGE_KEY] as ScheduledExport; },
     storage: {
       get: async () => ({ ...box }), set: async (v: Record<string, unknown>) => { Object.assign(box, v); },
       remove: async () => { delete box[SCHEDULE_STORAGE_KEY]; },
     },
     alarms: { create: (_: string, i: { when?: number }) => { h.alarm = i.when; }, clear: async () => { h.alarm = undefined; return true; } },
-    fire: async (): Promise<FireOutcome> => { h.fired += 1; return outcomes.shift() ?? 'queued'; },
+    fire: async (): Promise<FireResult> => { h.fired += 1; return { outcome: outcomes.shift() ?? 'queued', missing: h.missing }; },
     notify: (o: string) => { h.told.push(o); },
     now: () => h.clock,
   };
@@ -69,6 +69,23 @@ describe('sauvegarde planifiée', () => {
     expect(h.alarm).toBeUndefined();
     expect(h.saved.problem).toBe('gone');
   });
+  it('salon disparu : la sauvegarde continue, dit une seule fois, puis oublié s’il revient', async () => {
+    const h = host({ ...base, channels: [{ id: 'a', name: 'a' }, { id: 'b', name: 'b' }] });
+    h.missing = ['b'];
+    for (const day of [1, 2]) { h.clock = at(day, 20); await runDueSchedule(h, 'alarm'); }
+    expect(h.fired).toBe(2);
+    expect(h.told).toEqual(['channel-gone']);
+    expect(h.saved.missing).toEqual(['b']);
+    h.missing = [];
+    h.clock = at(3, 20);
+    await runDueSchedule(h, 'alarm');
+    expect(h.saved.missing).toBeUndefined();
+  });
+  it('tous les salons choisis ont disparu : arrêt', async () => {
+    const h = host(base, ['no-channels']);
+    for (const day of [1, 2, 3]) { h.clock = at(day, 20); await runDueSchedule(h, 'alarm'); }
+    expect(h.fired).toBe(1);
+  });
   it('Discord refuse : pas d’insistance à chaque onglet, nouvel essai le lendemain, puis tout est effacé', async () => {
     const h = host(base, ['refused']);
     h.clock = at(1, 20);
@@ -84,7 +101,7 @@ describe('sauvegarde planifiée', () => {
   it('planning arrêté ou changé pendant l’essai : le choix de l’utilisateur gagne', async () => {
     const h = host(base);
     h.clock = at(1, 20);
-    h.fire = async () => { await h.storage.remove(); return 'queued'; };
+    h.fire = async () => { await h.storage.remove(); return { outcome: 'queued' }; };
     await runDueSchedule(h, 'alarm');
     expect(h.saved).toBeUndefined();
   });

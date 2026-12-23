@@ -113,8 +113,9 @@ ready to hand to an AI agent or a notes app. Full format:
 <td width="50%" valign="top">
 
 ### 🗓️ Scheduled backups
-Recurring incremental backup of a server, daily or weekly. It runs as soon as
-a Discord tab is open and notifies you.
+Pick your channels, choose "Repeat automatically", daily or weekly. Vespry repeats
+that export with the same settings, takes only the new messages and saves the .zip
+in your downloads. It needs an open Discord tab, and waits for one if there is none.
 
 </td>
 </tr>

@@ -22,11 +22,18 @@
  * navigateur ni IndexedDB (logique pure + accès chrome.* mockable).
  */
 
+import type { ExportOptions } from './checkpoint-types';
+
 /** Clé du storage pour le planning unique actif. */
 export const SCHEDULE_STORAGE_KEY = 'vespry.scheduled';
 
 /** Nom de l'alarme `chrome.alarms` enregistrée par le service worker. */
 export const SCHEDULED_EXPORT_ALARM_NAME = 'vespry-scheduled-export';
+
+/** Ce qu'une sauvegarde reprend de l'export d'origine. Jamais le mot de passe : Vespry ne le garde pas. */
+export type BackupOptions = Pick<
+  ExportOptions, 'media' | 'formats' | 'includeThreads' | 'includeReactionUsers' | 'partitionSize' | 'zones' | 'zoneMode'
+>;
 
 /** Fréquence supportée. */
 export type ScheduleFrequency = 'daily' | 'weekly';
@@ -43,6 +50,12 @@ export type ScheduleFrequency = 'daily' | 'weekly';
 export interface ScheduledExport {
   guildId: string;
   guildName: string;
+  /** Salons choisis, avec leur nom d'alors (pour les nommer s'ils disparaissent). Absent = tous, nouveaux compris. */
+  channels?: { id: string; name: string }[];
+  /** Réglages repris de l'export. Absent sur les plannings d'avant : HTML, tous les médias, sans les fils. */
+  options?: BackupOptions;
+  /** Salons choisis que Discord ne montre plus, au dernier passage. */
+  missing?: string[];
   frequency: ScheduleFrequency;
   /** Heure UTC, 0..23. */
   hourUtc: number;
@@ -64,27 +77,40 @@ export interface ScheduledExport {
 
 /**
  * - `gone`       : serveur supprimé, quitté ou interdit. Plus aucun essai : seul l'utilisateur peut choisir la suite.
+ * - `no-channels`: tous les salons choisis ont disparu. Même arrêt.
  * - `signed-out` : Discord n'est plus connecté.
  * - `refused`    : Discord a dit non (vérification, protection, débit). Ne jamais insister.
  * - `unfinished` : la sauvegarde précédente n'est pas terminée ; en ajouter une autre ferait des doublons.
  * - `error`      : le reste (réseau, moteur).
  */
-export const SCHEDULE_PROBLEMS = ['gone', 'signed-out', 'refused', 'unfinished', 'error'] as const;
+export const SCHEDULE_PROBLEMS = ['gone', 'no-channels', 'signed-out', 'refused', 'unfinished', 'error'] as const;
 export type ScheduleProblem = (typeof SCHEDULE_PROBLEMS)[number];
 
-/** Champs écrits par Vespry lui-même : les changer ne change pas le calendrier. */
-const BOOKKEEPING = new Set(['lastFiredAt', 'lastAttemptAt', 'problem', 'startedAt']);
+/** Problème sans retour : plus aucun essai, seul l'utilisateur peut choisir la suite. */
+export const isStopped = (s: { problem?: unknown }): boolean => s.problem === 'gone' || s.problem === 'no-channels';
+
+/** Champs qui ne touchent pas au calendrier : inutile de reposer l'alarme. */
+const BOOKKEEPING = new Set(['lastFiredAt', 'lastAttemptAt', 'problem', 'startedAt', 'missing', 'channels', 'options']);
 
 /** Vrai si seul le suivi a bougé : inutile de reposer l'alarme. */
 export function onlyBookkeepingChanged(before: unknown, after: unknown): boolean {
   if (!before || !after) return false;
   const a = before as Record<string, unknown>;
   const b = after as Record<string, unknown>;
-  if (a.problem === 'gone' && b.problem !== 'gone') return false; // planning remis en route
+  if (isStopped(a) !== isStopped(b)) return false; // planning remis en route
   // `startedAt` posé la première fois = suivi ; changé ensuite = l'utilisateur a enregistré de nouveau.
   if (a.startedAt !== undefined && a.startedAt !== b.startedAt) return false;
   return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => BOOKKEEPING.has(k) || a[k] === b[k]);
 }
+
+const isChannelRef = (c: unknown): boolean => {
+  const o = c as Record<string, unknown> | null;
+  return typeof o?.id === 'string' && typeof o.name === 'string';
+};
+const isBackupOptions = (v: unknown): boolean => {
+  const o = v as Record<string, unknown> | null;
+  return Array.isArray(o?.formats) && Array.isArray(o.zones) && typeof o.media === 'object' && o.media !== null;
+};
 
 /** Valide la forme d'un payload lu depuis storage (corruption-safe). */
 export function isScheduledExport(v: unknown): v is ScheduledExport {
@@ -103,6 +129,9 @@ export function isScheduledExport(v: unknown): v is ScheduledExport {
     && o.hourUtc >= 0
     && o.hourUtc <= 23
     && lastOk
+    && (o.channels === undefined || (Array.isArray(o.channels) && o.channels.length > 0 && o.channels.every(isChannelRef)))
+    && (o.options === undefined || isBackupOptions(o.options))
+    && (o.missing === undefined || Array.isArray(o.missing))
     && [o.startedAt, o.lastAttemptAt].every((n) => n === undefined || typeof n === 'number')
     && (o.problem === undefined || (SCHEDULE_PROBLEMS as readonly unknown[]).includes(o.problem))
   );
@@ -179,7 +208,7 @@ export function computeNextFireTime(schedule: ScheduledExport, now: number): num
 
 /** Une échéance est passée sans que rien ne soit parti (ordinateur éteint, Discord fermé). */
 export function isDue(schedule: ScheduledExport, now: number): boolean {
-  if (schedule.problem === 'gone') return false;
+  if (isStopped(schedule)) return false;
   const last = computeNextFireTime(schedule, now) - periodOf(schedule);
   if (last < firstFireTime(schedule, now)) return false;
   return last > Math.max(schedule.lastFiredAt ?? 0, schedule.lastAttemptAt ?? 0);
@@ -203,7 +232,7 @@ export async function installAlarmFor(
   // sur les implémentations qui auraient conservé un periodInMinutes
   // résiduel.
   await alarms.clear(SCHEDULED_EXPORT_ALARM_NAME);
-  if (schedule === null || schedule.problem === 'gone') return;
+  if (schedule === null || isStopped(schedule)) return;
 
   const when = computeNextFireTime(schedule, now);
   const periodInMinutes = schedule.frequency === 'weekly'

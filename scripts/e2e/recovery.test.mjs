@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { channel, eventually, guild, openFixture, prepare, start } from './browser.mjs';
+import { readFile } from 'node:fs/promises';
+import { basename } from 'node:path';
+import { channel, eventually, guild, movingWorld, openFixture, prepare, start } from './browser.mjs';
 import { formattedFiles, inspectMessages, inspectZip } from './archive.mjs';
 
 const messagesPath = `/channels/${channel.id}/messages?`;
@@ -58,33 +60,96 @@ for (const [status, response, visible, downloads] of [
   });
 }
 
-test('sauvegarde planifiée, retrouvée après réouverture et exécutée par Chromium', { timeout: 48_000 }, async (t) => {
-  const fixture = await openFixture(t);
-  const page = await fixture.open();
-  await page.getByRole('button', { name: 'Automatic backup' }).click();
-  await page.getByRole('radio', { name: 'Daily' }).click();
-  const server = page.locator('select').filter({ has: page.getByRole('option', { name: 'Choose a server…' }) });
-  await server.selectOption(guild.id);
-  await page.getByRole('button', { name: 'Turn on the backup' }).click();
-  await page.getByRole('status').getByText(/Backup on/).waitFor();
-  await page.close();
-  const reopened = await fixture.open();
-  await reopened.getByRole('button', { name: 'Automatic backup' }).click();
-  await reopened.getByRole('status').getByText(/Backup on/).waitFor();
+test('sauvegarde automatique : premier export, suite sans doublon, salon puis serveur supprimés', { timeout: 58_000 }, async (t) => {
+  const kept = channel;
+  const other = { id: '1100000000000000011', type: 0, name: 'atelier', guild_id: guild.id };
+  const ignored = { id: '1100000000000000012', type: 0, name: 'hors-sujet', guild_id: guild.id };
+  const world = movingWorld();
+  world.channels = [kept, other, ignored];
+  const fixture = await openFixture(t, { world });
+  const read = (key) => fixture.sw.evaluate(async (k) => (await chrome.storage.local.get(k))[k], key);
+  const schedule = () => read('vespry.scheduled');
+  const zips = async () => (await fixture.sw.evaluate(() => chrome.downloads.search({})))
+    .filter((d) => d.state === 'complete').sort((a, b) => a.id - b.id);
+  const messagesOf = async (item) => {
+    const files = await inspectZip({ item, filename: basename(item.filename), bytes: await readFile(item.filename) });
+    return Object.fromEntries([...files].filter(([name]) => name.startsWith('json/')).map(([, bytes]) => {
+      const data = JSON.parse(Buffer.from(bytes).toString('utf8'));
+      return [data.channel.id, data.messages.map((m) => m.content)];
+    }));
+  };
+  // Deux jours passent : l'échéance est dépassée et le vrai réveil de Chrome sonne.
   const alarmName = 'vespry-scheduled-export';
-  const alarm = await eventually(() => fixture.sw.evaluate((name) => chrome.alarms.get(name), alarmName), 'alarme enregistrée');
-  assert.ok(alarm.scheduledTime > Date.now());
-  // Avance uniquement l'échéance du vrai réveil Chrome, sans appeler le
-  // gestionnaire ni écrire dans la configuration enregistrée par l'interface.
-  await fixture.sw.evaluate((name) => chrome.alarms.create(name, { when: Date.now() + 200 }), alarmName);
-  const saved = await fixture.download(reopened.locator('.v-task').first());
-  const files = await inspectZip(saved);
-  assert.match(formattedFiles(files, ['html'], 1)('html')[0], /Message 1/);
-  const last = await eventually(async () => {
-    const result = await fixture.sw.evaluate(() => chrome.storage.local.get('vespry.scheduled'));
-    return result['vespry.scheduled']?.lastFiredAt;
-  }, 'trace du déclenchement dans la planification');
-  assert.ok(Number.isFinite(last));
+  const twoDaysLater = () => fixture.sw.evaluate(async (name) => {
+    const { 'vespry.scheduled': s } = await chrome.storage.local.get('vespry.scheduled');
+    const back = 2 * 86_400_000;
+    await chrome.storage.local.set({ 'vespry.scheduled': {
+      ...s, startedAt: s.startedAt - back, lastFiredAt: s.lastFiredAt - back, lastAttemptAt: undefined,
+    } });
+    // Changer la date fait reposer l'alarme par Vespry : la laisser faire avant de l'avancer.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await chrome.alarms.create(name, { when: Date.now() + 200 });
+  }, alarmName);
+
+  const page = await fixture.open();
+  await prepare(page, { wanted: ['json'] });
+  await page.locator('.v-crow').filter({ hasText: other.name }).locator('.v-cbx').click();
+  await page.getByRole('radio', { name: 'Daily' }).click();
+  await page.getByRole('button', { name: 'Launch and schedule' }).click();
+  // Le premier .zip s'enregistre sans clic, avec la date dans son nom.
+  const [first] = await eventually(async () => { const z = await zips(); return z.length === 1 && z; }, 'premier .zip enregistré seul');
+  assert.match(basename(first.filename), /-\d{4}-\d\d-\d\d\.zip$/);
+  const start = await messagesOf(first);
+  assert.deepEqual(Object.keys(start).sort(), [kept.id, other.id].sort());
+  assert.equal(start[kept.id].length, 4);
+  const saved = await schedule();
+  assert.deepEqual(saved.channels.map((c) => c.id).sort(), [kept.id, other.id].sort());
+  assert.deepEqual(saved.options.formats, ['json']);
+  assert.equal(saved.options.includeThreads, false);
+  assert.ok(await fixture.sw.evaluate((name) => chrome.alarms.get(name), alarmName), 'alarme posée');
+
+  // « Changer » rouvre l'export réglé comme la sauvegarde.
+  await page.getByRole('button', { name: 'Automatic backup' }).click();
+  await page.getByRole('button', { name: 'Change', exact: true }).click();
+  await page.getByText('2/3', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('radio', { name: 'Daily' }).getAttribute('aria-checked'), 'true');
+  assert.match(await page.getByText('JSON', { exact: true }).and(page.locator('.v-mchip')).getAttribute('class'), /\bon\b/);
+
+  // Passage suivant : seulement le nouveau message, seulement les salons choisis.
+  world.post(kept.id, 'nouveau un');
+  world.post(ignored.id, 'jamais choisi');
+  await twoDaysLater();
+  const second = (await eventually(async () => { const z = await zips(); return z.length === 2 && z; }, 'deuxième .zip'))[1];
+  const next = await messagesOf(second);
+  assert.deepEqual(next[kept.id], ['nouveau un']);
+  assert.deepEqual(next[other.id] ?? [], []);
+  assert.equal(next[ignored.id], undefined);
+
+  // Un salon choisi disparaît : l'autre est sauvegardé quand même, et la page le dit.
+  world.channels = [kept, ignored];
+  world.post(kept.id, 'nouveau deux');
+  await twoDaysLater();
+  const third = (await eventually(async () => { const z = await zips(); return z.length === 3 && z; }, 'troisième .zip'))[2];
+  assert.deepEqual(await messagesOf(third), { [kept.id]: ['nouveau deux'] });
+  await page.getByRole('button', { name: 'Automatic backup' }).click();
+  await page.getByRole('status').getByText(/no longer visible to you: #atelier/).waitFor();
+  await page.getByRole('button', { name: 'Remove', exact: true }).click();
+  await eventually(async () => (await schedule()).channels.length === 1, 'salon retiré');
+
+  // Rien de neuf : aucun fichier vide.
+  await twoDaysLater();
+  await eventually(async () => (await schedule()).lastFiredAt > Date.now() - 60_000, 'passage sans nouveauté');
+  await new Promise((resolve) => setTimeout(resolve, 2500));
+  assert.equal((await zips()).length, 3);
+
+  // Le serveur disparaît : la sauvegarde s'arrête et l'alarme aussi.
+  world.gone = true;
+  await twoDaysLater();
+  await eventually(async () => (await schedule()).problem === 'gone', 'serveur disparu noté');
+  await page.getByRole('status').getByText(/Backup stopped/).waitFor();
+  assert.equal(await fixture.sw.evaluate(async (name) => await chrome.alarms.get(name) ?? null, alarmName), null);
+  await page.getByRole('button', { name: 'Got it' }).click();
+  await page.getByRole('button', { name: 'Choose my channels' }).waitFor();
 });
 
 test('CDN continu au-delà de 30 secondes et flux bloqué après le premier octet',

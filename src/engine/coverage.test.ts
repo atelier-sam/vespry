@@ -40,6 +40,12 @@ describe('coveredUntil', () => {
     expect(got([at(100, [['a']], { since: 50 }), at(200, [['b']], { filtered: true }), at(300, [['c']], { status: 'paused' })]))
       .toEqual({});
   });
+  it('même filtre : la suite continue ; premier export d’une sauvegarde : compte tel quel', () => {
+    const pinned = { zones: [{ kind: 'pinned' as const }], zoneMode: 'any' as const };
+    expect(Object.fromEntries(coveredUntil([at(100, [['a']], { filtered: true })], 'all', pinned))).toEqual({ a: 100 });
+    expect(got([at(100, [['a']], { filtered: true, since: 50, baseline: true, origin: 'schedule' })], 'backup')).toEqual({ a: 100 });
+    expect(got([at(100, [['a']], { filtered: true, baseline: true, origin: 'schedule' })], 'all')).toEqual({});
+  });
   it('la suite des sauvegardes ignore les exports faits à la main', () => {
     const h = [at(100, [['a']], { origin: 'schedule' }), at(200, [['a']], { origin: 'user' })];
     expect(got(h, 'backup')).toEqual({ a: 100 });

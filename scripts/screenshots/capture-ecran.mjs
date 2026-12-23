@@ -53,6 +53,24 @@ async function state(name, [width, height], act, scene = '', lang = locale) {
   await ctx.close();
 }
 const open = async (p) => { await p.locator('.v-crow').nth(1).click(); await p.waitForSelector('.v-msg'); await p.locator('.v-crow .v-cbx').nth(1).click(); };
+// « Refaire automatiquement » choisi, puis la page de sauvegarde dans chacun de ses états.
+const program = async (p) => { await open(p); await p.locator('.v-crow .v-cbx').nth(2).click(); await p.locator('.v-again [role=radio]').nth(1).click(); };
+const backup = async (p, { missing = 0, problem, late }) => {
+  await program(p);
+  await p.locator('.v-tuto-launch').click();
+  await p.waitForTimeout(300);
+  await p.evaluate(async ([n, issue, overdue]) => {
+    const s = (await chrome.storage.local.get('vespry.scheduled'))['vespry.scheduled'];
+    const back = overdue ? 26 * 3_600_000 : 5 * 3_600_000;
+    await chrome.storage.local.set({ 'vespry.scheduled': {
+      ...s, startedAt: Date.now() - back, lastFiredAt: Date.now() - back,
+      ...(overdue && { startedAt: Date.now() - back - 3_600_000 }),
+      ...(n && { missing: s.channels.slice(-n).map((c) => c.id) }), ...(issue && { problem: issue, lastAttemptAt: Date.now() }),
+    } });
+  }, [missing, problem, late]);
+  await p.locator('.v-tabs button').nth(1).click();
+  await p.waitForSelector('.v-backup-on');
+};
 const states = [
   () => state('salon-1440', [1440, 900], open),
   () => state('salon-1280', [1280, 720], open),
@@ -79,10 +97,20 @@ const states = [
   () => state('groupes-1440', [1440, 1000], async (p) => { await open(p); for (const g of ['filters', 'file']) await p.locator(`.v-group[data-group=${g}] > summary`).click(); }),
   () => state('aide-clair-1440', [1440, 900], async (p) => { await open(p); for (let i = 0; i < 1; i += 1) await p.locator('.v-theme-btn').click(); await p.locator('.v-side .v-help-tip-btn').first().hover(); }),
   () => state('encours-1440', [1440, 900], open, '&scene=encours'),
-  () => state('sauvegarde-active-1440', [1440, 900], async (p) => { await p.locator('.v-tabs button').nth(1).click(); await p.locator('.v-backup select').first().selectOption({ index: 1 }); await p.locator('.v-backup-save').click(); await p.waitForSelector('.v-backup-on'); }),
+  () => state('programmer-1440', [1440, 900], async (p) => { await program(p); }),
+  () => state('programmer-allemand-1280', [1280, 720], program, '', 'de-DE'),
+  () => state('sauvegarde-active-1440', [1440, 900], (p) => backup(p, {})),
+  () => state('sauvegarde-salon-1440', [1440, 900], (p) => backup(p, { missing: 1 })),
+  () => state('sauvegarde-serveur-1440', [1440, 900], (p) => backup(p, { problem: 'gone' })),
+  () => state('sauvegarde-attente-1440', [1440, 900], (p) => backup(p, { late: true })),
+  () => state('sauvegarde-refus-allemand-1280', [1280, 720], (p) => backup(p, { problem: 'refused', missing: 1 }), '', 'de-DE'),
+  () => state('sauvegarde-clair-1440', [1440, 900], async (p) => { await p.locator('.v-theme-btn').click(); await backup(p, { missing: 1 }); }),
   () => state('allemand-1280', [1280, 720], open, '', 'de-DE'),
   () => state('sauvegarde-1440', [1440, 900], async (p) => { await p.locator('.v-tabs button').nth(1).click(); }),
 ];
+// 3e argument : ne garder que certains états, par leur nom (ex. « sauvegarde|programmer »).
+const only = process.argv[4] && new RegExp(process.argv[4]);
+if (only) states.splice(0, states.length, ...states.filter((s) => only.test(String(s))));
 const next = async () => { for (let job = states.shift(); job; job = states.shift()) await job(); };
 await Promise.all([next(), next(), next()]);
 await browser.close();

@@ -8,7 +8,7 @@
  * réparent ainsi au passage suivant.
  */
 import type { CheckpointStore } from './checkpoint-store';
-import type { ChannelProgress, ExportRun } from './checkpoint-types';
+import type { ChannelProgress, ExportOptions, ExportRun } from './checkpoint-types';
 import type { Snowflake } from './types';
 
 /**
@@ -17,15 +17,24 @@ import type { Snowflake } from './types';
  */
 export type CoverageScope = 'all' | 'backup';
 
+type Filter = Pick<ExportOptions, 'zones' | 'zoneMode'>;
+const NO_FILTER: Filter = { zones: [], zoneMode: 'any' };
+const sameFilter = (a: Filter, b: Filter): boolean =>
+  JSON.stringify([a.zones, a.zoneMode]) === JSON.stringify([b.zones, b.zoneMode]);
+
 export function coveredUntil(
   history: { run: ExportRun; channels: ChannelProgress[] }[],
   scope: CoverageScope,
+  filter: Filter = NO_FILTER,
 ): Map<Snowflake, number> {
   const covered = new Map<Snowflake, number>();
+  // Point de départ choisi pour la sauvegarde, et pour elle seule : un export manuel doit pouvoir prendre le reste.
+  const isBase = (run: ExportRun): boolean => scope === 'backup' && run.baseline === true;
   const usable = history
     .filter(({ run }) =>
       (run.status === 'completed' || run.status === 'partial')
-      && run.options.zones.length === 0 // un export filtré n'a pas tout pris
+      // Un export filtré n'a pas tout pris : il ne compte que pour une suite qui a le même filtre.
+      && (isBase(run) || run.options.zones.length === 0 || sameFilter(run.options, filter))
       && (scope === 'all' || run.origin !== 'user'))
     .sort((a, b) => a.run.createdAt - b.run.createdAt);
   for (const { run, channels } of usable) {
@@ -33,7 +42,7 @@ export function coveredUntil(
       if (ch.status !== 'done') continue;
       const from = ch.sinceMs ?? run.options.sinceMs;
       const known = covered.get(ch.channelId);
-      if (from !== undefined && (known === undefined || known < from)) continue;
+      if (!isBase(run) && from !== undefined && (known === undefined || known < from)) continue;
       covered.set(ch.channelId, run.createdAt);
     }
   }
@@ -41,11 +50,12 @@ export function coveredUntil(
 }
 
 export async function loadCoverage(
-  store: CheckpointStore, guildId: Snowflake, scope: CoverageScope,
+  store: CheckpointStore, guildId: Snowflake, scope: CoverageScope, filter?: Filter,
 ): Promise<Map<Snowflake, number>> {
   const runs = (await store.listRuns()).filter((r) => r.guildId === guildId);
   return coveredUntil(
     await Promise.all(runs.map(async (run) => ({ run, channels: await store.getChannels(run.id) }))),
     scope,
+    filter,
   );
 }

@@ -66,7 +66,7 @@ export const STRINGS: Record<Lang, Strings> = {
       password: 'AES-256',
       days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
     },
-    end: { badges: 'Free · Open source · No account', stores: 'For Chrome and Firefox' },
+    end: { badges: 'Free · Open source · No account', stores: 'For Chrome, Firefox and Edge' },
     num: (n) => nf('en').format(n),
   },
   fr: {
@@ -105,7 +105,7 @@ export const STRINGS: Record<Lang, Strings> = {
       password: 'AES-256',
       days: ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'],
     },
-    end: { badges: 'Gratuit · Libre · Sans compte', stores: 'Pour Chrome et Firefox' },
+    end: { badges: 'Gratuit · Libre · Sans compte', stores: 'Pour Chrome, Firefox et Edge' },
     num: (n) => nf('fr').format(n),
   },
 };

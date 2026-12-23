@@ -10,7 +10,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright';
 import { cdnHosts, channel, discord, discordApi, discordPage, dm, eventually, formats, group, png, token } from './fixture.mjs';
 
-export { channel, content, dm, eventually, formats, group, guild, thread, user } from './fixture.mjs';
+export { movingWorld, channel, content, dm, eventually, formats, group, guild, thread, user } from './fixture.mjs';
 
 async function serveCdn(dir, handle) {
   const keyPath = join(dir, 'cdn.key');
@@ -69,7 +69,7 @@ async function makeListener(dir, mode) {
 }
 
 export async function openFixture(t, {
-  size = 4, video = false, extraMedia = 0, extraChannels = [], listener, cdnDelay = 0, beforeMessages, cdnResponse,
+  size = 4, video = false, extraMedia = 0, extraChannels = [], listener, cdnDelay = 0, beforeMessages, cdnResponse, world,
 } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'vespry-e2e-'));
   const downloads = join(dir, 'downloads');
@@ -126,7 +126,7 @@ export async function openFixture(t, {
       '--no-proxy-server',
     ],
   });
-  const handle = discordApi({ size, video, extraMedia, extraChannels, beforeMessages, api, unexpected });
+  const handle = discordApi({ size, video, extraMedia, extraChannels, beforeMessages, world, api, unexpected });
   await ctx.route('**/*', async (route) => {
     const req = route.request();
     const url = new URL(req.url());

@@ -16,7 +16,6 @@ import {
   type StateBroadcast,
   type VespryCommand,
 } from '../messaging';
-import { SCHEDULE_NO_TAB } from '../engine/scheduled-pending';
 
 installGlobalHandlers('offscreen');
 
@@ -61,6 +60,7 @@ async function handle(command: VespryCommand): Promise<CommandResponse> {
       // Phase 4 — propagation du mot de passe AES (jamais persisté côté UI ;
       // copié dans ExportRun.options le temps du run uniquement).
       if (command.zipPassword) extras.zipPassword = command.zipPassword;
+      if (command.backup) extras.backup = command.backup;
       await controller.enqueue(command.guild, command.channels, command.media, extras);
       return { ok: true, state: controller.toState() };
     }
@@ -96,12 +96,9 @@ async function handle(command: VespryCommand): Promise<CommandResponse> {
       // Réveil par `chrome.alarms`. Sans onglet Discord ouvert, rien ne part :
       // l'hôte met le planifié en attente et le relance à l'ouverture d'un
       // onglet (`discord-tab-ready`). Les requêtes ne partent QUE de la page.
-      const outcome = await controller.fireScheduledExport(command.guildId, command.guildName);
-      if (outcome === 'queued') return { ok: true, state: controller.toState() };
-      return {
-        ok: false,
-        error: outcome === 'no-tab' ? SCHEDULE_NO_TAB : 'aucun salon accessible — Discord déconnecté ?',
-      };
+      const { outcome, missing = [] } = await controller.fireScheduledExport(command.schedule, command.saveAs);
+      if (outcome === 'queued') return { ok: true, missing, state: controller.toState() };
+      return { ok: false, error: outcome };
     }
     case 'purge': {
       // Phase 2 — suppression de messages. Le moteur de purge tourne ICI

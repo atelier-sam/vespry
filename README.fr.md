@@ -118,8 +118,10 @@ Format complet : [docs/SCHEMA.md](docs/SCHEMA.md).
 <td width="50%" valign="top">
 
 ### 🗓️ Planifiable
-Backup incrémental récurrent d'un serveur, quotidien ou hebdomadaire. Il part
-dès qu'un onglet Discord est ouvert et te notifie.
+Coche tes salons, choisis « Refaire automatiquement », par jour ou par semaine. Vespry
+refait cet export avec les mêmes réglages, ne prend que les nouveaux messages et
+enregistre le .zip dans tes téléchargements. Il lui faut un onglet Discord ouvert, et il
+attend s'il n'y en a pas.
 
 </td>
 </tr>

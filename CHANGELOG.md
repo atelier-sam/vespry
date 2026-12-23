@@ -3,6 +3,26 @@
 Versionnage sémantique (semver). La version affichée dans le header de
 l'overlay et le popup vient de `package.json`.
 
+## [1.4.0] — 2026-12-23 — la sauvegarde automatique reprend ton export
+
+### Ajouté
+- **« Refaire automatiquement »** au-dessus du bouton Lancer : l'export choisi devient la
+  sauvegarde, avec les mêmes salons, filtres, médias et formats. Avant, elle prenait tous
+  les salons du serveur, en HTML, quoi qu'on ait choisi.
+- Le .zip d'une sauvegarde s'enregistre seul, avec sa date. Rien de neuf : pas de fichier.
+- Un salon supprimé est signalé et les autres continuent. Un serveur supprimé arrête la
+  sauvegarde. Déconnexion et refus de Discord sont dits, puis réessayés à l'échéance suivante.
+
+### Corrigé
+- Une sauvegarde hebdomadaire pouvait être repoussée à chaque redémarrage du navigateur.
+- La suite reprenait à la date du dernier export, même inachevé ou filtré : des messages
+  pouvaient manquer. Elle se calcule maintenant salon par salon.
+- Les notifications étaient en français dans toutes les langues.
+
+### Tests
+- Le premier export, la suite, un salon puis un serveur supprimés, dans de vrais Chromium
+  et Firefox.
+
 ## [1.3.1] — 2026-12-21 — Firefox
 
 ### Corrigé

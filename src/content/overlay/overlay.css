@@ -1274,11 +1274,38 @@
   margin-bottom: 28px; padding: 16px 18px; border-radius: 8px;
   background: color-mix(in srgb, var(--green) 14%, transparent); border: 1px solid var(--green);
 }
+.v-backup-on.is-warn { background: color-mix(in srgb, var(--amber) 14%, transparent); border-color: var(--amber); }
+.v-backup-on.is-stop { background: color-mix(in srgb, var(--red) 14%, transparent); border-color: var(--red); }
+.v-backup-on { flex-wrap: wrap; }
+.v-backup-on > div:first-child { flex: 1 1 340px; }
 .v-backup-on div { display: grid; gap: 3px; min-width: 0; }
+.v-backup-on .v-backup-acts { display: flex; flex-wrap: wrap; gap: 10px; }
 .v-backup-on strong { font-size: 16px; }
-.v-backup-on span { display: block; font-size: 15px; color: var(--muted); }
+.v-backup-on span { display: block; font-size: 15px; line-height: 1.45; color: color-mix(in srgb, var(--text) 82%, transparent); text-wrap: pretty; }
 .v-backup-on span::first-letter { text-transform: uppercase; }
-.v-backup-on .v-btn { flex: none; color: var(--text); border: 1px solid currentColor; }
+.v-backup .v-btn--ghost { flex: none; color: var(--text) !important; border-color: color-mix(in srgb, var(--text) 45%, transparent) !important; }
+.v-backup-how { margin: 0 0 24px; font-size: 16px; line-height: 1.5; max-width: 58ch; text-wrap: pretty; }
+.v-backup-row.v-backup-row--act { grid-template-columns: 180px minmax(0, 1fr) auto; }
+.v-backup-chs { display: flex; flex-wrap: wrap; gap: 6px; max-height: 148px; overflow-y: auto; }
+.v-backup-chs i {
+  padding: 5px 10px; border-radius: 6px; background: var(--bg3); border: 1px solid var(--border);
+  font: 500 15px var(--font); overflow-wrap: anywhere;
+}
+.v-backup-chs i.gone { color: var(--muted); text-decoration: line-through; border-style: dashed; background: none; }
+/* « Refaire automatiquement », au-dessus du bouton Lancer */
+.v-again { display: grid; gap: 8px; margin: 0 0 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.v-again > span { font: 600 15px var(--font); }
+.v-again .v-seg button { padding: 8px 6px; font-size: 14px; }
+.v-again-hour { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; }
+.v-again-hour .v-input { width: 116px; padding: 8px 10px; font-size: 15px; }
+.v-again-hint { margin: 0; font-size: 14px; line-height: 1.4; color: var(--muted); text-wrap: pretty; }
+/* Écran bas : les réglages au-dessus gardent la place, le résumé cède la sienne. */
+@media (max-height: 800px) {
+  .v-side-foot:has(.v-again) { padding-block: 10px; }
+  .v-side-foot:has(.v-again-hour) .v-launch-sum { display: none; }
+  .v-again { gap: 6px; margin-bottom: 10px; padding-top: 0; border-top: 0; }
+  .v-again .v-seg button, .v-again-hour .v-input { padding-block: 5px; }
+}
 .v-backup-row {
   display: grid; grid-template-columns: 180px minmax(0, 1fr); align-items: center; gap: 16px;
   padding: 14px 0; border-top: 1px solid var(--border); font-size: 16px;

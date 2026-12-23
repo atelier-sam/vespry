@@ -6,7 +6,7 @@
  * Toutes les chaînes passent par i18n (`t`).
  */
 import { type ComponentChildren, type JSX } from 'preact';
-import {
+import { useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -55,7 +55,8 @@ import {
 import { snapshotsOf } from '../../engine/message-parts';
 import type { EnqueueExtras, QueueItemView } from '../../messaging';
 import type { RemoteController } from '../../ui/remote-controller';
-import { BackupView } from './BackupView';
+import { BackupView, HourSelect, Segmented, defaultHourUtc, useSchedule } from './BackupView';
+import { saveSchedule, type ScheduleFrequency, type ScheduledExport } from '../../engine/scheduler';
 import { SettingsGroup } from './SettingsGroup';
 import { useWindowSize } from './window-size';
 import { PurgeModal } from './PurgeModal';
@@ -67,6 +68,7 @@ import { HelpTip } from '../../ui/HelpTip';
 import { formatRelativePast } from '../../ui/relative-time';
 import {
   DEFAULT_ZIP_TEMPLATE,
+  backupZipName,
   loadZipTemplate,
   renderZipFilename,
 } from '../../ui/zip-filename';
@@ -327,6 +329,11 @@ export function Overlay({
   useEffect(() => {
     void isSchemaReportEnabled().then(setSchemaOptIn);
   }, []);
+  /** « Refaire automatiquement » : cet export devient la sauvegarde. */
+  const [repeat, setRepeat] = useState<'no' | ScheduleFrequency>('no');
+  const [repeatHour, setRepeatHour] = useState(defaultHourUtc);
+  const schedule = useSchedule();
+  const listRuns = useCallback(() => controller.listRuns(), [controller]);
   /** Découpage des gros salons : messages/fichier (0 = pas de découpage). */
   const [partitionSize, setPartitionSize] = useState(0);
   /**
@@ -486,7 +493,8 @@ export function Overlay({
   // celle du serveur affiché (cf. launch-guards, essai réel du 06/11/2026).
   const channelLoads = useRef(createLatestGate()).current;
 
-  function selectGuild(guild: RawGuild): void {
+  /** `preselect` : salons à cocher dès que la liste est là (`all` = tous). */
+  function selectGuild(guild: RawGuild, preselect: string[] | 'all' = []): void {
     setActiveGuild(guild);
     setChannels([]);
     setSelected(new Set());
@@ -498,6 +506,65 @@ export function Overlay({
       if (!channelLoads.isCurrent(token)) return;
       setChannels(ch);
       setLoadingChannels(false);
+      if (preselect.length === 0) return;
+      const visible = groupChannels(ch, guild.id === DM_ZONE).flatMap((g) => g.channels.map((c) => c.id));
+      setSelected(new Set(preselect === 'all' ? visible : visible.filter((id) => preselect.includes(id))));
+    });
+  }
+
+  /** « Changer » : l'écran d'export, réglé comme la sauvegarde en cours. */
+  function editBackup(s: ScheduledExport): void {
+    const guild = s.guildId === DM_ZONE
+      ? { id: DM_ZONE, name: t('overlay.dms') }
+      : controller.guilds.find((g) => g.id === s.guildId);
+    setView('export');
+    if (!guild) return;
+    selectGuild(guild, s.channels?.map((c) => c.id) ?? 'all');
+    setRepeat(s.frequency);
+    setRepeatHour(s.hourUtc);
+    const o = s.options;
+    if (!o) return;
+    setMedia(o.media);
+    setFormats(o.formats);
+    setIncludeThreads(o.includeThreads);
+    setReactionUsers(o.includeReactionUsers ?? false);
+    setPartitionSize(o.partitionSize ?? 0);
+    setZoneMode(o.zoneMode);
+    setAfterDate('');
+    setBeforeDate('');
+    const query = (kind: 'author' | 'content' | 'mention'): string =>
+      o.zones.flatMap((z) => (z.kind === kind ? [z.query] : []))[0] ?? '';
+    setFAuthor(query('author'));
+    setFContent(query('content'));
+    setFMention(query('mention'));
+    setFlags(new Set(FLAG_KINDS.filter((f) => o.zones.some((z) => z.kind === f))));
+    setNegated(new Set(o.zones.filter((z) => z.negate).map(zoneSig)));
+  }
+
+  /** Enregistre l'export qui part comme sauvegarde : mêmes salons, mêmes réglages. */
+  async function scheduleBackup(guild: RawGuild, frequency: ScheduleFrequency, extras: EnqueueExtras): Promise<void> {
+    const now = Date.now();
+    const kept = channels.filter((c) => selected.has(c.id));
+    // Tout coché = tout le serveur, salons créés plus tard compris. Les messages privés restent une liste choisie.
+    const all = guild.id !== DM_ZONE && selected.size >= totalChannels;
+    await saveSchedule(chrome.storage.local, {
+      guildId: guild.id,
+      guildName: guild.name,
+      frequency,
+      hourUtc: repeatHour,
+      startedAt: now,
+      lastFiredAt: now,
+      ...(!all && { channels: kept.map((c) => ({ id: c.id, name: c.name ?? c.recipients?.map((r) => r.global_name ?? r.username).join(', ') ?? c.id })) }),
+      options: {
+        media,
+        formats: extras.formats,
+        includeThreads,
+        ...(reactionUsers && { includeReactionUsers: true }),
+        partitionSize,
+        // Une période ou des messages cochés à la main n'ont de sens que pour cet export-ci.
+        zones: zones.filter((z) => z.kind !== 'period' && z.kind !== 'manual'),
+        zoneMode,
+      },
     });
   }
 
@@ -544,6 +611,9 @@ export function Overlay({
     setSelected(next);
   }
 
+  /** Une sauvegarde se répète sur des salons, pas sur des messages cochés un par un. */
+  const repeating = repeat !== 'no' && selected.size > 0;
+
   function doEnqueue(): void {
     // Salons exportés : cochés OU porteurs d'une sélection manuelle.
     const picked = channels.filter(
@@ -561,7 +631,16 @@ export function Overlay({
     if (reactionUsers) extras.includeReactionUsers = true;
     if (incremental) extras.incremental = true;
     if (zipPassword) extras.zipPassword = zipPassword;
-    void controller.enqueue(activeGuild, picked, media, extras);
+    if (repeating) {
+      const guild = activeGuild;
+      const frequency = repeat;
+      const update = schedule?.guildId === guild.id;
+      void backupZipName(chrome.storage.local, guild.name).then(async (saveAs) => {
+        await controller.enqueue(guild, picked, media, { ...extras, backup: { saveAs, update } });
+        await scheduleBackup(guild, frequency, extras);
+      });
+    } else void controller.enqueue(activeGuild, picked, media, extras);
+    setRepeat('no');
     setSelected(new Set());
     setManualSel(new Map());
     setFocus(null);
@@ -763,7 +842,7 @@ export function Overlay({
 
       {view === 'backup' ? (
         <>
-          <BackupView guilds={controller.guilds} />
+          <BackupView onPick={() => setView('export')} onEdit={editBackup} listRuns={listRuns} />
           {/* La sauvegarde qui tourne se suit ici aussi. */}
           <ExportQueue controller={controller} />
         </>
@@ -1189,6 +1268,30 @@ export function Overlay({
                     formats: (formats.length > 0 ? formats : DEFAULT_FORMATS).map((f) => t(`format.${f}`)).join(', '),
                   })}
             </p>
+            {selected.size > 0 && (
+              <div class="v-again">
+                <span>{t('repeat.title')}</span>
+                <Segmented
+                  label={t('repeat.title')}
+                  value={repeat}
+                  options={[['no', t('repeat.no')], ['daily', t('repeat.daily')], ['weekly', t('repeat.weekly')]]}
+                  onChange={setRepeat}
+                />
+                {repeating && (
+                  <>
+                    <label class="v-again-hour">
+                      <span>{t('backup.time')}</span>
+                      <HourSelect value={repeatHour} onChange={setRepeatHour} />
+                    </label>
+                    <p class="v-again-hint">
+                      {t('repeat.hint')}
+                      {zipPassword && ` ${t('repeat.no_password')}`}
+                      {schedule && schedule.guildId !== activeGuild?.id && ` ${t('repeat.replaces', { name: schedule.guildName })}`}
+                    </p>
+                  </>
+                )}
+              </div>
+            )}
             <button
               class="v-btn v-tuto-launch"
               disabled={
@@ -1200,6 +1303,7 @@ export function Overlay({
             >
               {estimating
                 ? t('overlay.estimating')
+                : repeating ? t('repeat.launch')
                 : controller.queue.some((q) => q.status === 'in_progress')
                   ? t('overlay.add_to_queue')
                   : t('overlay.launch_export')}

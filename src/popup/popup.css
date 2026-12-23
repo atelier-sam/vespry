@@ -135,6 +135,8 @@
   font-size: 11.5px;
 }
 
+.popup__schedule-note { margin: 4px 0; font-size: 13px; line-height: 1.4; }
+
 /* Bouton « Revoir le tuto » dans le popup. Discret, lié au reset du flag
    `vespry.tutoCompleted`. Cf. feedback Sam 2026-05-21. */
 .popup__replay-tuto {

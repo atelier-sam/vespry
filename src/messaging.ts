@@ -9,6 +9,7 @@
  *
  * Le moteur d'export vit dans l'offscreen document (tab-indépendant).
  */
+import type { ScheduledExport } from './engine/scheduler';
 import type {
   ExportFormat,
   MediaSelection,
@@ -186,6 +187,7 @@ export type VespryCommand =
        * commande et n'est pas persisté côté UI (RAM uniquement).
        */
       zipPassword?: string;
+      backup?: BackupRequest;
     }
   | { cmd: 'resume'; runId: string }
   | {
@@ -229,11 +231,12 @@ export type VespryCommand =
        * Déclenche un export incrémental d'un serveur planifié (Phase 3).
        * Émis par le service worker quand `chrome.alarms.onAlarm` réveille
        * Vespry. L'offscreen charge la liste des salons du guild ciblé et
-       * `enqueue()` avec `incremental: true` + médias/formats par défaut.
+       * `enqueue()` avec les salons et réglages choisis par l'utilisateur.
        */
       cmd: 'scheduled-export-fire';
-      guildId: string;
-      guildName: string;
+      schedule: ScheduledExport;
+      /** Nom du .zip, calculé par l'hôte (le moteur Chrome n'a pas `chrome.storage`). */
+      saveAs: string;
     }
   | {
       /**
@@ -275,6 +278,15 @@ export interface EnqueueExtras {
    * packager au moment du finissage du zip.
    */
   zipPassword?: string;
+  /** Ce run fait partie de la sauvegarde automatique. */
+  backup?: BackupRequest;
+}
+
+export interface BackupRequest {
+  /** Le .zip s'enregistre seul sous ce nom. */
+  saveAs: string;
+  /** Sauvegarde déjà en route pour ce serveur : ne reprendre que ce qui lui manque. */
+  update: boolean;
 }
 
 /** Réponse à une commande. `data` selon la commande. */
@@ -291,6 +303,8 @@ export interface CommandResponse {
   checkoutUrl?: string;
   /** Id local de la purge créée (commande `purge`). */
   purgeRunId?: string;
+  /** Salons choisis introuvables (commande `scheduled-export-fire`). */
+  missing?: string[];
   /**
    * Estimation rapide du nombre total de messages (commande `estimate`).
    * `null` si toutes les recherches ont échoué (permissions perdues,
@@ -319,6 +333,7 @@ export interface ExportRunSummary {
   updatedAt: number;
   messageCount: number;
   channelCount: number;
+  origin?: 'user' | 'schedule';
 }
 
 // --- messages de routage ---

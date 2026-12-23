@@ -227,11 +227,13 @@ function filmFinish(): void {
 if (FILM) {
   QUEUE.splice(0, QUEUE.length); // file vide au départ
   // Les mentions légales de premier lancement ne font pas partie des prises.
-  void chrome.storage.local.set({ 'vespry.tosAcked': true });
   (window as unknown as { __film: unknown }).__film = {
     progress: filmProgress, reopen: filmReopen, finish: filmFinish,
   };
 }
+
+// L'avertissement du premier export bloquerait le lancement ; seule la scène « discret » le photographie.
+if (SCENE !== 'discret') void chrome.storage.local.set({ 'vespry.tosAcked': true });
 
 /* ── Contrôleur factice : même surface que RemoteController ────────────── */
 
@@ -257,8 +259,8 @@ const FakeController = {
   async init(): Promise<void> {},
   async loadChannels(guildId: string): Promise<RawChannel[]> { return channelsFor(guildId); },
   // Scène film : le moteur réel rend { total, stop } ; la page normale garde sa réponse historique.
-  async estimate(): Promise<unknown> { return FILM ? { total: 9_000, stop: null } : 12_480; },
-  async listRuns(): Promise<unknown[]> { return []; },
+  async estimate(): Promise<unknown> { return { total: 9_000, stop: null }; },
+  async listRuns(): Promise<unknown[]> { return [{ guildId: GUILD_ID, origin: 'schedule', status: 'completed', messageCount: 42, updatedAt: Date.now() }]; },
   async deleteRun(): Promise<void> {},
   async preview(): Promise<RawMessage[]> { return DEMO.messages.slice().reverse(); },
   async enqueue(): Promise<void> {

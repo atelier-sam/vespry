@@ -871,3 +871,37 @@ describe('reprise et découverte différée', () => {
     expect(seen.slice(1)).toEqual([null, null]);
   });
 });
+
+describe('export incrémental : un plancher par salon', () => {
+  const G = { id: 'g1', name: 'G' };
+  const A: RawChannel = { id: 'a', type: 0, name: 'a' };
+  const B: RawChannel = { id: 'b', type: 0, name: 'b' };
+  const dated = (id: string, time: number): RawMessage => ({ ...batch(1, 1)[0]!, id, timestamp: new Date(time).toISOString() });
+  const covered = async (chs: RawChannel[], createdAt: number, origin: 'user' | 'schedule' = 'schedule') => {
+    const id = await planGuildExport(store, G, chs, OPTS, false, { origin });
+    await store.patchRun(id, { status: 'completed', createdAt });
+    for (const c of chs) await store.patchChannel(id, c.id, { status: 'done' });
+  };
+
+  it('un salon exporté à la main entre deux sauvegardes ne fait rien perdre aux autres', async () => {
+    await covered([A, B], 1_000);
+    await covered([A], 3_000, 'user');
+    const { api } = perChannelApi({ a: [[dated('5', 4_000), dated('4', 2_000)]], b: [[dated('9', 2_000), dated('8', 500)]] });
+    const id = await planGuildExport(store, G, [A, B], { ...OPTS, floors: 'all' });
+    expect(await new ExportRunner(api, store).run(id)).toBe('completed');
+    expect(await store.countMessages(id, 'a')).toBe(1);
+    expect(await store.countMessages(id, 'b')).toBe(1); // le message de 2 000, perdu avant
+  });
+
+  it('un salon supprimé n’arrête pas les autres', async () => {
+    const { api } = perChannelApi({ b: [[dated('9', 2_000)]] });
+    const read = api.getMessages.bind(api);
+    api.getMessages = async (id, ...rest) => {
+      if (id === 'a') throw new DiscordApiError('not_found', 404, 'salon supprimé');
+      return read(id, ...rest);
+    };
+    const id = await planGuildExport(store, G, [A, B], { ...OPTS, floors: 'backup' });
+    expect(await new ExportRunner(api, store).run(id)).toBe('partial');
+    expect(await store.countMessages(id, 'b')).toBe(1);
+  });
+});

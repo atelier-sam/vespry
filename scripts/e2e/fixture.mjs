@@ -28,7 +28,25 @@ export async function eventually(fn, label, timeout = 15_000) {
   throw new Error(`Délai dépassé : ${label}`);
 }
 
-export function discordApi({ size = 4, video = false, extraMedia = 0, extraChannels = [], beforeMessages, api, unexpected }) {
+/**
+ * Serveur Discord qui change pendant le test (sauvegarde automatique) : `fresh` reçoit des messages postés maintenant,
+ * `channels` remplace la liste des salons, `gone` fait disparaître le serveur.
+ */
+export function movingWorld() {
+  return {
+    fresh: [], channels: undefined, gone: false,
+    post(channelId, text) {
+      const ms = Date.now();
+      this.fresh.unshift({
+        id: String((BigInt(ms) - 1420070400000n) << 22n), channel_id: channelId, guild_id: guild.id,
+        timestamp: new Date(ms).toISOString(), type: 0, author: { ...user, avatar: null }, content: text,
+        attachments: [], embeds: [], mentions: [], mention_roles: [], pinned: false,
+      });
+    },
+  };
+}
+
+export function discordApi({ world, size = 4, video = false, extraMedia = 0, extraChannels = [], beforeMessages, api, unexpected }) {
   const messages = (id) => Array.from({ length: size }, (_, i) => {
     const n = size - i;
     const author = n % 3;
@@ -66,12 +84,17 @@ export function discordApi({ size = 4, video = false, extraMedia = 0, extraChann
       response = await beforeMessages?.(url, match[1]);
       if (response === undefined) {
         const before = url.searchParams.get('before');
-        response = { json: messages(match[1]).filter((m) => !before || m.id < before).slice(0, 100) };
+        const fresh = world?.fresh.filter((m) => m.channel_id === match[1]) ?? [];
+        response = { json: [...fresh, ...messages(match[1])].filter((m) => !before || BigInt(m.id) < BigInt(before)).slice(0, 100) };
       }
     } else if (path === '/users/@me') response = { json: user };
     else if (path === '/users/@me/guilds') response = { json: [guild] };
     else if (path === '/users/@me/channels') response = { json: [dm, group] };
-    else if (path === `/guilds/${guild.id}/channels`) response = { json: [channel, ...extraChannels.filter((c) => c !== thread)] };
+    else if (path === `/guilds/${guild.id}/channels`) {
+      response = world?.gone
+        ? { status: 404, json: { code: 10004, message: 'Unknown Guild' } }
+        : { json: world?.channels ?? [channel, ...extraChannels.filter((c) => c !== thread)] };
+    }
     else if (path.endsWith('/messages/search')) response = { json: { total_results: size } };
     else if (path.endsWith('/threads/search')) response = { json: { threads: [], has_more: false, total_results: 0 } };
     else {

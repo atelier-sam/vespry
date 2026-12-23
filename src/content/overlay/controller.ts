@@ -5,6 +5,9 @@
  * d'export, et notifie l'UI Preact à chaque changement. Tourne dans le
  * content script de la page Discord.
  */
+import { loadCoverage } from '../../engine/coverage';
+import type { FireOutcome, FireResult } from '../../engine/schedule-host';
+import type { BackupOptions, ScheduledExport } from '../../engine/scheduler';
 import { CheckpointStore } from '../../engine/checkpoint-store';
 import type { ExportRunSummary } from '../../messaging';
 import { DiscordApi } from '../../engine/discord-api';
@@ -26,6 +29,7 @@ import { normalizeZipFilename } from '../../ui/zip-filename';
 import { ESTIMATE_FROM_CHANNELS } from './launch-guards';
 import { formatClock, formatMegabytes } from '../../ui/locale-format';
 import {
+  type ExportRun,
   ALL_MEDIA,
   DEFAULT_FORMATS,
   type AssetKind,
@@ -35,7 +39,6 @@ import {
 } from '../../engine/checkpoint-types';
 import {
   DiscordApiError,
-  isAutoResumable,
   isLatchingStop,
   isStopError,
   type DiscordErrorKind,
@@ -389,6 +392,22 @@ function pushLog(log: string[], line: string): void {
   if (log.length > MAX_LOG) log.splice(0, log.length - MAX_LOG);
 }
 
+/** Plannings d'avant la reprise des réglages : ce qu'ils faisaient. */
+const DEFAULT_BACKUP: BackupOptions = {
+  media: ALL_MEDIA, formats: [...DEFAULT_FORMATS], includeThreads: false, partitionSize: 0, zones: [], zoneMode: 'any',
+};
+
+/** Erreur Discord → issue d'une sauvegarde planifiée. */
+function problemOf(kind: DiscordErrorKind | null): FireOutcome {
+  switch (kind) {
+    case 'no-tab': case 'no-client': return 'no-tab';
+    case 'forbidden': case 'not_found': return 'gone'; // serveur supprimé, quitté ou interdit
+    case 'auth': return 'signed-out';
+    case 'refused': case 'blocked': case 'rate-limited': return 'refused';
+    default: return 'error';
+  }
+}
+
 export class VespryController {
   readonly store = new CheckpointStore();
   /**
@@ -472,7 +491,7 @@ export class VespryController {
       await this.store.init();
       for (const run of await this.store.listRuns()) {
         this.queue.push(
-          await this.rebuildItem(run.id, run.guildName, run.guildId, run.status, run.stopReason),
+          await this.rebuildItem(run),
         );
       }
     } catch (e) {
@@ -496,6 +515,10 @@ export class VespryController {
     this.ready = true;
     this.notify();
     void this.drain();
+    // Navigateur fermé entre la fin d'une sauvegarde et l'enregistrement de son .zip.
+    for (const item of this.queue) {
+      if (item.status === 'completed' || item.status === 'partial') void this.saveBackup(item);
+    }
   }
 
   /**
@@ -645,39 +668,38 @@ export class VespryController {
    * `no-tab` si aucun onglet Discord n'est ouvert — l'hôte le met en attente
    * et le relance à l'ouverture d'un onglet.
    */
-  async fireScheduledExport(
-    guildId: string,
-    guildName: string,
-  ): Promise<'queued' | 'no-tab' | 'no-channels'> {
+  async fireScheduledExport(schedule: ScheduledExport, saveAs: string): Promise<FireResult> {
+    const { guildId, guildName } = schedule;
     if (!this.api && !(await this.loadSession())) {
       this.notify();
-      return this.sessionFailure === 'no-tab' || this.sessionFailure === 'no-client'
-        ? 'no-tab'
-        : 'no-channels';
+      // Ici, on n'a encore rien demandé sur le serveur : aucun refus ne veut dire qu'il a disparu.
+      const problem = problemOf(this.sessionFailure);
+      return { outcome: problem === 'gone' ? 'error' : problem };
     }
-    let channels: RawChannel[];
+    // Une sauvegarde encore en cours ou en pause reprendra : une seconde relirait les mêmes messages.
+    const open = (await this.store.listRuns()).some((r) => r.guildId === guildId && r.origin === 'schedule'
+      && (r.status === 'in_progress' || r.status === 'paused'));
+    if (open) return { outcome: 'unfinished' };
+    let live: RawChannel[];
     try {
-      channels = await this.loadChannels(guildId);
+      live = await this.loadChannels(guildId);
     } catch (e) {
-      if (isAutoResumable(e)) return 'no-tab';
-      return 'no-channels';
+      return { outcome: problemOf(e instanceof DiscordApiError ? e.kind : null) };
     }
-    if (channels.length === 0) return 'no-channels';
+    if (live.length === 0) return { outcome: 'error' };
+    const wanted = schedule.channels;
+    const channels = wanted ? live.filter((c) => wanted.some((w) => w.id === c.id)) : live;
+    const missing = (wanted ?? []).filter((w) => !live.some((c) => c.id === w.id)).map((w) => w.id);
+    if (channels.length === 0) return { outcome: 'no-channels', missing };
+    const { media, ...options } = schedule.options ?? DEFAULT_BACKUP;
     await this.enqueue(
       { id: guildId, name: guildName },
       channels,
-      ALL_MEDIA,
-      {
-        includeThreads: false,
-        zones: [],
-        zoneMode: 'any',
-        incremental: true,
-        partitionSize: 0,
-        formats: [...DEFAULT_FORMATS],
-      },
+      media,
+      { ...options, partitionSize: options.partitionSize ?? 0, incremental: true, backup: { saveAs, update: true } },
       'schedule',
     );
-    return 'queued';
+    return { outcome: 'queued', missing };
   }
 
   /**
@@ -725,6 +747,7 @@ export class VespryController {
         updatedAt: r.updatedAt,
         messageCount: messages,
         channelCount: channels.length,
+        ...(r.origin && { origin: r.origin }),
       });
     }
     return out;
@@ -810,19 +833,6 @@ export class VespryController {
   }
 
   /**
-   * Date de début du dernier export abouti d'un serveur — sert de plancher
-   * à l'export incrémental. `undefined` si le serveur n'a jamais été exporté.
-   */
-  private async lastExportTime(guildId: string): Promise<number | undefined> {
-    const runs = await this.store.listRuns(); // déjà trié récent → ancien
-    const prev = runs.find(
-      (r) => r.guildId === guildId
-        && (r.status === 'completed' || r.status === 'partial'),
-    );
-    return prev?.createdAt;
-  }
-
-  /**
    * Ajoute une tâche d'export à la file et lance le traitement.
    *
    * `triggeredBy` indique l'origine du run :
@@ -839,27 +849,29 @@ export class VespryController {
     extras: EnqueueExtras,
     triggeredBy: 'user' | 'schedule' = 'user',
   ): Promise<void> {
-    const { incremental, ...rest } = extras;
+    const { incremental, backup, ...rest } = extras;
     const options: ExportOptions = { media, ...rest };
-    // Export incrémental : plancher temporel = début du dernier export abouti.
-    // Quand l'utilisateur coche « incrémental » mais n'a jamais exporté ce
-    // serveur, le `sinceMs` reste indéfini et le run est en fait un export
-    // complet — c'était silencieux et trompeur. On garde l'export complet
-    // (c'est le bon comportement), mais on signale clairement dans le log.
+    // Export incrémental : le moteur pose un plancher par salon au démarrage (`coverage.ts`). Ici, seulement le
+    // journal : sans aucun export antérieur c'est un export complet, et ça doit se voir.
     // Fabrique, pas texte : l'horodatage est pris au moment où la tâche est
     // créée (plus bas), comme avant, pas pendant la découverte des fils.
     let incrementalNote: (() => string) | null = null;
-    if (incremental) {
-      const since = await this.lastExportTime(guild.id);
-      if (since !== undefined) {
-        options.sinceMs = since;
-        const d = new Date(since).toISOString().replace('T', ' ').slice(0, 16);
+    if (incremental || backup?.update) {
+      const scope = backup?.update ? 'backup' : 'all';
+      options.floors = scope;
+      const covered = await loadCoverage(this.store, guild.id, scope, options);
+      const known = channels.flatMap((c) => covered.get(c.id) ?? []);
+      if (known.length > 0) {
+        // La plus ancienne : aucun salon ne repart de plus tard que la date annoncée.
+        const d = new Date(Math.min(...known)).toISOString().replace('T', ' ').slice(0, 16);
         incrementalNote = () => journal('log.incremental_since', { date: d });
       } else {
         incrementalNote = () => journal('log.incremental_first');
       }
     }
-    const runId = await planGuildExport(this.store, guild, channels, options, true);
+    const runId = await planGuildExport(this.store, guild, channels, options, true, backup
+      ? { origin: 'schedule', saveAs: backup.saveAs, ...(triggeredBy === 'user' && { baseline: true }) }
+      : {});
     const initialLog: string[] = [];
     if (incrementalNote) initialLog.push(incrementalNote());
     this.queue.push({
@@ -1136,15 +1148,20 @@ export class VespryController {
    */
   async downloadZip(runId: string, filenameOverride?: string): Promise<void> {
     const item = this.queue.find((q) => q.runId === runId);
-    if (!item) return;
+    if (item) await this.saveZip(item, filenameOverride);
+  }
+
+  private async saveZip(item: QueueItem, filenameOverride?: string): Promise<boolean> {
     const zip = await this.ensureZip(item);
-    if (!zip) return;
+    if (!zip) return false;
+    let started = true;
     const url = URL.createObjectURL(zip);
     const filename = normalizeZipFilename(filenameOverride
       ?? `vespry-${item.guildName.replace(/[^\w-]/gu, '_')}`);
     try {
       await this.startDownload(url, filename);
     } catch (e) {
+      started = false;
       pushLog(item.log, journal('log.download_failed', { error: String(e) }));
       this.notify();
     }
@@ -1152,6 +1169,7 @@ export class VespryController {
     // libère plus tard (sinon chaque clic gardait une copie du zip en mémoire
     // jusqu'à la fermeture de l'offscreen).
     setTimeout(() => URL.revokeObjectURL(url), BLOB_URL_TTL_MS);
+    return started;
   }
 
   /**
@@ -1359,6 +1377,7 @@ export class VespryController {
     }
     if (status === 'completed' || status === 'partial') {
       await this.ensureZip(item);
+      await this.saveBackup(item);
     }
     // Si l'utilisateur a opt-in à la télémétrie de schéma, on envoie un
     // rapport minimal (version + locale + champs Discord inconnus). Sans
@@ -1372,14 +1391,19 @@ export class VespryController {
     this.notify();
   }
 
+  /** Enregistre le .zip d'une sauvegarde sans attendre un clic. Rien de neuf : pas de fichier vide. */
+  private async saveBackup(item: QueueItem): Promise<void> {
+    const saveAs = (await this.store.getRun(item.runId))?.saveAs;
+    if (!saveAs) return;
+    if (item.messages > 0 && !(await this.saveZip(item, saveAs))) return; // le bouton reste, et le prochain démarrage réessaie
+    await this.store.patchRun(item.runId, { saveAs: undefined });
+  }
+
   /** Reconstruit une tâche depuis le store (runs repris au démarrage). */
   private async rebuildItem(
-    runId: string,
-    guildName: string,
-    guildId: string,
-    status: RunStatus,
-    stopReason?: StopKind,
+    run: ExportRun,
   ): Promise<QueueItem> {
+    const { id: runId, guildName, guildId, status, stopReason } = run;
     const channels = await this.store.getChannels(runId);
     const assets = await this.store.getAssets(runId);
     const byKind: Record<AssetKind, number> = { ...ZERO_KINDS };
@@ -1391,11 +1415,7 @@ export class VespryController {
       guildId,
       guildName,
       status,
-      // L'info `triggeredBy` n'est pas persistée dans le checkpoint —
-      // un run repris au démarrage suivant est traité comme `'user'` par
-      // défaut. Acceptable : un run planifié qui crashe a peu de chances
-      // d'être repris depuis le popup, c'est juste pour le badge.
-      triggeredBy: 'user',
+      triggeredBy: run.origin === 'schedule' && !run.baseline ? 'schedule' : 'user',
       channelsTotal: channels.length,
       channelsDone: channels.filter((c) => c.status === 'done' || c.status === 'partial').length,
       messages: channels.reduce((s, c) => s + c.messageCount, 0),

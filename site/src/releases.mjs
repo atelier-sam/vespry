@@ -5,6 +5,11 @@
  */
 export const RELEASES = [
   {
+    v: '1.4.0', date: '2026-12-23',
+    en: { h: 'Automatic backup repeats your export', items: ['Tick your channels, choose “Repeat automatically”, daily or weekly. Vespry keeps the same channels, filters and formats. Until now it took the whole server.', 'Each .zip saves itself in your downloads, with its date and only the new messages. Nothing new, no file.', 'If a channel is deleted, Vespry tells you and carries on with the others. If the server is gone, the backup stops.', 'Weekly backups no longer slip when the browser restarts, and an unfinished export no longer leaves a gap in the next one.', 'Notifications now follow the language of your browser.'] },
+    fr: { h: 'La sauvegarde automatique refait ton export', items: ['Coche tes salons, choisis « Refaire automatiquement », par jour ou par semaine. Vespry garde les mêmes salons, filtres et formats. Jusqu’ici, il prenait tout le serveur.', 'Chaque .zip s’enregistre seul dans tes téléchargements, avec sa date et seulement les nouveaux messages. Rien de neuf, pas de fichier.', 'Si un salon est supprimé, Vespry te le dit et continue avec les autres. Si c’est le serveur, la sauvegarde s’arrête.', 'Une sauvegarde hebdomadaire ne se décale plus au redémarrage du navigateur, et un export inachevé ne laisse plus de trou dans le suivant.', 'Les notifications suivent la langue de ton navigateur.'] },
+  },
+  {
     v: '1.3.1', date: '2026-12-21',
     en: { h: 'Vespry now works on Firefox', items: ['On Firefox, Vespry never found the open Discord session, so no export could start. It does now.', 'Chrome was not affected.'] },
     fr: { h: 'Firefox fonctionne', items: ['Sur Firefox, Vespry ne trouvait jamais la session Discord ouverte : aucun export ne pouvait partir. C’est réparé.', 'Chrome n’était pas touché.'] },

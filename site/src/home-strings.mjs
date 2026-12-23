@@ -26,6 +26,12 @@ export const H = {
       },
       size: '48 MB',
     },
+    film: {
+      h2: 'Vespry in 46 seconds',
+      p: 'The real extension, on a made-up server. Better with the sound on.',
+      label: 'Presentation video: ticking channels, an export that resumes after a crash, the .zip and automatic backups',
+      desc: 'Vespry, a free and open source browser extension, saves a whole Discord channel to your computer: every message, in HTML, JSON, CSV or TXT. The export resumes after a crash, and automatic backups keep the new messages.',
+    },
     zip: {
       h2: 'Open the .zip',
       p: 'This is a real export, made by Vespry from a made-up server. Every file opens here, and the paths inside them are links.',
@@ -157,6 +163,12 @@ export const H = {
         ready: '📦 Paquet prêt — {s}',
       },
       size: '48 Mo',
+    },
+    film: {
+      h2: 'Vespry en 46 secondes',
+      p: 'La vraie extension, sur un serveur inventé. C’est mieux avec le son.',
+      label: 'Vidéo de présentation : des salons cochés, un export qui reprend après un plantage, le .zip et les sauvegardes automatiques',
+      desc: 'Vespry, extension gratuite et libre, enregistre tout un salon Discord sur ton ordinateur : chaque message, en HTML, JSON, CSV ou TXT. L’export reprend après un plantage, et les sauvegardes automatiques gardent les nouveaux messages.',
     },
     zip: {
       h2: 'Ouvre le .zip',

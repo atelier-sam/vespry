@@ -12,6 +12,8 @@ d'installation (`data-umami-event`) y sont les conversions.
   dans le VRAI export d'exemple `public/demo/<langue>/`, écrit par le moteur de
   l'extension (`node scripts/demo/build.mjs` à la racine du dépôt). À refaire
   quand le format d'export change.
+- Vidéo de présentation (`public/video/`, montée dans `../video/`) : hébergée ici, sans YouTube. `worker.mjs` la sert
+  par morceaux, ce que Safari exige et que les fichiers statiques de Cloudflare ne font pas (`node --test worker.test.mjs`).
 - Page de soutien : le formulaire Stripe s'affiche dans la page (`src/js/70-support.js`
   et `donor-service`, `POST /checkout` avec `embedded`). Le script de Stripe
   n'est chargé qu'au clic sur « Donner ».

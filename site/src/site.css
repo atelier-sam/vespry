@@ -159,6 +159,7 @@ b, strong { font-weight: 600; }
 .file .k { color: var(--rim); } .file .s { color: var(--beak); } .file [data-go] { color: var(--green); }
 .sheet table { border-collapse: collapse; font: 400 14px/1.5 var(--mono); min-width: 100%; } .sheet th, .sheet td { border: 1px solid var(--line); padding: 10px 14px; text-align: left; vertical-align: top; max-width: 380px; overflow-wrap: break-word; } .sheet td { min-width: max-content; } .sheet td:has(a) { min-width: 300px; } .sheet td:nth-child(8) { min-width: 340px; } .sheet th { white-space: nowrap; background: var(--bg); font-weight: 600; }
 
+.film { padding-bottom: 0; } /* Jamais plus haute que l'écran : les commandes de lecture restent visibles. */ .film__box { max-width: calc((100svh - 120px) * 16 / 9); min-width: min(100%, 480px); clip-path: var(--notch); background: #181420; } .film video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
 .panel { padding-top: 0; } .panel__img { width: 100%; clip-path: var(--notch); }
 .panel .head a { color: var(--beak); }
 

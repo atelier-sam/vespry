@@ -3,7 +3,7 @@
 Versionnage sémantique (semver). La version affichée dans le header de
 l'overlay et le popup vient de `package.json`.
 
-## [1.4.0] — à venir — la sauvegarde automatique reprend ton export
+## [1.4.0] — 2026-12-23 — la sauvegarde automatique reprend ton export
 
 ### Ajouté
 - **« Refaire automatiquement »** au-dessus du bouton Lancer : l'export choisi devient la

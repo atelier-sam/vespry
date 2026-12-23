@@ -42,7 +42,6 @@ import { getToken } from '../engine/auth';
 import { installGlobalHandlers, recordEvent } from '../diagnostics';
 import { loadCredits } from '../credits';
 import { createCheckout, fetchDonorFeed } from '../donors';
-import { SCHEDULE_NO_TAB, markPending, takePending } from '../engine/scheduled-pending';
 import { GET_PACE_KIND, PACE_STORAGE_KEY, readPace } from '../engine/pace-setting';
 import { RelayTransport } from '../engine/relay-transport';
 import { chromeTabApi, relayRestToTab } from '../background/tab-relay';
@@ -51,10 +50,12 @@ import { maybeSendSchemaReport } from '../engine/schema-report';
 import {
   SCHEDULE_STORAGE_KEY,
   SCHEDULED_EXPORT_ALARM_NAME,
-  installAlarmFor,
-  isScheduledExport,
-  loadSchedule,
+  onlyBookkeepingChanged,
 } from '../engine/scheduler';
+import {
+  runDueSchedule, scheduleNotice, syncSchedule, toOutcome,
+  type ScheduleHost, type ScheduleTrigger,
+} from '../engine/schedule-host';
 import {
   isCommandEnvelope,
   isDoDownload,
@@ -117,94 +118,44 @@ void controller.init().then(broadcast);
 // `service-worker.ts` côté Chrome. Même contrat, même clé de storage, même
 // nom d'alarme — le module `scheduler.ts` est partagé.
 
-/**
- * Aligne l'alarme `chrome.alarms` sur l'état stocké dans
- * `chrome.storage.local`. Idempotent : sûr à appeler plusieurs fois.
- * Pas de planning enregistré → l'alarme est nettoyée.
- */
-async function syncScheduledAlarm(): Promise<void> {
+/** Hôte des sauvegardes planifiées : la logique est commune aux deux navigateurs (`schedule-host.ts`). */
+const scheduleHost: ScheduleHost = {
+  storage: chrome.storage.local,
+  alarms: chrome.alarms,
+  fire: async (s) => toOutcome(await exec({
+    cmd: 'scheduled-export-fire', guildId: s.guildId, guildName: s.guildName,
+  })),
+  notify: (outcome, s) => notify(...scheduleNotice(outcome, s.guildName)),
+};
+
+/** Repose l'alarme, puis rattrape au besoin une échéance manquée. */
+async function wakeSchedule(trigger: ScheduleTrigger | null): Promise<void> {
   try {
-    const schedule = await loadSchedule(chrome.storage.local);
-    await installAlarmFor(chrome.alarms, schedule);
+    await syncSchedule(scheduleHost);
+    if (trigger) await runDueSchedule(scheduleHost, trigger);
   } catch (e) {
-    console.warn('[Vespry] sync alarm a échoué :', e);
-    recordEvent('warn', `syncScheduledAlarm failed: ${String(e)}`);
+    console.warn('[Vespry] sauvegarde planifiée :', e);
+    recordEvent('warn', `schedule (${trigger ?? 'sync'}) failed: ${String(e)}`);
   }
 }
 
-// Au démarrage de Firefox / installation / mise à jour : ré-aligne l'alarme.
-// Sans ça, après une mise à jour Firefox efface les alarmes ; la planification
-// serait silencieusement perdue jusqu'au prochain enregistrement utilisateur.
+// Sans ça, après une mise à jour Firefox efface les alarmes, et le planning serait perdu en silence.
 chrome.runtime.onStartup.addListener(() => {
-  void syncScheduledAlarm();
+  void wakeSchedule('startup');
 });
 chrome.runtime.onInstalled.addListener(() => {
-  void syncScheduledAlarm();
+  void wakeSchedule(null);
 });
 
-// Recharge l'alarme dès que la UI modifie le planning dans storage.
-// Skip si seul `lastFiredAt` a changé (audit final 2026-05-19 #6,
-// cf. service-worker.ts pour la justification détaillée).
 chrome.storage.onChanged.addListener((changes, areaName) => {
-  if (areaName !== 'local') return;
-  const change = changes[SCHEDULE_STORAGE_KEY];
-  if (!change) return;
-  const a = (change.oldValue ?? {}) as Record<string, unknown>;
-  const b = (change.newValue ?? {}) as Record<string, unknown>;
-  if (change.oldValue && change.newValue) {
-    let onlyLastFired = true;
-    const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-    for (const k of keys) {
-      if (k === 'lastFiredAt') continue;
-      if (a[k] !== b[k]) { onlyLastFired = false; break; }
-    }
-    if (onlyLastFired) return;
-  }
-  void syncScheduledAlarm();
+  const change = areaName === 'local' ? changes[SCHEDULE_STORAGE_KEY] : undefined;
+  if (!change || onlyBookkeepingChanged(change.oldValue, change.newValue)) return;
+  void wakeSchedule(null);
 });
 
-// Réveil sur l'alarme planifiée : on exécute directement la commande
-// `scheduled-export-fire` dans CE contexte (le moteur est ici), pas de
-// forward à un offscreen comme côté Chrome.
 chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name !== SCHEDULED_EXPORT_ALARM_NAME) return;
-  void onScheduledAlarmFire();
+  if (alarm.name === SCHEDULED_EXPORT_ALARM_NAME) void wakeSchedule('alarm');
 });
-
-async function onScheduledAlarmFire(): Promise<void> {
-  const schedule = await loadSchedule(chrome.storage.local);
-  if (!isScheduledExport(schedule)) {
-    // Storage vidé entre-temps — on désinstalle l'alarme par sécurité.
-    await chrome.alarms.clear(SCHEDULED_EXPORT_ALARM_NAME);
-    return;
-  }
-  const result = await exec({
-    cmd: 'scheduled-export-fire',
-    guildId: schedule.guildId,
-    guildName: schedule.guildName,
-  });
-  if (result.ok) {
-    // Trace de la dernière exécution réussie (lue par le popup).
-    await chrome.storage.local.set({
-      'vespry.scheduled': { ...schedule, lastFiredAt: Date.now() },
-    });
-  } else if (result.error === SCHEDULE_NO_TAB) {
-    await markPending(chrome.storage.local, {
-      guildId: schedule.guildId, guildName: schedule.guildName, since: Date.now(),
-    });
-    notify('Export planifié en attente', `${schedule.guildName} : ouvre Discord pour le lancer.`);
-  } else {
-    // Échec non bloquant : la prochaine occurrence (24 h / 7 j) retentera.
-    notify(
-      'Export planifié — impossible',
-      `${schedule.guildName} : ${result.error ?? 'erreur inconnue'}. Ouvre Discord pour réessayer.`,
-    );
-  }
-}
-
-// Premier alignement au chargement de l'event page : si Firefox a réveillé
-// l'event page parce qu'une alarme attendait, le storage a la priorité.
-void syncScheduledAlarm();
 
 // --- exécution des commandes (anciennement offscreen) ---
 
@@ -283,10 +234,7 @@ async function exec(command: VespryCommand): Promise<CommandResponse> {
       // (`discord-tab-ready`). Les requêtes ne partent QUE de la page.
       const outcome = await controller.fireScheduledExport(command.guildId, command.guildName);
       if (outcome === 'queued') return { ok: true, state: controller.toState() };
-      return {
-        ok: false,
-        error: outcome === 'no-tab' ? SCHEDULE_NO_TAB : 'aucun salon accessible — Discord déconnecté ?',
-      };
+      return { ok: false, error: outcome };
     }
     case 'checkout': {
       const credits = await loadCredits();
@@ -383,14 +331,7 @@ async function relayToDiscordTabs(message: unknown): Promise<void> {
 /** Onglet Discord prêt : reprises automatiques + planifié en attente. */
 async function onDiscordTabReady(): Promise<void> {
   await controller.onDiscordTabReady();
-  const pending = await takePending(chrome.storage.local);
-  if (!pending) return;
-  const result = await exec({
-    cmd: 'scheduled-export-fire', guildId: pending.guildId, guildName: pending.guildName,
-  });
-  if (!result.ok && result.error === SCHEDULE_NO_TAB) {
-    await markPending(chrome.storage.local, pending); // toujours pas prêt : on garde
-  }
+  await wakeSchedule('tab');
 }
 
 chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) => {

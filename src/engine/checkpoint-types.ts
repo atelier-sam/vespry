@@ -224,9 +224,11 @@ export interface ExportOptions {
   /**
    * Plancher temporel absolu (epoch ms) — export incrémental. Les messages
    * antérieurs sont exclus, en ET par-dessus les zones (indépendant du mode).
-   * Calculé depuis le dernier export du même serveur.
+   * Runs d'avant le 23/12/2026 seulement : le plancher est désormais par salon (`ChannelProgress.sinceMs`).
    */
   sinceMs?: number;
+  /** Export incrémental : le moteur pose un plancher par salon au démarrage (cf. `coverage.ts`). */
+  floors?: 'all' | 'backup';
   /**
    * Découpe l'export d'un salon en fichiers de `partitionSize` messages au
    * plus. `undefined` ou 0 = un seul fichier par salon (pas de découpage).
@@ -262,6 +264,8 @@ export interface ExportRun {
   guildName: string;
   status: RunStatus;
   options: ExportOptions;
+  /** Qui a lancé ce run. Absent sur les runs d'avant le 23/12/2026. */
+  origin?: 'user' | 'schedule';
   /** Découverte des fils à terminer avant la pagination. Les anciens runs
    * ont déjà leur plan complet et ne portent pas ce champ. */
   threadsPending?: boolean;
@@ -293,6 +297,8 @@ export interface ChannelProgress {
   /** Id du plus ancien message déjà récupéré = prochain `before`. */
   cursor: Snowflake | null;
   messageCount: number;
+  /** Plancher de CE salon (epoch ms) : ce qui précède est déjà dans un export précédent. */
+  sinceMs?: number;
   error?: string;
 }
 

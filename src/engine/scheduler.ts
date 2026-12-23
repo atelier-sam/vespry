@@ -37,9 +37,8 @@ export type ScheduleFrequency = 'daily' | 'weekly';
  * n'a pas encore rechargé la liste des serveurs.
  *
  * `hourUtc` : 0..23. Pour un planning hebdomadaire, l'export tombe sur le
- * MÊME jour de la semaine que le moment où l'utilisateur a sauvegardé —
- * géré par `chrome.alarms` qui réveille toutes les 7 × 24 × 60 = 10080
- * minutes après la première occurrence.
+ * MÊME jour de la semaine que le moment où l'utilisateur a sauvegardé
+ * (`startedAt`), quel que soit le nombre de redémarrages du navigateur.
  */
 export interface ScheduledExport {
   guildId: string;
@@ -55,6 +54,36 @@ export interface ScheduledExport {
    * Absent si jamais déclenché ; non requis (corruption-safe).
    */
   lastFiredAt?: number;
+  /** Quand l'utilisateur a enregistré ce planning : l'origine du calendrier. Posé au premier réveil s'il manque. */
+  startedAt?: number;
+  /** Dernier essai, réussi ou non : un échec n'est pas retenté avant l'échéance suivante. */
+  lastAttemptAt?: number;
+  /** Ce qui a empêché la dernière sauvegarde. Absent si elle est partie. */
+  problem?: ScheduleProblem;
+}
+
+/**
+ * - `gone`       : serveur supprimé, quitté ou interdit. Plus aucun essai : seul l'utilisateur peut choisir la suite.
+ * - `signed-out` : Discord n'est plus connecté.
+ * - `refused`    : Discord a dit non (vérification, protection, débit). Ne jamais insister.
+ * - `unfinished` : la sauvegarde précédente n'est pas terminée ; en ajouter une autre ferait des doublons.
+ * - `error`      : le reste (réseau, moteur).
+ */
+export const SCHEDULE_PROBLEMS = ['gone', 'signed-out', 'refused', 'unfinished', 'error'] as const;
+export type ScheduleProblem = (typeof SCHEDULE_PROBLEMS)[number];
+
+/** Champs écrits par Vespry lui-même : les changer ne change pas le calendrier. */
+const BOOKKEEPING = new Set(['lastFiredAt', 'lastAttemptAt', 'problem', 'startedAt']);
+
+/** Vrai si seul le suivi a bougé : inutile de reposer l'alarme. */
+export function onlyBookkeepingChanged(before: unknown, after: unknown): boolean {
+  if (!before || !after) return false;
+  const a = before as Record<string, unknown>;
+  const b = after as Record<string, unknown>;
+  if (a.problem === 'gone' && b.problem !== 'gone') return false; // planning remis en route
+  // `startedAt` posé la première fois = suivi ; changé ensuite = l'utilisateur a enregistré de nouveau.
+  if (a.startedAt !== undefined && a.startedAt !== b.startedAt) return false;
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => BOOKKEEPING.has(k) || a[k] === b[k]);
 }
 
 /** Valide la forme d'un payload lu depuis storage (corruption-safe). */
@@ -74,6 +103,8 @@ export function isScheduledExport(v: unknown): v is ScheduledExport {
     && o.hourUtc >= 0
     && o.hourUtc <= 23
     && lastOk
+    && [o.startedAt, o.lastAttemptAt].every((n) => n === undefined || typeof n === 'number')
+    && (o.problem === undefined || (SCHEDULE_PROBLEMS as readonly unknown[]).includes(o.problem))
   );
 }
 
@@ -122,30 +153,36 @@ export async function saveSchedule(
   await storage.set({ [SCHEDULE_STORAGE_KEY]: schedule });
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const periodOf = (s: ScheduledExport): number => (s.frequency === 'weekly' ? 7 : 1) * DAY_MS;
+
 /**
- * Calcule l'horodatage (`Date.now()`-compatible, ms epoch) de la PROCHAINE
- * occurrence de l'alarme pour un planning donné. Si l'heure cible
- * d'aujourd'hui est déjà passée, on programme pour demain (daily) ou
- * dans 7 jours à l'heure dite (weekly).
- *
- * Pure : `now` est injectable, ce qui rend la fonction trivialement
- * déterministe en test.
+ * Première échéance du calendrier : l'heure choisie, le jour où le planning a été enregistré, ou un cycle plus tard
+ * si elle était déjà passée. Tout le reste s'en déduit par nombre entier de cycles. Avant, chaque réveil recalculait
+ * depuis « maintenant » : un planning hebdomadaire partait tous les jours si le navigateur était ouvert avant
+ * l'heure, ou jamais s'il l'était après (trouvé le 23/12/2026).
  */
-export function computeNextFireTime(
-  schedule: ScheduledExport,
-  now: number,
-): number {
-  const candidate = new Date(now);
-  candidate.setUTCMinutes(0, 0, 0);
-  candidate.setUTCHours(schedule.hourUtc);
-  let next = candidate.getTime();
-  if (next <= now) {
-    // Heure cible déjà passée aujourd'hui — repousser d'un cycle.
-    const dayMs = 24 * 60 * 60 * 1000;
-    const cycleDays = schedule.frequency === 'weekly' ? 7 : 1;
-    next += cycleDays * dayMs;
-  }
-  return next;
+function firstFireTime(schedule: ScheduledExport, now: number): number {
+  const start = schedule.startedAt ?? schedule.lastFiredAt ?? now;
+  const slot = new Date(start);
+  slot.setUTCHours(schedule.hourUtc, 0, 0, 0);
+  return slot.getTime() > start ? slot.getTime() : slot.getTime() + periodOf(schedule);
+}
+
+/** Prochaine échéance STRICTEMENT après `now`. Pure : `now` est injectable. */
+export function computeNextFireTime(schedule: ScheduledExport, now: number): number {
+  const first = firstFireTime(schedule, now);
+  if (first > now) return first;
+  const period = periodOf(schedule);
+  return first + (Math.floor((now - first) / period) + 1) * period;
+}
+
+/** Une échéance est passée sans que rien ne soit parti (ordinateur éteint, Discord fermé). */
+export function isDue(schedule: ScheduledExport, now: number): boolean {
+  if (schedule.problem === 'gone') return false;
+  const last = computeNextFireTime(schedule, now) - periodOf(schedule);
+  if (last < firstFireTime(schedule, now)) return false;
+  return last > Math.max(schedule.lastFiredAt ?? 0, schedule.lastAttemptAt ?? 0);
 }
 
 /**
@@ -166,7 +203,7 @@ export async function installAlarmFor(
   // sur les implémentations qui auraient conservé un periodInMinutes
   // résiduel.
   await alarms.clear(SCHEDULED_EXPORT_ALARM_NAME);
-  if (schedule === null) return;
+  if (schedule === null || schedule.problem === 'gone') return;
 
   const when = computeNextFireTime(schedule, now);
   const periodInMinutes = schedule.frequency === 'weekly'

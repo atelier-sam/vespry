@@ -16,7 +16,6 @@ import {
   type StateBroadcast,
   type VespryCommand,
 } from '../messaging';
-import { SCHEDULE_NO_TAB } from '../engine/scheduled-pending';
 
 installGlobalHandlers('offscreen');
 
@@ -98,10 +97,7 @@ async function handle(command: VespryCommand): Promise<CommandResponse> {
       // onglet (`discord-tab-ready`). Les requêtes ne partent QUE de la page.
       const outcome = await controller.fireScheduledExport(command.guildId, command.guildName);
       if (outcome === 'queued') return { ok: true, state: controller.toState() };
-      return {
-        ok: false,
-        error: outcome === 'no-tab' ? SCHEDULE_NO_TAB : 'aucun salon accessible — Discord déconnecté ?',
-      };
+      return { ok: false, error: outcome };
     }
     case 'purge': {
       // Phase 2 — suppression de messages. Le moteur de purge tourne ICI

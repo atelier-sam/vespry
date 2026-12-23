@@ -11,6 +11,7 @@
 import type { DiscordApi } from './discord-api';
 import type { CheckpointStore } from './checkpoint-store';
 import { messageMatchesZones } from './checkpoint-types';
+import { loadCoverage, type CoverageScope } from './coverage';
 import type {
   AssetKind,
   ChannelProgress,
@@ -178,6 +179,9 @@ function paginationLowerBound(
   return Math.min(...datedPeriods.map((z) => z.afterMs));
 }
 
+/** Plancher d'un salon : le sien, sinon celui du run (exports d'avant le 23/12/2026). */
+const floorOf = (run: ExportRun, ch: ChannelProgress): number | undefined => ch.sinceMs ?? run.options.sinceMs;
+
 /** Crée le run + les enregistrements de salon. Renvoie l'id du run. */
 export async function planGuildExport(
   store: CheckpointStore,
@@ -185,6 +189,7 @@ export async function planGuildExport(
   channels: RawChannel[],
   options: ExportOptions,
   deferThreads = false,
+  origin: NonNullable<ExportRun['origin']> = 'user',
 ): Promise<string> {
   const runId = `run_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const now = Date.now();
@@ -194,6 +199,7 @@ export async function planGuildExport(
     guildName: guild.name,
     status: 'in_progress',
     options,
+    origin,
     ...(deferThreads && { threadsPending: options.includeThreads, selectedChannelCount: channels.length }),
     createdAt: now,
     updatedAt: now,
@@ -338,13 +344,14 @@ export class ExportRunner {
         if (!await this.store.finishThreadDiscovery(runId, added)) return 'paused';
         channels = [...channels, ...added];
       }
+      if (run.options.floors) channels = await this.applyFloors(run, channels, run.options.floors);
       pending = channels.filter((ch) => ch.status !== 'done' && ch.status !== 'skipped');
       await this.preCount(run.guildId, pending);
       if (this.estimatedMessagesTotal !== null) {
         this.estimatedMessagesTotal += channels.reduce((sum, ch) =>
           sum + (ch.status === 'done' || ch.status === 'skipped' ? ch.messageCount : 0), 0);
       }
-      if (run.options.zones.length > 0 || run.options.sinceMs !== undefined) this.etaCountReliable = false;
+      if (run.options.zones.length > 0 || pending.some((ch) => floorOf(run, ch) !== undefined)) this.etaCountReliable = false;
     } catch (e) {
       if (!isStopError(e)) throw e;
       await this.pauseForStop(runId, e);
@@ -417,6 +424,22 @@ export class ExportRunner {
     await this.emitProgress(runId, null);
     this.events.onDone?.(finalStatus);
     return finalStatus;
+  }
+
+  /**
+   * Pose le plancher des salons pas encore commencés, fils découverts compris. À la reprise, un salon déjà entamé
+   * garde le sien : le changer en route laisserait un trou ou des doublons.
+   */
+  private async applyFloors(
+    run: ExportRun, channels: ChannelProgress[], scope: CoverageScope,
+  ): Promise<ChannelProgress[]> {
+    const covered = await loadCoverage(this.store, run.guildId, scope);
+    return Promise.all(channels.map(async (ch) => {
+      const sinceMs = covered.get(ch.channelId);
+      if (sinceMs === undefined || ch.sinceMs !== undefined || ch.cursor !== null || ch.status === 'done') return ch;
+      await this.store.patchChannel(run.id, ch.channelId, { sinceMs });
+      return { ...ch, sinceMs };
+    }));
   }
 
   private async discoverPage(id: Snowflake, retry = true): Promise<RawMessage[]> {
@@ -514,7 +537,7 @@ export class ExportRunner {
 
       if (batch.length === 0) break;
 
-      const kept = this.filterMessages(batch, run.options, channel.channelId);
+      const kept = this.filterMessages(batch, run.options, channel.channelId, floorOf(run, channel));
       await this.persistBatch(run, channel, kept);
       count += kept.length;
 
@@ -527,7 +550,7 @@ export class ExportRunner {
       await this.emitProgress(run.id, channel.channelId);
 
       // Borne basse atteinte (plus vieux que `afterMs`) → on arrête ce salon.
-      if (this.reachedLowerBound(batch, run.options)) break;
+      if (this.reachedLowerBound(batch, run.options, floorOf(run, channel))) break;
       if (batch.length < 100) break;
     }
 
@@ -716,16 +739,16 @@ export class ExportRunner {
 
   /**
    * Garde les messages retenus : zones de sélection (mode + négation), ET le
-   * plancher incrémental `sinceMs` s'il est défini.
+   * plancher incrémental du salon s'il est défini.
    */
   private filterMessages(
     batch: RawMessage[],
     opts: ExportOptions,
     channelId: string,
+    floor: number | undefined,
   ): RawMessage[] {
     let kept = batch;
-    if (opts.sinceMs !== undefined) {
-      const floor = opts.sinceMs;
+    if (floor !== undefined) {
       kept = kept.filter((m) => Date.parse(m.timestamp) >= floor);
     }
     if (opts.zones.length === 0) return kept;
@@ -737,11 +760,11 @@ export class ExportRunner {
   /**
    * Vrai si le lot dépasse la borne basse de pagination — on peut alors
    * arrêter ce salon. La borne est le plus contraignant de : la borne dérivée
-   * des zones, et le plancher incrémental `sinceMs` (toujours un ET strict).
+   * des zones, et le plancher incrémental du salon (toujours un ET strict).
    */
-  private reachedLowerBound(batch: RawMessage[], opts: ExportOptions): boolean {
+  private reachedLowerBound(batch: RawMessage[], opts: ExportOptions, floor: number | undefined): boolean {
     const zoneBound = paginationLowerBound(opts.zones, opts.zoneMode);
-    const bounds = [zoneBound, opts.sinceMs].filter(
+    const bounds = [zoneBound, floor].filter(
       (b): b is number => b !== undefined,
     );
     if (bounds.length === 0) return false;

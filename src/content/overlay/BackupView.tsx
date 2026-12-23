@@ -84,7 +84,7 @@ export function BackupView({ guilds }: { guilds: RawGuild[] }): JSX.Element {
     // Même serveur : on garde la date du dernier passage, sinon l'écran dirait « jamais ».
     const last = saved?.guildId === guild.id ? saved.lastFiredAt : undefined;
     void persist({
-      guildId: guild.id, guildName: guild.name, frequency, hourUtc,
+      guildId: guild.id, guildName: guild.name, frequency, hourUtc, startedAt: Date.now(),
       ...(last === undefined ? {} : { lastFiredAt: last }),
     });
   }

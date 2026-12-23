@@ -23,7 +23,6 @@ import { getToken } from '../engine/auth';
 import { isRestRelayMessage } from '../engine/transport';
 import { chromeTabApi, relayRestToTab } from './tab-relay';
 import { DISCORD_TAB_READY } from '../content/rest-bridge-protocol';
-import { SCHEDULE_NO_TAB, markPending, takePending } from '../engine/scheduled-pending';
 import { GET_PACE_KIND, PACE_STORAGE_KEY, readPace } from '../engine/pace-setting';
 import { installGlobalHandlers, recordEvent } from '../diagnostics';
 import { isSchemaReportMessage, maybeSendSchemaReport } from '../engine/schema-report';
@@ -31,10 +30,12 @@ import { loadCredits } from '../credits';
 import {
   SCHEDULE_STORAGE_KEY,
   SCHEDULED_EXPORT_ALARM_NAME,
-  installAlarmFor,
-  isScheduledExport,
-  loadSchedule,
+  onlyBookkeepingChanged,
 } from '../engine/scheduler';
+import {
+  runDueSchedule, scheduleNotice, syncSchedule, toOutcome,
+  type ScheduleHost, type ScheduleTrigger,
+} from '../engine/schedule-host';
 
 installGlobalHandlers('service-worker');
 
@@ -65,115 +66,52 @@ async function ensureOffscreen(): Promise<void> {
 // Au démarrage de Chrome : réveille l'offscreen pour reprendre les exports.
 chrome.runtime.onStartup.addListener(() => {
   void ensureOffscreen();
-  void syncScheduledAlarm();
+  void wakeSchedule('startup');
 });
 
 // Installation / mise à jour de l'extension : ré-aligne l'alarme planifiée
 // avec le storage. Sans ça, après une mise à jour Chrome efface les alarmes.
 chrome.runtime.onInstalled.addListener(() => {
-  void syncScheduledAlarm();
+  void wakeSchedule(null);
 });
 
 // --- planificateur d'export (Phase 3) ---
 
-/**
- * Aligne l'alarme `chrome.alarms` sur l'état stocké dans
- * `chrome.storage.local`. Idempotent : sûr à appeler plusieurs fois.
- * Pas de planning enregistré → l'alarme est nettoyée.
- */
-async function syncScheduledAlarm(): Promise<void> {
+/** Hôte des sauvegardes planifiées : la logique est commune aux deux navigateurs (`schedule-host.ts`). */
+const scheduleHost: ScheduleHost = {
+  storage: chrome.storage.local,
+  alarms: chrome.alarms,
+  fire: async (s) => toOutcome(await forwardCommand({
+    cmd: 'scheduled-export-fire', guildId: s.guildId, guildName: s.guildName,
+  })),
+  notify: (outcome, s) => notify(...scheduleNotice(outcome, s.guildName)),
+};
+
+/** Repose l'alarme, puis rattrape au besoin une échéance manquée. */
+async function wakeSchedule(trigger: ScheduleTrigger | null): Promise<void> {
   try {
-    const schedule = await loadSchedule(chrome.storage.local);
-    await installAlarmFor(chrome.alarms, schedule);
+    await syncSchedule(scheduleHost);
+    if (trigger) await runDueSchedule(scheduleHost, trigger);
   } catch (e) {
-    console.warn('[Vespry] sync alarm a échoué :', e);
-    recordEvent('warn', `syncScheduledAlarm failed: ${String(e)}`);
+    console.warn('[Vespry] sauvegarde planifiée :', e);
+    recordEvent('warn', `schedule (${trigger ?? 'sync'}) failed: ${String(e)}`);
   }
 }
 
-// Recharge l'alarme dès que la UI modifie le planning dans storage.
-// MAIS : on écrit nous-même `lastFiredAt` dans cette clé après chaque
-// tir d'alarme, ce qui déclencherait un clear+create cascade inutile
-// (audit final 2026-05-19, finding #6). On compare les champs « UI » et
-// on skip le resync si seul `lastFiredAt` a bougé.
 chrome.storage.onChanged.addListener((changes, areaName) => {
-  if (areaName !== 'local') return;
-  const change = changes[SCHEDULE_STORAGE_KEY];
-  if (!change) return;
-  if (isLastFiredAtOnlyChange(change.oldValue, change.newValue)) return;
-  void syncScheduledAlarm();
+  const change = areaName === 'local' ? changes[SCHEDULE_STORAGE_KEY] : undefined;
+  if (!change || onlyBookkeepingChanged(change.oldValue, change.newValue)) return;
+  void wakeSchedule(null);
 });
 
-/**
- * Vrai si la seule différence entre l'ancien et le nouveau planning est
- * le champ `lastFiredAt`. Évite la cascade d'alarme à chaque tir.
- */
-function isLastFiredAtOnlyChange(oldVal: unknown, newVal: unknown): boolean {
-  if (!oldVal || !newVal) return false;
-  const a = oldVal as Record<string, unknown>;
-  const b = newVal as Record<string, unknown>;
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-  for (const k of keys) {
-    if (k === 'lastFiredAt') continue;
-    if (a[k] !== b[k]) return false;
-  }
-  return true;
-}
-
-// Réveil sur l'alarme planifiée : pousse une commande à l'offscreen pour
-// qu'il enqueue un export incrémental du guild ciblé.
 chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name !== SCHEDULED_EXPORT_ALARM_NAME) return;
-  void onScheduledAlarmFire();
+  if (alarm.name === SCHEDULED_EXPORT_ALARM_NAME) void wakeSchedule('alarm');
 });
-
-async function onScheduledAlarmFire(): Promise<void> {
-  const schedule = await loadSchedule(chrome.storage.local);
-  if (!isScheduledExport(schedule)) {
-    // Storage vidé entre-temps — on désinstalle l'alarme par sécurité.
-    await chrome.alarms.clear(SCHEDULED_EXPORT_ALARM_NAME);
-    return;
-  }
-  const result = await forwardCommand({
-    cmd: 'scheduled-export-fire',
-    guildId: schedule.guildId,
-    guildName: schedule.guildName,
-  });
-  if (result.ok) {
-    // Trace de la dernière exécution réussie — lue par le popup pour
-    // afficher « Dernière exécution : il y a X » sans pinger l'offscreen.
-    await chrome.storage.local.set({
-      'vespry.scheduled': { ...schedule, lastFiredAt: Date.now() },
-    });
-  } else if (result.error === SCHEDULE_NO_TAB) {
-    // Aucun onglet Discord : rien ne peut partir. En attente jusqu'à
-    // l'ouverture d'un onglet (`discord-tab-ready`).
-    await markPending(chrome.storage.local, {
-      guildId: schedule.guildId, guildName: schedule.guildName, since: Date.now(),
-    });
-    notify('Export planifié en attente', `${schedule.guildName} : ouvre Discord pour le lancer.`);
-  } else {
-    // Échec non bloquant : la prochaine occurrence (24h / 7j) retentera.
-    // Une notification informe l'utilisateur — il peut avoir besoin de se
-    // reconnecter à Discord.
-    notify(
-      'Export planifié — impossible',
-      `${schedule.guildName} : ${result.error ?? 'erreur inconnue'}. Ouvre Discord pour réessayer.`,
-    );
-  }
-}
 
 /** Onglet Discord prêt : reprises automatiques côté moteur + planifié en attente. */
 async function onDiscordTabReady(): Promise<void> {
   await forwardCommand({ cmd: 'discord-tab-ready' });
-  const pending = await takePending(chrome.storage.local);
-  if (!pending) return;
-  const result = await forwardCommand({
-    cmd: 'scheduled-export-fire', guildId: pending.guildId, guildName: pending.guildName,
-  });
-  if (!result.ok && result.error === SCHEDULE_NO_TAB) {
-    await markPending(chrome.storage.local, pending); // toujours pas prêt : on garde
-  }
+  await wakeSchedule('tab');
 }
 
 // --- relais de commandes ---

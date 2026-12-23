@@ -5,6 +5,8 @@
  * d'export, et notifie l'UI Preact à chaque changement. Tourne dans le
  * content script de la page Discord.
  */
+import { loadCoverage } from '../../engine/coverage';
+import type { FireOutcome } from '../../engine/schedule-host';
 import { CheckpointStore } from '../../engine/checkpoint-store';
 import type { ExportRunSummary } from '../../messaging';
 import { DiscordApi } from '../../engine/discord-api';
@@ -35,7 +37,6 @@ import {
 } from '../../engine/checkpoint-types';
 import {
   DiscordApiError,
-  isAutoResumable,
   isLatchingStop,
   isStopError,
   type DiscordErrorKind,
@@ -389,6 +390,17 @@ function pushLog(log: string[], line: string): void {
   if (log.length > MAX_LOG) log.splice(0, log.length - MAX_LOG);
 }
 
+/** Erreur Discord → issue d'une sauvegarde planifiée. */
+function problemOf(kind: DiscordErrorKind | null): FireOutcome {
+  switch (kind) {
+    case 'no-tab': case 'no-client': return 'no-tab';
+    case 'forbidden': case 'not_found': return 'gone'; // serveur supprimé, quitté ou interdit
+    case 'auth': return 'signed-out';
+    case 'refused': case 'blocked': case 'rate-limited': return 'refused';
+    default: return 'error';
+  }
+}
+
 export class VespryController {
   readonly store = new CheckpointStore();
   /**
@@ -648,21 +660,24 @@ export class VespryController {
   async fireScheduledExport(
     guildId: string,
     guildName: string,
-  ): Promise<'queued' | 'no-tab' | 'no-channels'> {
+  ): Promise<FireOutcome> {
     if (!this.api && !(await this.loadSession())) {
       this.notify();
-      return this.sessionFailure === 'no-tab' || this.sessionFailure === 'no-client'
-        ? 'no-tab'
-        : 'no-channels';
+      // Ici, on n'a encore rien demandé sur le serveur : aucun refus ne veut dire qu'il a disparu.
+      const problem = problemOf(this.sessionFailure);
+      return problem === 'gone' ? 'error' : problem;
     }
+    // Une sauvegarde encore en cours ou en pause reprendra : une seconde relirait les mêmes messages.
+    const open = (await this.store.listRuns()).some((r) => r.guildId === guildId && r.origin === 'schedule'
+      && (r.status === 'in_progress' || r.status === 'paused'));
+    if (open) return 'unfinished';
     let channels: RawChannel[];
     try {
       channels = await this.loadChannels(guildId);
     } catch (e) {
-      if (isAutoResumable(e)) return 'no-tab';
-      return 'no-channels';
+      return problemOf(e instanceof DiscordApiError ? e.kind : null);
     }
-    if (channels.length === 0) return 'no-channels';
+    if (channels.length === 0) return 'error';
     await this.enqueue(
       { id: guildId, name: guildName },
       channels,
@@ -810,19 +825,6 @@ export class VespryController {
   }
 
   /**
-   * Date de début du dernier export abouti d'un serveur — sert de plancher
-   * à l'export incrémental. `undefined` si le serveur n'a jamais été exporté.
-   */
-  private async lastExportTime(guildId: string): Promise<number | undefined> {
-    const runs = await this.store.listRuns(); // déjà trié récent → ancien
-    const prev = runs.find(
-      (r) => r.guildId === guildId
-        && (r.status === 'completed' || r.status === 'partial'),
-    );
-    return prev?.createdAt;
-  }
-
-  /**
    * Ajoute une tâche d'export à la file et lance le traitement.
    *
    * `triggeredBy` indique l'origine du run :
@@ -841,25 +843,25 @@ export class VespryController {
   ): Promise<void> {
     const { incremental, ...rest } = extras;
     const options: ExportOptions = { media, ...rest };
-    // Export incrémental : plancher temporel = début du dernier export abouti.
-    // Quand l'utilisateur coche « incrémental » mais n'a jamais exporté ce
-    // serveur, le `sinceMs` reste indéfini et le run est en fait un export
-    // complet — c'était silencieux et trompeur. On garde l'export complet
-    // (c'est le bon comportement), mais on signale clairement dans le log.
+    // Export incrémental : le moteur pose un plancher par salon au démarrage (`coverage.ts`). Ici, seulement le
+    // journal : sans aucun export antérieur c'est un export complet, et ça doit se voir.
     // Fabrique, pas texte : l'horodatage est pris au moment où la tâche est
     // créée (plus bas), comme avant, pas pendant la découverte des fils.
     let incrementalNote: (() => string) | null = null;
     if (incremental) {
-      const since = await this.lastExportTime(guild.id);
-      if (since !== undefined) {
-        options.sinceMs = since;
-        const d = new Date(since).toISOString().replace('T', ' ').slice(0, 16);
+      const scope = triggeredBy === 'schedule' ? 'backup' : 'all';
+      options.floors = scope;
+      const covered = await loadCoverage(this.store, guild.id, scope);
+      const known = channels.flatMap((c) => covered.get(c.id) ?? []);
+      if (known.length > 0) {
+        // La plus ancienne : aucun salon ne repart de plus tard que la date annoncée.
+        const d = new Date(Math.min(...known)).toISOString().replace('T', ' ').slice(0, 16);
         incrementalNote = () => journal('log.incremental_since', { date: d });
       } else {
         incrementalNote = () => journal('log.incremental_first');
       }
     }
-    const runId = await planGuildExport(this.store, guild, channels, options, true);
+    const runId = await planGuildExport(this.store, guild, channels, options, true, triggeredBy);
     const initialLog: string[] = [];
     if (incrementalNote) initialLog.push(incrementalNote());
     this.queue.push({

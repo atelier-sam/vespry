@@ -1,11 +1,14 @@
-# Site public de Vespry : fichiers statiques seuls, aucun code côté serveur.
+# Site public de Vespry : fichiers statiques. Un seul code côté serveur, worker.mjs, pour lire les vidéos par morceaux.
 # Publier : node build.mjs, puis wrangler deploy (voir README.md).
 name = "vespry-site"
 compatibility_date = "2026-12-01"
 workers_dev = false
+main = "./worker.mjs"
 
 [assets]
 directory = "./dist"
+binding = "ASSETS"
+run_worker_first = ["/video/*"]
 not_found_handling = "404-page"
 # Jamais "force-trailing-slash" : `croquis.html` de l'export d'exemple deviendrait `croquis/`, et ses images
 # relatives (`../avatars/…`) partiraient un dossier trop bas. Les dossiers gardent leur barre finale ici aussi.

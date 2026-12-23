@@ -104,6 +104,13 @@ export function homePage(l, { T, stores, page, owl, guide, support, footerLinks,
     </div>
   </section>
 
+  <section class="band film" id="video" aria-labelledby="film-h">
+    <div class="wrap">
+      <div class="head"><h2 id="film-h">${h.film.h2}</h2><p>${h.film.p}</p></div>
+      <div class="film__box" data-perch><video controls playsinline preload="none" width="1920" height="1080" poster="/video/poster-${l}.webp?v=${imageVersion(`../video/poster-${l}.webp`)}" src="/video/vespry-${l}.mp4?v=${imageVersion(`../video/vespry-${l}.mp4`)}" aria-label="${esc(h.film.label)}"></video></div>
+    </div>
+  </section>
+
   <section class="band zip" id="features" aria-labelledby="zip-h">
     <div class="wrap">
       <div class="head"><h2 id="zip-h">${h.zip.h2}</h2><p>${h.zip.p}</p></div>
@@ -202,6 +209,7 @@ ${chat.html}
       image: `${ORIGIN}/img/share-${l}.jpg`, screenshot: `${ORIGIN}/img/panel-${l}.webp`, installUrl: liveStores, sameAs: [GITHUB, ...liveStores],
       publisher: { '@type': 'Organization', name: 'L’Atelier de Sam', url: 'https://atelier-sam.fr' },
     },
+    { '@type': 'VideoObject', name: h.film.h2, description: h.film.desc, inLanguage: l, thumbnailUrl: `${ORIGIN}/video/poster-${l}.jpg`, contentUrl: `${ORIGIN}/video/vespry-${l}.mp4`, uploadDate: '2026-12-23T00:00:00+01:00', duration: 'PT46S', about: { '@id': `${ORIGIN}/#app` } },
     { '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a.replace(/href="\//g, `href="${ORIGIN}/`) } })) },
   ];
   return page({ l, url: home(l), alt: home(l === 'en' ? 'fr' : 'en'), title: h.title, desc: h.desc, body, schema, home: true });

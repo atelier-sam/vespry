@@ -34,3 +34,10 @@ AGENTS.md
 .cursor/
 
 /dist-e2e/
+
+# Vidéo : dépendances, rendus et bande-son générée (scripts/son.mjs)
+/video/out/
+/video/public/audio/
+
+# Images de la vraie interface (video/capture/stills.mjs) : lourdes, refaites à volonté.
+/video/public/ui/

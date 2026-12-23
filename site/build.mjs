@@ -406,6 +406,8 @@ await writeFile(join(dist, '_headers'), `/*
   Cache-Control: public, max-age=0, must-revalidate
 /img/*
   Cache-Control: public, max-age=86400
+/video/*
+  Cache-Control: public, max-age=31536000, immutable
 /demo/*
   Cache-Control: public, max-age=3600
   X-Robots-Tag: noindex

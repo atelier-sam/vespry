@@ -34,7 +34,7 @@ export function explorer(l, t) {
         <div class="tree"><p class="tree__root">studio-kitsune.zip <small>${size(zipSize)}</small></p><ul class="tree__list" tabindex="0" aria-label="${t.tree}">${tree}</ul>
           <a class="btn tree__zip" href="/demo/${l}/studio-kitsune.zip" download>${t.download}</a></div>
         <div class="zip__view">
-          <div class="zip__bar"><b data-name>${first}</b><button type="button" data-copy hidden>${t.ui.copy}</button><a href="${url(l, first)}" target="_blank" data-open>${t.ui.open}</a></div>
+          <div class="zip__bar"><button type="button" class="zip__back" data-back hidden>← ${t.ui.back}</button><b data-name>${first}</b><button type="button" data-copy hidden>${t.ui.copy}</button><a href="${url(l, first)}" target="_blank" data-open>${t.ui.open}</a></div>
           <p class="zip__note" data-note>${t.ui.notes.html}</p>
           <div class="file" data-view aria-live="polite"><iframe src="${url(l, first)}" title="${first}" loading="lazy"></iframe></div>
         </div>

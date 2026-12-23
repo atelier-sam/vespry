@@ -26,12 +26,18 @@ export const H = {
       },
       size: '48 MB',
     },
+    film: {
+      h2: 'Vespry in 46 seconds',
+      p: 'The real extension, on a made-up server. Better with the sound on.',
+      label: 'Presentation video: ticking channels, an export that resumes after a crash, the .zip and automatic backups',
+      desc: 'Vespry, a free and open source browser extension, saves a whole Discord channel to your computer: every message, in HTML, JSON, CSV or TXT. The export resumes after a crash, and automatic backups keep the new messages.',
+    },
     zip: {
       h2: 'Open the .zip',
       p: 'This is a real export, made by Vespry from a made-up server. Every file opens here, and the paths inside them are links.',
       tree: 'Files in the export', download: 'Download this .zip',
       ui: {
-        copy: 'Copy', copied: 'Copied', open: 'Full page', error: 'This file did not load. Open it full page.',
+        back: 'Back', copy: 'Copy', copied: 'Copied', open: 'Full page', error: 'This file did not load. Open it full page.',
         notes: {
           html: 'The conversation as Discord shows it, offline, with its pictures, voice messages and threads. You can select and copy it.',
           json: 'Follows a public schema, for a script or an AI tool. Every picture and voice note has its path in the folder.',
@@ -158,12 +164,18 @@ export const H = {
       },
       size: '48 Mo',
     },
+    film: {
+      h2: 'Vespry en 46 secondes',
+      p: 'La vraie extension, sur un serveur inventé. C’est mieux avec le son.',
+      label: 'Vidéo de présentation : des salons cochés, un export qui reprend après un plantage, le .zip et les sauvegardes automatiques',
+      desc: 'Vespry, extension gratuite et libre, enregistre tout un salon Discord sur ton ordinateur : chaque message, en HTML, JSON, CSV ou TXT. L’export reprend après un plantage, et les sauvegardes automatiques gardent les nouveaux messages.',
+    },
     zip: {
       h2: 'Ouvre le .zip',
       p: 'C’est un vrai export, fait par Vespry sur un serveur inventé. Chaque fichier s’ouvre ici, et les chemins qu’ils contiennent sont des liens.',
       tree: 'Fichiers de l’export', download: 'Télécharger ce .zip',
       ui: {
-        copy: 'Copier', copied: 'Copié', open: 'Pleine page', error: 'Ce fichier ne s’est pas chargé. Ouvre-le en pleine page.',
+        back: 'Retour', copy: 'Copier', copied: 'Copié', open: 'Pleine page', error: 'Ce fichier ne s’est pas chargé. Ouvre-le en pleine page.',
         notes: {
           html: 'La conversation comme dans Discord, hors ligne, avec ses images, ses vocaux et ses fils. Tu peux tout sélectionner et copier.',
           json: 'Suit un format public, pour un script ou un outil d’IA. Chaque image et chaque vocal a son chemin dans le dossier.',

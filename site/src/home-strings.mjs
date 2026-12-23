@@ -37,7 +37,7 @@ export const H = {
       p: 'This is a real export, made by Vespry from a made-up server. Every file opens here, and the paths inside them are links.',
       tree: 'Files in the export', download: 'Download this .zip',
       ui: {
-        copy: 'Copy', copied: 'Copied', open: 'Full page', error: 'This file did not load. Open it full page.',
+        back: 'Back', copy: 'Copy', copied: 'Copied', open: 'Full page', error: 'This file did not load. Open it full page.',
         notes: {
           html: 'The conversation as Discord shows it, offline, with its pictures, voice messages and threads. You can select and copy it.',
           json: 'Follows a public schema, for a script or an AI tool. Every picture and voice note has its path in the folder.',
@@ -175,7 +175,7 @@ export const H = {
       p: 'C’est un vrai export, fait par Vespry sur un serveur inventé. Chaque fichier s’ouvre ici, et les chemins qu’ils contiennent sont des liens.',
       tree: 'Fichiers de l’export', download: 'Télécharger ce .zip',
       ui: {
-        copy: 'Copier', copied: 'Copié', open: 'Pleine page', error: 'Ce fichier ne s’est pas chargé. Ouvre-le en pleine page.',
+        back: 'Retour', copy: 'Copier', copied: 'Copié', open: 'Pleine page', error: 'Ce fichier ne s’est pas chargé. Ouvre-le en pleine page.',
         notes: {
           html: 'La conversation comme dans Discord, hors ligne, avec ses images, ses vocaux et ses fils. Tu peux tout sélectionner et copier.',
           json: 'Suit un format public, pour un script ou un outil d’IA. Chaque image et chaque vocal a son chemin dans le dossier.',

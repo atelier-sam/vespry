@@ -28,8 +28,41 @@ if (zip) {
     return rows.filter((r) => r.length > 1);
   };
   let raw = null; let turn = 0;
-  const open = async (link, focus) => {
+  /**
+   * Liens suivis DANS une conversation (image, vocal, vidéo, fil) : sans ceci, le fichier remplaçait la page dans
+   * le cadre, coupé, sans retour possible (Samuel, 23/12/2026). L'explorateur l'ouvre, et `trail` garde le chemin.
+   */
+  const back = $('[data-back]', zip);
+  const trail = [];
+  const key = (href) => decodeURIComponent(new URL(href, location.href).pathname).replace(/\.html$/, '');
+  const inside = (frame, link, top) => {
+    const wire = () => {
+      const doc = frame.contentDocument;
+      if (!doc?.body || doc.URL === 'about:blank' || doc.wired) return;
+      doc.wired = true;
+      if (top) {
+        // Les images se chargent en différé : sans les attendre, la page est trop courte pour revenir au bon endroit.
+        const seek = () => frame.contentWindow?.scrollTo(0, top);
+        const wait = [...doc.images].map((i) => { i.loading = 'eager'; return i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; }); });
+        seek(); Promise.all(wait).then(seek);
+      }
+      doc.addEventListener('click', (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        const a = e.target.closest('a[href]');
+        const target = a && links.find((x) => key(x.href) === key(a.href));
+        if (!target) return;
+        e.preventDefault();
+        trail.push({ link, top: frame.contentWindow.scrollY });
+        open(target);
+        back.focus({ preventScroll: true }); // tout de suite : Échap doit marcher même si le fichier tarde
+      });
+    };
+    frame.addEventListener('load', wire);
+    wire();
+  };
+  const open = async (link, focus, top = 0) => {
     const { file, kind } = link.dataset;
+    back.hidden = !trail.length;
     turn += 1;
     const mine = turn;
     links.forEach((a) => a.toggleAttribute('aria-current', a === link));
@@ -40,7 +73,7 @@ if (zip) {
     if (focus) link.focus({ preventScroll: true });
     raw = null;
     let box;
-    if (kind === 'html') { box = document.createElement('iframe'); box.src = link.href; box.title = file; } else if (kind === 'image') {
+    if (kind === 'html') { box = document.createElement('iframe'); box.src = link.href; box.title = file; inside(box, link, top); } else if (kind === 'image') {
       box = new Image(); box.src = link.href; box.alt = file;
     } else if (kind === 'video' || kind === 'audio') { box = document.createElement(kind); box.src = link.href; box.controls = true; } else {
       box = document.createElement(kind === 'csv' ? 'div' : 'pre');
@@ -69,9 +102,13 @@ if (zip) {
     const target = link ?? (go && links.find((a) => a.dataset.file === go.dataset.go));
     if (!target) return;
     e.preventDefault();
+    trail.length = 0;
     open(target, Boolean(go));
   });
-  // Un lien suivi DANS la page HTML d'exemple (le fil) doit rester à sa place : rien à faire.
+  const goBack = () => { const from = trail.pop(); if (from) open(from.link, true, from.top); };
+  back.addEventListener('click', goBack);
+  zip.addEventListener('keydown', (e) => { if (e.key === 'Escape' && trail.length) goBack(); });
+  inside($('iframe', view), links.find((a) => a.hasAttribute('aria-current')));
   copy.hidden = false;
   copy.addEventListener('click', async () => {
     const frame = $('iframe', view);

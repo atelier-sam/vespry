@@ -7,7 +7,7 @@
  * ce que promet l'interface.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { VespryController } from './controller';
+import { downloadViaWorker, VespryController } from './controller';
 import { CheckpointStore } from '../../engine/checkpoint-store';
 import { ALL_MEDIA, type ExportRun } from '../../engine/checkpoint-types';
 import { FakeTransport, instantPacer, ok } from '../../engine/test-fakes';
@@ -124,10 +124,36 @@ describe('tâche terminée reconstruite au démarrage', () => {
   it('une panne du téléchargement est journalisée, sans rejet', async () => {
     const runId = await seedCompletedRun();
     const { c } = await restartedController(vi.fn(async () => { throw new Error('downloads refusé'); }));
-    await expect(c.downloadZip(runId)).resolves.toBeUndefined();
+    await expect(c.downloadZip(runId)).resolves.toBe(false);
     // Le journal est dans la langue de l'interface : on compare à la clé, pas à un texte français.
     const line = t('log.download_failed', { error: 'Error: downloads refusé' });
     expect(view(c, runId)?.log.some((l) => l.endsWith(line))).toBe(true);
+  });
+});
+
+describe('« enregistré » veut dire : entier sur le disque', () => {
+  it('downloadZip attend la fin et rend vrai ; tâche inconnue : faux', async () => {
+    const runId = await seedCompletedRun();
+    const { c, download } = await restartedController();
+    await expect(c.downloadZip(runId)).resolves.toBe(true);
+    expect((download.mock.calls[0] as unknown[])[2]).toBe(true);
+    await expect(c.downloadZip('inconnue')).resolves.toBe(false);
+  });
+
+  it('Chrome : `{ ok: false }` ou une réponse absente du service worker est un échec', async () => {
+    const sendMessage = vi.fn();
+    vi.stubGlobal('chrome', { runtime: { sendMessage } });
+    try {
+      sendMessage.mockResolvedValueOnce({ ok: false, error: 'disque plein' });
+      await expect(downloadViaWorker('blob:x', 'a.zip', true)).rejects.toThrow('disque plein');
+      sendMessage.mockResolvedValueOnce(undefined);
+      await expect(downloadViaWorker('blob:x', 'a.zip', true)).rejects.toThrow();
+      sendMessage.mockResolvedValueOnce({ ok: true });
+      await expect(downloadViaWorker('blob:x', 'a.zip', true)).resolves.toBeUndefined();
+      expect(sendMessage).toHaveBeenLastCalledWith({ kind: 'do-download', url: 'blob:x', filename: 'a.zip', untilSaved: true });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

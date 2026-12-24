@@ -4,7 +4,8 @@
  * Une action détruit : trois choses doivent être vraies à CHAQUE message.
  *  1. Il vient de la liste du plan, et de nulle part ailleurs.
  *  2. Il est relu juste avant d'agir (`recheck`) et passe à nouveau `verdict` :
- *     auteur, salon, dates, épinglé. Un plan peut avoir des heures.
+ *     auteur, salon, dates, épinglé. Un plan peut avoir des heures. L'âge de
+ *     cette relecture est contrôlé une dernière fois au moment d'émettre.
  *  3. Son résultat est enregistré avant de passer au suivant.
  *
  * La relecture coûte peu : une page de recherche rend 25 de ses propres
@@ -14,7 +15,7 @@
  * Aucun nouvel essai ici : l'attente d'un 429 court et l'arrêt net sont ceux
  * de `DiscordApi`, communs à tout Vespry.
  */
-import type { DiscordApi, OwnMessagePage, OwnMessageSearch } from './discord-api';
+import { SendCancelled, type DiscordApi, type OwnMessagePage, type OwnMessageSearch } from './discord-api';
 import type { CleanupStore } from './cleanup-store';
 import {
   addSample,
@@ -40,8 +41,8 @@ const INDEX_WAIT_SEC = { min: 5, max: 60 };
 /** Résultats fantômes sautés avant d'abandonner un salon (la recherche en accepte 9 975, soit 400 requêtes pour rien). */
 const MAX_OFFSET = 1_000;
 const HISTORY_PAGE = 100;
-/** Au-delà, une relecture ne vaut plus : on relit. */
-const FRESH_MS = 10 * 60_000;
+/** Au-delà, une relecture ne vaut plus : on relit. Moins que la plus courte pause longue du Pacer (8 min). */
+const FRESH_MS = 5 * 60_000;
 /** Échecs de suite (réseau, 5xx) avant de s'arrêter. */
 const MAX_FAILURES = 3;
 /** Refus dans un même salon avant d'abandonner ce salon. */
@@ -86,10 +87,11 @@ function isLocal(e: unknown): e is DiscordApiError {
 const isClosed = (e: unknown): boolean => isLocal(e) && (e.kind === 'forbidden' || e.kind === 'not_found');
 
 export class CleanupRunner {
-  /** Messages relus il y a peu, par id. */
-  private readonly fresh = new Map<Snowflake, RawMessage>();
-  private freshAt = 0;
+  /** Messages relus il y a peu, par id, avec l'heure de leur lecture. */
+  private readonly fresh = new Map<Snowflake, { m: RawMessage; at: number }>();
   private readonly threads = new Map<Snowflake, CleanupChannel>();
+  /** Noms des salons du serveur, lus une fois quand la recherche porte sur tout le serveur. */
+  private guildNames: Map<Snowflake, string> | null = null;
 
   constructor(
     private readonly api: DiscordApi,
@@ -132,7 +134,25 @@ export class CleanupRunner {
   }
 
   private channelName(id: Snowflake): string | null {
-    return this.channel(id)?.name ?? null;
+    return this.channel(id)?.name ?? this.guildNames?.get(id) ?? null;
+  }
+
+  /**
+   * Sur tout un serveur, la recherche ne nomme que les fils. Sans la liste des
+   * salons, l'aperçu ne pourrait pas dire d'où vient chaque message.
+   */
+  private async loadNames(messages: readonly RawMessage[]): Promise<void> {
+    const { scope } = this.job;
+    if (this.guildNames || scope.kind !== 'guild' || scope.channels !== 'all') return;
+    if (messages.every((m) => this.channel(m.channel_id))) return;
+    this.guildNames = new Map();
+    try {
+      const channels = await this.api.getGuildChannels(scope.guildId);
+      if (Array.isArray(channels)) for (const c of channels) if (c.name) this.guildNames.set(c.id, c.name);
+    } catch (e) {
+      // Un nom manquant n'empêche pas de chercher ; un arrêt net, si.
+      if (!isLocal(e)) throw e;
+    }
   }
 
   // --- 1. Plan (lecture seule) ---
@@ -141,6 +161,7 @@ export class CleanupRunner {
     const { job, opts } = this;
     opts.onLog({ type: 'search-start' });
     if (job.action === 'unreact') await this.planReactions();
+    else if (job.messageIds) await this.planPicked(job.messageIds);
     else await this.planMessages();
     // Pause demandée pendant la dernière page : elle gagne sur « prêt ».
     opts.signal.throwIfAborted();
@@ -148,6 +169,45 @@ export class CleanupRunner {
     await this.save();
     const skipped = Object.values(job.counts.skipped).reduce((a, b) => a + b, 0);
     opts.onLog({ type: 'planned', found: job.counts.found, skipped });
+  }
+
+  /**
+   * Messages cochés à la main : lus dans l'historique du salon, une page
+   * servant à tous ceux qu'elle couvre. Un message coché absent de sa page est
+   * écarté et compté, jamais supposé.
+   */
+  private async planPicked(messageIds: readonly Snowflake[]): Promise<void> {
+    const { job, opts } = this;
+    const channelId = (job.scope.channels as CleanupChannel[])[0]?.id as Snowflake;
+    const { scan } = job;
+    let left = [...new Set(messageIds)]
+      .filter((id) => scan.before === null || isOlder(id, scan.before))
+      .sort((a, b) => (isOlder(a, b) ? 1 : -1));
+    for (let pages = 1; left.length > 0; pages += 1) {
+      const newest = left[0] as Snowflake;
+      let page: RawMessage[] = [];
+      try {
+        page = await this.api.getMessages(channelId, nextId(newest), opts.signal);
+      } catch (e) {
+        if (!isClosed(e)) throw e;
+        this.closed(channelId);
+      }
+      if (page.length === 0) job.incomplete = true;
+      const byId = new Map(page.filter((m) => isId(m?.id)).map((m) => [m.id, m]));
+      // Page vide ou salon fermé : rien de plus ancien n'est lisible.
+      const oldest = [...byId.keys()].reduce<Snowflake | null>((a, id) => (a === null || isOlder(id, a) ? id : a), null);
+      const covered = (id: Snowflake): boolean => oldest === null || id === newest || !isOlder(id, oldest);
+      const now = left.filter(covered);
+      const targets = now.flatMap((id) => {
+        const m = byId.get(id);
+        if (m) return this.retain(m) ?? [];
+        job.counts.skipped.unreadable += 1;
+        return [];
+      });
+      left = left.filter((id) => !covered(id));
+      scan.before = now.at(-1) as Snowflake;
+      await this.recordPage(targets, now.length, pages);
+    }
   }
 
   private query(channelId: Snowflake | undefined, maxId: Snowflake | null): OwnMessageSearch {
@@ -205,6 +265,7 @@ export class CleanupRunner {
         }
         // Une page pleine se vérifie toujours : le total est faux quand l'index bouge.
         const finished = scan.offset === 0 && page.hits < SEARCH_PAGE && page.total <= page.hits;
+        await this.loadNames(older);
         const targets = older.flatMap((m) => this.retain(m) ?? []);
         scan.before = last.id;
         scan.offset = 0;
@@ -287,7 +348,9 @@ export class CleanupRunner {
     job.counts.found += 1;
     if (!job.foundIn.some((c) => c.id === m.channel_id)) {
       // Salon que la recherche ne nomme pas : traité comme un fil, donc copié tel quel.
-      job.foundIn.push(this.channel(m.channel_id) ?? { id: m.channel_id, name: m.channel_id, type: ChannelType.PUBLIC_THREAD });
+      job.foundIn.push(this.channel(m.channel_id) ?? {
+        id: m.channel_id, name: this.channelName(m.channel_id) ?? m.channel_id, type: ChannelType.PUBLIC_THREAD,
+      });
     }
     addSample(job.sample, sampleOf(m, this.channelName(m.channel_id), emoji));
     return {
@@ -397,23 +460,37 @@ export class CleanupRunner {
 
   /** Traite un message et rend son résultat. Une panne de Discord remonte à `act`. */
   private async apply(t: CleanupTarget): Promise<[state: TargetState, note?: string]> {
+    // Une pause du Pacer (jusqu'à une heure) peut tomber entre la relecture et
+    // l'envoi : rien ne part alors, et on relit.
+    for (;;) {
+      try {
+        return await this.applyOnce(t);
+      } catch (e) {
+        if (!(e instanceof SendCancelled)) throw e;
+      }
+    }
+  }
+
+  private async applyOnce(t: CleanupTarget): Promise<[state: TargetState, note?: string]> {
     const { job, api, opts: { signal } } = this;
     const m = await this.recheck(t);
+    const stillFresh = (): boolean => this.known(t.messageId) !== null;
     if (m === null) return ['gone'];
     // Déjà réécrit avant un plantage : ne pas l'envoyer une seconde fois.
     if (job.action === 'edit' && m.author?.id === job.accountId && m.content === job.replacement) return ['done'];
     const why = m.channel_id === t.channelId ? verdict(job, m) : 'elsewhere';
     if (why !== null) return ['spared', why];
     signal.throwIfAborted();
-    if (job.action === 'delete') await api.deleteOwnMessage(t.channelId, t.messageId, signal);
-    else if (job.action === 'edit') await api.editOwnMessage(t.channelId, t.messageId, job.replacement as string, signal);
-    else {
+    if (job.action === 'delete') await api.deleteOwnMessage(t.channelId, t.messageId, signal, stillFresh);
+    else if (job.action === 'edit') {
+      await api.editOwnMessage(t.channelId, t.messageId, job.replacement as string, signal, stillFresh);
+    } else {
       const { emoji } = t;
       if (!emoji) return ['spared', 'unreadable'];
       const still = m.reactions?.some((r) => r.me === true && r.emoji.id === emoji.id
         && (emoji.id !== null || r.emoji.name === emoji.name));
       if (!still) return ['gone'];
-      await api.removeOwnReaction(t.channelId, t.messageId, emoji, signal);
+      await api.removeOwnReaction(t.channelId, t.messageId, emoji, signal, stillFresh);
     }
     return ['done'];
   }
@@ -438,13 +515,14 @@ export class CleanupRunner {
    * La recherche d'abord (25 messages d'un coup). Si elle ne le cite pas, cela
    * ne prouve rien (index en retard, texte modifié) : l'historique du salon
    * tranche. Pour une réaction, l'historique seul : la recherche ne les rend pas.
+   *
+   * Historique vide : Discord répond ainsi quand on n'a plus le droit de le
+   * lire. Le message existe peut-être encore, donc `refused`, jamais « disparu ».
    */
   private async recheck(t: CleanupTarget): Promise<RawMessage | null> {
-    if (Date.now() - this.freshAt > FRESH_MS) this.fresh.clear();
-    const known = this.fresh.get(t.messageId);
+    const known = this.known(t.messageId);
     if (known) return known;
     this.fresh.clear();
-    this.freshAt = Date.now();
     const { signal } = this.opts;
     const from = nextId(t.messageId);
     if (this.job.action !== 'unreact') {
@@ -456,11 +534,22 @@ export class CleanupRunner {
         if (!isLocal(e)) throw e;
       }
     }
-    if (!this.fresh.has(t.messageId)) this.remember(await this.api.getMessages(t.channelId, from, signal));
-    return this.fresh.get(t.messageId) ?? null;
+    if (!this.fresh.has(t.messageId)) {
+      const page = await this.api.getMessages(t.channelId, from, signal);
+      if (page.length === 0) throw new DiscordApiError('forbidden', 200, 'Historique du salon vide ou illisible');
+      this.remember(page);
+    }
+    return this.fresh.get(t.messageId)?.m ?? null;
+  }
+
+  /** Le message s'il a été relu il y a moins de `FRESH_MS`. */
+  private known(id: Snowflake): RawMessage | null {
+    const read = this.fresh.get(id);
+    return read && Date.now() - read.at <= FRESH_MS ? read.m : null;
   }
 
   private remember(messages: RawMessage[]): void {
-    for (const m of messages) if (isId(m?.id)) this.fresh.set(m.id, m);
+    const at = Date.now();
+    for (const m of messages) if (isId(m?.id)) this.fresh.set(m.id, { m, at });
   }
 }

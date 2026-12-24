@@ -112,6 +112,23 @@ describe('parcours', () => {
   });
 });
 
+describe('messages cochés dans l\'aperçu', () => {
+  it('seuls les miens, non épinglés et cochés partent ; la vue dit combien étaient cochés', async () => {
+    const d = new FakeDiscord([msg(1), msg(2), msg(3, { pinned: true }), msg(4, { author: { id: OTHER, username: 'autre' } })]);
+    const c = await boot(d);
+    const { cleanupId: id = '' } = await c.cleanup.exec({ cmd: 'cleanup-plan', request: {
+      action: 'delete', filters: {}, messageIds: [2, 3, 4].map((n) => msg(n).id),
+      scope: { kind: 'guild', guildId: '1', guildName: 'Serveur', channels: [{ id: '11', name: 'général', type: 0 }] },
+    } });
+    await until(c, 'planned');
+    expect(view(c)).toMatchObject({ picked: 3, counts: { found: 1, skipped: { pinned: 1, 'not-mine': 1 } } });
+    expect(view(c)).not.toHaveProperty('messageIds');
+    await c.cleanup.start(id);
+    await until(c, 'completed');
+    expect(d.messages.map((m) => m.id)).toEqual([1, 3, 4].map((n) => msg(n).id));
+  });
+});
+
 describe('un ménage et un export ne tournent jamais ensemble', () => {
   it('export en cours : le ménage attend et le dit', async () => {
     const d = new FakeDiscord([msg(1)]);

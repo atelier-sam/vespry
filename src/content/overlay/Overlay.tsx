@@ -253,10 +253,10 @@ async function downloadWithTemplate(
       guildName: item.guildName,
       now: new Date(),
     });
-    controller.downloadZip(item.runId, filename);
+    void controller.downloadZip(item.runId, filename);
   } catch {
     // Storage indisponible — on délègue au comportement par défaut.
-    controller.downloadZip(item.runId);
+    void controller.downloadZip(item.runId);
   }
 }
 
@@ -279,7 +279,7 @@ export function Overlay({
   /** Sélection manuelle de messages, par salon (salonId → ids de messages). */
   const [manualSel, setManualSel] = useState<Map<string, Set<string>>>(new Map());
   /**
-   * Modale de purge ouverte (Phase 2). Pointe sur le salon dont la sélection
+   * Fenêtre de suppression des messages cochés. Pointe sur le salon dont la sélection
    * manuelle est en cours de validation. `null` = modale fermée.
    */
   const [purgeTarget, setPurgeTarget] = useState<RawChannel | null>(null);
@@ -1390,10 +1390,11 @@ export function Overlay({
           guild={activeGuild}
           channel={purgeTarget}
           messageIds={[...(manualSel.get(purgeTarget.id) ?? new Set<string>())]}
+          isDm={activeGuild.id === DM_ZONE}
           onClose={() => setPurgeTarget(null)}
           onConfirmed={() => {
             // Vide la sélection manuelle pour le salon ciblé — éviter de
-            // re-cibler des messages que la purge va supprimer.
+            // re-cibler des messages qui vont être supprimés.
             const next = new Map(manualSel);
             next.delete(purgeTarget.id);
             setManualSel(next);

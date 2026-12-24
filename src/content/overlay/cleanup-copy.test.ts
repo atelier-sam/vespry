@@ -1,21 +1,46 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { QueueItemView } from '../../messaging';
 import type { RawChannel } from '../../engine/types';
-import { channelsToCopy, copyStep } from './cleanup-copy';
+import { channelsToCopy, copyStep, saveThenStart } from './cleanup-copy';
 
 const ch = (id: string, type = 0): RawChannel & { name: string } => ({ id, type, name: `salon ${id}` });
-const GUILD = { kind: 'guild' as const, guildId: '1', guildName: 'Serveur' };
-
 describe('salons copiés avant un ménage', () => {
-  it('tout le serveur : les fils et vocaux où le plan a trouvé des messages en font partie', () => {
-    const ids = channelsToCopy({ ...GUILD, channels: 'all' }, [ch('1'), ch('9', 11)], [ch('1'), ch('2')]).map((c) => c.id);
-    expect(ids).toEqual(['1', '2', '9']);
+  it('ceux où le plan a trouvé des messages, fils compris, et aucun autre', () => {
+    const copy = channelsToCopy([ch('1'), ch('9', 11)], [{ ...ch('1'), topic: 'sujet' }, ch('2')]);
+    expect(copy.map((c) => c.id)).toEqual(['1', '9']);
+    expect(copy[0]?.topic).toBe('sujet');
+  });
+});
+
+describe('la copie s\'enregistre AVANT la première suppression', () => {
+  const start = () => vi.fn(async (): Promise<'state' | null> => null);
+
+  it('fichier entier : le ménage part, après l\'enregistrement', async () => {
+    const go = start();
+    let saved: (ok: boolean) => void = () => {};
+    const run = saveThenStart(() => new Promise<boolean>((r) => { saved = r; }), () => true, go);
+    await new Promise((r) => setTimeout(r, 5));
+    expect(go).not.toHaveBeenCalled();
+    saved(true);
+    expect(await run).toBeNull();
+    expect(go).toHaveBeenCalledTimes(1);
   });
 
-  it('liste choisie : exactement celle du plan, même si l\'écran n\'en montre qu\'une partie', () => {
-    const copy = channelsToCopy({ ...GUILD, channels: [ch('1'), ch('3')] }, [], [{ ...ch('1'), topic: 'sujet' }, ch('2')]);
-    expect(copy.map((c) => c.id)).toEqual(['1', '3']);
-    expect(copy[0]?.topic).toBe('sujet');
+  it('enregistrement refusé ou en panne : rien ne part, et on le dit', async () => {
+    const go = start();
+    expect(await saveThenStart(async () => false, () => true, go)).toBe('copy');
+    expect(await saveThenStart(async () => { throw new Error('panne'); }, () => true, go)).toBe('copy');
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it('abandon ou écran fermé pendant l\'enregistrement : rien ne part', async () => {
+    const go = start();
+    expect(await saveThenStart(async () => true, () => false, go)).toBeNull();
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it('refus du moteur : son code remonte', async () => {
+    expect(await saveThenStart(async () => true, () => true, async () => 'state' as const)).toBe('state');
   });
 });
 

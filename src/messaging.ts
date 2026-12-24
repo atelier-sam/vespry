@@ -16,7 +16,7 @@ import type {
   SelectionZone,
   ZoneMode,
 } from './engine/checkpoint-types';
-import type { RawChannel, RawGuild, RawMessage, Snowflake, StopKind } from './engine/types';
+import type { RawChannel, RawGuild, RawMessage, StopKind } from './engine/types';
 import type { DonorFeed } from './donors';
 import type { PaceMode, PaceWait } from './engine/pacer';
 import type { CleanupError, CleanupRequest, CleanupView } from './engine/cleanup-types';
@@ -121,40 +121,12 @@ export interface QueueItemView {
   stopReason?: StopKind;
 }
 
-/**
- * Vue d'une tâche de purge (Phase 2 — fonctionnalité de suppression).
- *
- * Parallèle à `QueueItemView`, indépendante de l'export. Le moteur supprime
- * les messages un par un côté Discord ; la vue lit ces champs pour afficher
- * la progression (« 12 / 50 supprimés, 1 échec »).
- */
-export interface PurgeItemView {
-  /** Id local de la purge (`purge_<ts>_<rand>`) — pas lié à Discord. */
-  runId: string;
-  guildName: string;
-  channelId: Snowflake;
-  channelName: string;
-  status: 'in_progress' | 'completed' | 'partial' | 'failed';
-  /** Nombre total de messages dans la sélection initiale. */
-  total: number;
-  /** Messages traités avec succès (204 ou 404 — idempotent). */
-  done: number;
-  /** Messages refusés (403) ou en erreur non récupérable, traités quand même. */
-  failed: number;
-  /** Lignes de la mini-console (plafonné à 250). */
-  log: string[];
-  /** Raison d'un arrêt net (cf. `QueueItemView.stopReason`). */
-  stopReason?: StopKind;
-}
-
 export interface VespryState {
   ready: boolean;
   error: string | null;
   userName: string | null;
   guilds: RawGuild[];
   queue: QueueItemView[];
-  /** File des opérations de purge en cours / terminées (Phase 2). */
-  purgeQueue: PurgeItemView[];
   /** Ménages, du plus ancien au plus récent (cf. `docs/MENAGE.md`). */
   cleanups: CleanupView[];
   /** Rythme appliqué par le moteur (réglage « Rythme »). */
@@ -243,17 +215,6 @@ export type VespryCommand =
       /** Nom du .zip, calculé par l'hôte (le moteur Chrome n'a pas `chrome.storage`). */
       saveAs: string;
     }
-  | {
-      /**
-       * Phase 2 — purge de messages. La sélection vient de l'overlay
-       * (cases cochées dans l'aperçu, validation explicite par l'utilisateur).
-       */
-      cmd: 'purge';
-      guild: RawGuild;
-      channelId: Snowflake;
-      channelName: string;
-      messageIds: Snowflake[];
-    }
   /**
    * Un onglet Discord vient d'ouvrir son canal REST. Le moteur reprend les
    * runs en pause faute d'onglet et tire un export planifié en attente.
@@ -312,8 +273,6 @@ export interface CommandResponse {
   donors?: DonorFeed | null;
   /** URL de la session Stripe Checkout (commande `checkout`). */
   checkoutUrl?: string;
-  /** Id local de la purge créée (commande `purge`). */
-  purgeRunId?: string;
   /** Id de l'export créé (commande `enqueue`). */
   runId?: string;
   /** Id du ménage créé (commande `cleanup-plan`). */
@@ -388,6 +347,8 @@ export interface DoDownloadMessage {
   kind: 'do-download';
   url: string;
   filename: string;
+  /** Ne répondre `ok` qu'une fois le fichier entier sur le disque. */
+  untilSaved: boolean;
 }
 
 export function isDoDownload(m: unknown): m is DoDownloadMessage {

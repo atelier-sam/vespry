@@ -2,7 +2,7 @@
  * Moteur du ménage. Action destructrice : chaque invariant a son test, joué
  * contre un petit Discord en mémoire qui compte tout ce qui part.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CleanupRunner, type CleanupLogEvent } from './cleanup-runner';
 import { CleanupStore } from './cleanup-store';
 import {
@@ -10,6 +10,7 @@ import {
   type CleanupFilters, type CleanupJob, type CleanupRequest,
 } from './cleanup-types';
 import { DiscordApi } from './discord-api';
+import { Pacer, type RequestKind } from './pacer';
 import { FakeDiscord, instantPacer, ME, msg, ok, OTHER, status, T0 } from './test-fakes';
 import type { RawChannel, RawMessage, RawReaction } from './types';
 
@@ -122,6 +123,15 @@ describe('plan : lecture seule', () => {
     const job = await newJob();
     await execute(d, job);
     expect(job.foundIn.map((c) => c.id).sort()).toEqual(['11', '12']);
+  });
+
+  it('tout le serveur : chaque message de l\'aperçu porte le nom de son salon, lu une seule fois', async () => {
+    const d = new FakeDiscord([...range(30).map((n) => msg(n)), msg(40, { channel_id: '12' })], [CH('11'), CH('12', 2)]);
+    const job = await newJob();
+    await execute(d, job);
+    expect(new Set(job.sample.map((s) => s.channelName))).toEqual(new Set(['salon 11', 'salon 12']));
+    expect(job.foundIn.map((c) => c.name).sort()).toEqual(['salon 11', 'salon 12']);
+    expect(d.calls.filter((c) => c.path === '/guilds/1/channels')).toHaveLength(1);
   });
 
   it('salon illisible : ignoré, les autres sont lus, la liste est dite incomplète', async () => {
@@ -266,6 +276,105 @@ describe('seulement ce que le plan a trouvé', () => {
   });
 });
 
+describe('messages cochés à la main', () => {
+  const ONE = { ...GUILD, channels: [CH('11')] };
+  const ids = (...n: number[]): string[] => n.map((x) => msg(x).id);
+
+  it('les autres, les épinglés et les non cochés ne sont jamais touchés', async () => {
+    const d = new FakeDiscord([msg(1), msg(2, { author: other }), msg(3, { pinned: true }), msg(4), msg(5)]);
+    const job = await full(d, { scope: ONE, messageIds: ids(1, 2, 3, 4) });
+    expect(written(d).sort()).toEqual(ids(1, 4).sort());
+    expect(job.counts).toMatchObject({ found: 2, done: 2, skipped: { 'not-mine': 1, pinned: 1 } });
+  });
+
+  it('le plan lit l\'historique, une page pour plusieurs messages, sans rien écrire', async () => {
+    const d = new FakeDiscord(range(250).map((n) => msg(n)));
+    const job = await newJob({ scope: ONE, messageIds: ids(250, 249, 160, 3) });
+    await execute(d, job);
+    expect(job).toMatchObject({ status: 'planned', incomplete: false, counts: { found: 4 } });
+    expect(d.calls.map((c) => c.path.split('?')[0])).toEqual(['/channels/11/messages', '/channels/11/messages']);
+    expect(d.writes).toEqual([]);
+  });
+
+  it('message coché disparu : écarté et compté, les autres suivent', async () => {
+    const d = new FakeDiscord([msg(1), msg(3)]);
+    const job = await newJob({ scope: ONE, messageIds: ids(1, 2, 3, 9) });
+    await execute(d, job);
+    expect(job).toMatchObject({ status: 'planned', counts: { found: 2, skipped: { unreadable: 2 } } });
+  });
+
+  it('historique vide ou salon fermé : rien n\'est retenu, et la liste est dite incomplète', async () => {
+    for (const answer of [ok([]), status(403, { code: 50001 })]) {
+      const d = new FakeDiscord([msg(1), msg(2)]);
+      d.hook = () => answer;
+      const job = await newJob({ scope: ONE, messageIds: ids(1, 2) });
+      await execute(d, job);
+      expect(job).toMatchObject({ status: 'planned', incomplete: true, counts: { found: 0, skipped: { unreadable: 2 } } });
+      expect(d.calls).toHaveLength(1);
+    }
+  });
+
+  it('interrompu entre deux pages : reprend sans doublon', async () => {
+    const d = new FakeDiscord(range(250).map((n) => msg(n)));
+    const job = await newJob({ scope: ONE, messageIds: ids(250, 100, 1) });
+    const run: Run = { log: [], abort: new AbortController() };
+    d.hook = () => { if (d.calls.length === 2) run.abort.abort(); return undefined; };
+    await execute(d, job, run);
+    d.hook = null;
+    const saved = (await store.listJobs())[0] as CleanupJob;
+    await execute(d, saved);
+    expect(saved).toMatchObject({ status: 'planned', counts: { found: 3 } });
+    expect((await store.targets(saved.id)).map((t) => t.messageId)).toEqual(ids(250, 100, 1));
+  });
+
+  it('`verdict` refuse lui-même un id hors liste', () => {
+    const rules = { action: 'delete' as const, accountId: ME, scope: ONE, filters: {}, messageIds: ids(1) };
+    expect(verdict(rules, msg(1))).toBeNull();
+    expect(verdict(rules, msg(2))).toBe('elsewhere');
+  });
+});
+
+describe('la relecture vaut au moment d\'émettre', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  /** Pacer dont la première écriture tombe sur une pause d'une heure, `during` se passe pendant ce temps. */
+  class PausingPacer extends Pacer {
+    private paused = false;
+    constructor(private readonly during: () => void) {
+      let t = 0;
+      super('discreet', { now: () => (t += 1), sleep: async () => {}, random: () => 0 });
+    }
+    override run<T>(kind: RequestKind, fn: () => Promise<T>): Promise<T> {
+      if (kind !== 'delete' || this.paused) return super.run(kind, fn);
+      this.paused = true;
+      return super.run(kind, async () => { this.during(); return fn(); });
+    }
+  }
+
+  const reactions = [{ count: 1, me: true, emoji: { id: null, name: '👍' } }];
+  for (const request of [
+    { action: 'delete' }, { action: 'edit', replacement: '.' }, { action: 'unreact' },
+  ] as Partial<CleanupRequest>[]) {
+    it(`${request.action} : épinglé pendant une longue pause → relu, épargné, et le suivant est traité`, async () => {
+      const d = new FakeDiscord([msg(1, { reactions }), msg(2, { reactions })]);
+      const job = await newJob(request);
+      await execute(d, job);
+      const real = Date.now.bind(Date);
+      let shift = 0;
+      vi.spyOn(Date, 'now').mockImplementation(() => real() + shift);
+      const pacer = new PausingPacer(() => {
+        shift = 60 * 60_000;
+        (d.messages[1] as RawMessage).pinned = true;
+      });
+      const api = new DiscordApi({ transport: d, pacer });
+      api.bindUser(ME);
+      await execute(d, go(job), undefined, api);
+      expect(written(d)).toEqual([msg(1).id]);
+      expect(job).toMatchObject({ status: 'completed', counts: { done: 1, spared: 1 } });
+    });
+  }
+});
+
 describe('arrêt net au premier refus', () => {
   const stops = [
     ['auth', status(401)],
@@ -291,6 +400,17 @@ describe('arrêt net au premier refus', () => {
       expect(d.calls).toHaveLength(before); // verrou posé : aucune requête
     });
   }
+
+  it('historique vide à la relecture : refusé, jamais « déjà disparu »', async () => {
+    const d = new FakeDiscord(range(5).map((n) => msg(n)));
+    const job = await newJob();
+    await execute(d, job);
+    // Droit de lire l'historique perdu : la recherche ne cite plus rien, l'historique rend une page vide.
+    d.hook = (r) => (r.path.includes('/search') ? ok({ total_results: 0, messages: [] }) : ok([]));
+    await execute(d, go(job));
+    expect(job).toMatchObject({ status: 'partial', counts: { done: 0, gone: 0, refused: 5 } });
+    expect(d.writes).toEqual([]);
+  });
 
   it('403 sur un message isolé : compté, on continue ; 404 : déjà fait', async () => {
     const d = new FakeDiscord(range(4).map((n) => msg(n)));
@@ -387,7 +507,7 @@ describe('reprise', () => {
     const job = await newJob();
     d.hook = async () => { await store.deleteJob(job.id); return undefined; };
     await execute(d, job);
-    expect(d.calls).toHaveLength(1);
+    expect(d.calls.filter((c) => c.path.includes('/search'))).toHaveLength(1);
     expect(await store.listJobs()).toEqual([]);
   });
 
@@ -491,6 +611,15 @@ describe('contrôle d\'une demande', () => {
     expect(requestError({ ...base, action: 'edit' })).toBe('replacement');
     expect(requestError({ ...base, action: 'edit', replacement: 'x'.repeat(2001) })).toBe('replacement');
     expect(requestError({ ...base, replacement: 'x' })).toBe('replacement');
+  });
+  it('messages cochés : un salon, des ids valides, liste non vide, suppression seulement', () => {
+    const picked: CleanupRequest = { ...base, scope: { ...GUILD, channels: [CH('11')] }, messageIds: ['1', '2'] };
+    expect(requestError(picked)).toBeNull();
+    expect(requestError({ ...picked, messageIds: [] })).toBe('scope');
+    expect(requestError({ ...picked, messageIds: ['1', '../x'] })).toBe('scope');
+    expect(requestError({ ...picked, scope: GUILD })).toBe('scope');
+    expect(requestError({ ...picked, scope: { ...GUILD, channels: [CH('11'), CH('12')] } })).toBe('scope');
+    expect(requestError({ ...picked, action: 'unreact' })).toBe('state');
   });
   it('snowflakeAt : l\'id porte la date', () => {
     expect(Number(BigInt(snowflakeAt(T0)) >> 22n) + 1_420_070_400_000).toBe(T0);

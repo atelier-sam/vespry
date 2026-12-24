@@ -1,131 +1,149 @@
 /**
- * Modale de suppression de messages (Phase 2 — purge).
+ * Fenêtre « Supprimer des messages » : les messages cochés dans l'aperçu.
  *
- * Triple garde-fou : ne s'ouvre qu'avec une sélection manuelle ≥ 1 message,
- * affiche le compte et le nom du salon, ET exige que l'utilisateur tape un
- * mot de confirmation (« SUPPRIMER » en FR, « DELETE » en EN — défini par
- * `t('purge.confirm_word')`) avant que le bouton rouge final s'active.
+ * Elle passe par le moteur du ménage (`docs/MENAGE.md`), comme l'onglet
+ * « Ménage » : un plan d'abord, qui écarte les messages des autres et les
+ * épinglés, puis l'action sur ce plan et sur rien d'autre, après le mot tapé.
  *
- * Une fois lancée, la modale reste ouverte et affiche la progression issue
- * de `controller.purgeQueue` (qui pousse via le broadcast d'état). À la fin
- * (statut `completed` / `partial` / `failed`), la modale affiche un bandeau
- * et offre un bouton « Fermer ».
- *
- * Export discret (06/11/2026) : la modale rappelle le risque de sanction et
- * porte le réglage « Rythme » (Discret par défaut). Un arrêt net (refus de
- * Discord, onglet fermé) affiche sa raison traduite.
- *
- * Composant isolé dans son propre fichier pour éviter les conflits sur
- * `Overlay.tsx` avec les autres chantiers Phase 2/3 en parallèle.
+ * Le ménage préparé ici est oublié si on ferme sans le lancer. Lancé puis mis
+ * en pause, il reste dans l'onglet « Ménage », où il se reprend.
  */
-import { useEffect, useState } from 'preact/hooks';
-import type { PurgeItemView } from '../../messaging';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { JSX } from 'preact';
+import { processedOf, stopKey, type CleanupView } from '../../engine/cleanup-types';
 import type { RemoteController } from '../../ui/remote-controller';
 import type { RawChannel, RawGuild } from '../../engine/types';
 import { currentLocale, t } from '../../ui/i18n';
 import { confirmWordMatches } from '../../ui/confirm-word';
+import { skippedOf } from './cleanup-form';
 import { PaceSetting } from './PaceSetting';
 
 interface Props {
   controller: RemoteController;
   guild: RawGuild;
+  isDm: boolean;
   channel: RawChannel;
-  /** Ids de messages à supprimer (issus de `manualSel`). */
+  /** Ids des messages cochés (issus de `manualSel`), lus à l'ouverture. */
   messageIds: string[];
-  /** Fermeture demandée par l'utilisateur (X, Esc, ou bouton Fermer). */
   onClose: () => void;
-  /**
-   * Notifié quand l'utilisateur valide la purge (= le bouton rouge final
-   * vient d'être cliqué). Permet à l'overlay de vider la sélection manuelle
-   * concernée pour éviter de re-cibler des messages supprimés.
-   */
+  /** La suppression est lancée : l'overlay vide la sélection concernée. */
   onConfirmed: () => void;
 }
 
-/** Statut « purge encore active » = `in_progress`. */
-function isRunning(p: PurgeItemView | null): boolean {
-  return p !== null && p.status === 'in_progress';
-}
-
 export function PurgeModal({
-  controller, guild, channel, messageIds, onClose, onConfirmed,
-}: Props): preact.JSX.Element {
+  controller, guild, isDm, channel, messageIds, onClose, onConfirmed,
+}: Props): JSX.Element {
   const confirmWord = t('purge.confirm_word');
+  const channelName = channel.name ?? t('clean.unknown_channel');
   const [typed, setTyped] = useState('');
-  const [purgeId, setPurgeId] = useState<string | null>(null);
+  const [planId, setPlanId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const closed = useRef(false);
 
-  // L'item de purge actif (s'il existe dans la file). On le pioche par id ;
-  // dès que la PurgeQueue diffuse une mise à jour, le composant re-render
-  // (Overlay propage déjà le tick via subscribe).
-  const item: PurgeItemView | null = purgeId
-    ? controller.purgeQueue.find((p) => p.runId === purgeId) ?? null
-    : null;
+  const errorText = (code: string): string =>
+    code === 'unreachable' ? t('clean.unreachable') : t(`cleanup.error.${code}`);
 
-  // Esc ferme la modale tant qu'on n'a pas lancé la purge — après, on bloque
-  // pour éviter une fermeture accidentelle en plein milieu.
+  // Le plan se fait une fois, sur la sélection vue à l'ouverture.
+  useEffect(() => {
+    const picked = [{ id: channel.id, name: channelName, type: channel.type }];
+    void controller.planCleanup({
+      action: 'delete',
+      scope: isDm
+        ? { kind: 'dm', channels: picked }
+        : { kind: 'guild', guildId: guild.id, guildName: guild.name, channels: picked },
+      filters: { keepPinned: true },
+      messageIds,
+    }).then((r) => {
+      if ('error' in r) setError(errorText(r.error));
+      else if (closed.current) void controller.deleteCleanup(r.id);
+      else setPlanId(r.id);
+    });
+    return () => { closed.current = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const job: CleanupView | null = controller.cleanups.find((c) => c.id === planId) ?? null;
+  const acting = job?.phase === 'run';
+  const running = acting && job?.status === 'running';
+  const finished = job?.status === 'completed' || job?.status === 'partial';
+  const total = job?.counts.found ?? 0;
+
+  function close(): void {
+    // En pleine suppression, une fermeture ferait croire qu'elle s'arrête.
+    if (running || submitting) return;
+    closed.current = true;
+    if (job && (!acting || finished)) void controller.deleteCleanup(job.id);
+    onClose();
+  }
+
   useEffect(() => {
     function onKey(e: KeyboardEvent): void {
-      if (e.key === 'Escape' && !isRunning(item)) onClose();
+      if (e.key === 'Escape') close();
     }
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [item, onClose]);
+  });
+
+  async function command(run: Promise<string | null>): Promise<boolean> {
+    setError(null);
+    const code = await run;
+    if (code) setError(errorText(code));
+    return code === null;
+  }
 
   // Verrou d'arrêt posé (Discord a refusé) : pas de suppression tant que
   // l'utilisateur n'a pas levé le verrou depuis le bandeau du panneau.
-  const canConfirm = confirmWordMatches(typed, confirmWord, currentLocale()) && !submitting && purgeId === null
-    && controller.halt === null;
-  const total = messageIds.length;
+  const canConfirm = job?.status === 'planned' && total > 0 && !submitting && controller.halt === null
+    && confirmWordMatches(typed, confirmWord, currentLocale());
 
   async function onConfirm(): Promise<void> {
-    if (!canConfirm) return;
+    if (!canConfirm || !job) return;
     setSubmitting(true);
     try {
-      const id = await controller.purge(guild, channel.id, channel.name ?? channel.id, messageIds);
-      if (id) {
-        setPurgeId(id);
-        onConfirmed();
-      }
+      if (await command(controller.startCleanup(job.id))) onConfirmed();
     } finally {
       setSubmitting(false);
     }
   }
 
-  // Vue progression / bandeau de fin une fois la purge lancée.
-  const finished = item !== null && !isRunning(item);
+  const notMine = job?.counts.skipped['not-mine'] ?? 0;
+  const pinned = job?.counts.skipped.pinned ?? 0;
+  const others = job ? skippedOf(job.counts) - notMine - pinned : 0;
 
   return (
-    <div class="v-modal-bd" onClick={() => !isRunning(item) && onClose()}>
-      <div class="v-modal" onClick={(e) => e.stopPropagation()}>
+    <div class="v-modal-bd" onClick={close}>
+      <div class="v-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <div class="v-modal-hd">
           <span class="v-modal-title">{t('purge.modal_title')}</span>
-          {!isRunning(item) && (
-            <span class="v-modal-x" onClick={onClose}>×</span>
-          )}
+          {!running && <span class="v-modal-x" onClick={close}>×</span>}
         </div>
 
         <div class="v-modal-body">
-          {purgeId === null && (
+          {!error && (!job || job.status === 'planning') && <p class="v-help">{t('clean.searching', { n: total })}</p>}
+
+          {job?.status === 'planned' && (
             <>
-              <p class="v-modal-warn">
-                {t('purge.body', {
-                  n: String(total),
-                  channel: channel.name ?? channel.id,
-                })}
-              </p>
-              {/* Export discret : la suppression en série est l'usage le plus
-                  surveillé par Discord. Le risque est dit ici, à chaque fois,
-                  et le rythme se règle sans quitter la modale. */}
+              {total > 0
+                ? <p class="v-modal-warn">{t('purge.body', { n: total, channel: channelName })}</p>
+                : <p class="v-help">{t('clean.found', { n: 0 })}</p>}
+              {notMine > 0 && <p class="v-help">{t('purge.not_mine', { n: notMine })}</p>}
+              {pinned > 0 && <p class="v-help">{t('purge.pinned', { n: pinned })}</p>}
+              {others > 0 && <p class="v-help">{t('purge.other', { n: others })}</p>}
+            </>
+          )}
+
+          {job?.status === 'planned' && total > 0 && (
+            <>
+              {/* La suppression en série est l'usage le plus surveillé par
+                  Discord : le risque est dit ici, à chaque fois. */}
               <p class="v-modal-risk"><b>{t('tos.sanctions')}</b></p>
               <p class="v-modal-risk">{t('purge.risk')} {t('tos.no_guarantee')}</p>
               <PaceSetting controller={controller} />
               {controller.halt && (
                 <p class="v-modal-risk v-stop-reason" role="alert">{t(`stop.${controller.halt}`)}</p>
               )}
-              <p class="v-modal-confirm-help">
-                {t('purge.confirm_help', { word: confirmWord })}
-              </p>
+              <p class="v-modal-confirm-help">{t('purge.confirm_help', { word: confirmWord })}</p>
               <input
                 class="v-input v-modal-confirm-input"
                 type="text"
@@ -137,62 +155,51 @@ export function PurgeModal({
             </>
           )}
 
-          {item !== null && (
+          {job && acting && (
             <div class="v-purge-progress">
-              <div class="v-purge-counts">
-                {isRunning(item)
-                  ? t('purge.in_progress', {
-                      done: String(item.done),
-                      total: String(item.total),
-                      failed: String(item.failed),
-                    })
-                  : item.status === 'completed'
-                    ? t('purge.done', { n: String(item.done) })
-                    : t('purge.partial', {
-                        done: String(item.done),
-                        failed: String(item.failed),
-                      })}
-              </div>
-              <div class="v-purge-bar">
-                <div
-                  class="v-purge-bar-fill"
-                  style={`width: ${item.total > 0
-                    ? Math.min(100, Math.round(((item.done + item.failed) / item.total) * 100))
-                    : 0}%`}
-                />
-              </div>
-              {item.stopReason && (
-                <p class="v-modal-risk v-stop-reason">{t(`stop.${item.stopReason}`)}</p>
-              )}
-              {item.log.length > 0 && (
-                <pre class="v-purge-log">{item.log.slice(-6).join('\n')}</pre>
-              )}
+              <div class="v-purge-counts">{t('clean.progress', { done: processedOf(job.counts), total })}</div>
+              <progress class="v-clean-progress" max={total || 1} value={processedOf(job.counts)} />
+              <p class="v-help">
+                {t('clean.summary', {
+                  done: job.counts.done,
+                  gone: job.counts.gone,
+                  kept: job.counts.spared,
+                  refused: job.counts.refused,
+                  failed: job.counts.failed,
+                })}
+              </p>
+              {running && <p class="v-help">{t('clean.keep_open')}</p>}
+              {job.log.length > 0 && <pre class="v-purge-log">{job.log.slice(-6).join('\n')}</pre>}
             </div>
           )}
+
+          {job?.waiting && job.waiting !== 'pace' && (
+            <p class="v-help">{t(job.waiting === 'export' ? 'clean.waiting_export' : 'clean.waiting_rest')}</p>
+          )}
+          {job?.stop && <p class="v-modal-risk v-stop-reason" role="alert">{t(stopKey(job.stop))}</p>}
+          {error && <p class="v-modal-risk v-stop-reason" role="alert">{error}</p>}
         </div>
 
         <div class="v-modal-foot">
-          {purgeId === null ? (
-            <>
-              <span class="v-btn v-btn-ghost" onClick={onClose}>
-                {t('purge.cancel')}
-              </span>
-              <span
-                class={`v-btn v-btn-danger ${canConfirm ? '' : 'disabled'}`}
-                onClick={canConfirm ? () => void onConfirm() : undefined}
-              >
-                {submitting
-                  ? '…'
-                  : t('purge.button', { n: String(total) })}
-              </span>
-            </>
-          ) : (
-            <span
-              class={`v-btn ${finished ? '' : 'disabled'}`}
-              onClick={finished ? onClose : undefined}
-            >
-              {t('purge.close')}
-            </span>
+          {!running && (
+            <button type="button" class="v-btn v-btn-ghost" onClick={close}>
+              {acting || error ? t('purge.close') : t('purge.cancel')}
+            </button>
+          )}
+          {job && running && (
+            <button type="button" class="v-btn v-btn-ghost" onClick={() => { void command(controller.pauseCleanup(job.id)); }}>
+              {t('clean.pause')}
+            </button>
+          )}
+          {job?.status === 'paused' && (
+            <button type="button" class="v-btn" onClick={() => { void command(controller.resumeCleanup(job.id)); }}>
+              {t('queue.resume')}
+            </button>
+          )}
+          {job?.status === 'planned' && total > 0 && (
+            <button type="button" class="v-btn v-btn-danger" disabled={!canConfirm} onClick={() => { void onConfirm(); }}>
+              {submitting ? '…' : t('purge.button', { n: total })}
+            </button>
           )}
         </div>
       </div>

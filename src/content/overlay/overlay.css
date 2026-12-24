@@ -1016,7 +1016,7 @@
 .v-exp, .v-link, .v-close { transition: color .12s ease, background .12s ease; }
 .v-cbx { transition: background .12s ease, border-color .12s ease; }
 
-/* ============ purge — Phase 2 ============
+/* ============ suppression ============
  * Bouton danger (rouge) pour les actions destructives et modale de
  * confirmation textuelle (taper « SUPPRIMER » avant activation du bouton
  * final). Le rouge utilisé est le var(--red) déjà défini par le thème. */
@@ -1092,17 +1092,6 @@
 .v-purge-counts {
   font-size: 15px;
   color: var(--text);
-}
-.v-purge-bar {
-  height: 8px;
-  background: var(--bg3, rgba(255,255,255,.06));
-  border-radius: 999px;
-  overflow: hidden;
-}
-.v-purge-bar-fill {
-  height: 100%;
-  background: var(--red, #e53935);
-  transition: width .2s ease;
 }
 .v-purge-log {
   margin: 0;
@@ -1349,6 +1338,7 @@
 .v-clean-copy input { margin-top: 4px; accent-color: var(--accent); }
 .v-clean-copy small { display: block; color: var(--muted); font-size: 13px; }
 .v-clean-progress { width: 100%; height: 8px; accent-color: var(--accent); }
+.v-clean-filters { margin: 0 0 14px; padding-left: 18px; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .v-clean-done { font-weight: 700; }
 .v-clean-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .v-side-foot .v-btn + .v-btn { margin-top: 8px; }

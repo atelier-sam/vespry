@@ -82,6 +82,13 @@ export type OwnMessagePage =
   /** Index pas prêt : rien à lire avant `retryAfterSec`. */
   | { ready: false; retryAfterSec: number };
 
+/** L'appelant a renoncé au moment d'émettre (`beforeSend`) : rien n'est parti. */
+export class SendCancelled extends Error {
+  constructor() {
+    super('envoi annulé avant émission');
+  }
+}
+
 export interface DiscordApiOptions {
   transport: DiscordTransport;
   pacer: Pacer;
@@ -178,21 +185,18 @@ export class DiscordApi {
     return new DiscordApiError(h.kind, h.status, `Arrêt en cours (${h.kind}) : ${h.message}`);
   }
 
-  /**
-   * `tolerate404` — résout avec `null` au lieu de lever `not_found` (DELETE
-   * d'un message déjà supprimé = succès idempotent).
-   */
+  /** `beforeSend` : dernier contrôle, joué au moment d'émettre, après les attentes du Pacer. */
   private async request<T>(
     path: string,
     opts: {
-      method?: TransportMethod; kind: RequestKind; tolerate404?: boolean;
-      signal?: AbortSignal | undefined; content?: string;
+      method?: TransportMethod; kind: RequestKind;
+      signal?: AbortSignal | undefined; content?: string; beforeSend?: (() => boolean) | undefined;
     },
   ): Promise<T | null> {
-    const { method = 'GET', kind, tolerate404 = false, content } = opts;
+    const { method = 'GET', kind, content } = opts;
     const req: TransportRequest = { method, path, ...(content !== undefined && { body: { content } }) };
     try {
-      return await this.requestOnce<T>(req, kind, tolerate404, opts.signal);
+      return await this.requestOnce<T>(req, kind, opts.signal, opts.beforeSend);
     } catch (e) {
       if (isLatchingStop(e) && !this.halt) {
         this.halt = e;
@@ -206,8 +210,8 @@ export class DiscordApi {
   private async requestOnce<T>(
     req: TransportRequest,
     kind: RequestKind,
-    tolerate404: boolean,
     signal?: AbortSignal,
+    beforeSend?: () => boolean,
   ): Promise<T | null> {
     const { method, path } = req;
     let consecutive429 = 0;
@@ -221,10 +225,11 @@ export class DiscordApi {
           // Vérifié au moment d'émettre, pas seulement à l'entrée : une
           // requête déjà en file derrière celle qui a été refusée ne part pas.
           if (this.halt) throw this.haltError();
+          if (beforeSend && !beforeSend()) throw new SendCancelled();
           return this.transport.send(this.boundUser ? { ...req, asUser: this.boundUser } : req);
         });
       } catch (e) {
-        if (e instanceof DiscordApiError) throw e;
+        if (e instanceof DiscordApiError || e instanceof SendCancelled) throw e;
         // Après remise au transport, un arrêt reste prioritaire même si
         // l'utilisateur a entre-temps supprimé l'export.
         if (e instanceof TransportError) throw fromTransport(e, path);
@@ -267,7 +272,6 @@ export class DiscordApi {
         throw new DiscordApiError('refused', 403, `Discord a refusé la requête (code ${code ?? '?'}) : ${path}`, code);
       }
       if (status === 404) {
-        if (tolerate404) return null;
         throw new DiscordApiError('not_found', 404, `Ressource introuvable : ${path}`, code);
       }
       throw new DiscordApiError('unknown', status, `Erreur HTTP ${status} sur ${path}`, code);
@@ -469,48 +473,6 @@ export class DiscordApi {
     return [...byId.values()];
   }
 
-  /**
-   * Supprime un message Discord (`DELETE /channels/{}/messages/{}`).
-   *
-   * Discord renvoie un 204 No Content en cas de succès. La méthode résout
-   * sans valeur — appel impératif uniquement.
-   *
-   * Gestion d'erreurs :
-   * - **204** → succès, on résout.
-   * - **404** → le message n'existe plus (déjà supprimé par l'utilisateur,
-   *   par un modérateur, par Vespry lui-même dans une exécution précédente).
-   *   On considère ça comme un **succès idempotent** : l'effet désiré est
-   *   atteint. On log un avertissement console, on ne lève pas.
-   * - **403** → permission refusée (ce n'est pas notre message et on n'est
-   *   pas modérateur du salon). Lève `DiscordApiError('forbidden')` —
-   *   l'appelant peut décider d'ignorer ou de remonter à l'utilisateur.
-   * - **401** → session expirée. Lève `DiscordApiError('auth')`.
-   * - **429** → politique commune de `request()` (attente courte ou arrêt).
-   *
-   * On ne supporte PAS `bulk-delete` (POST /messages/bulk-delete) :
-   * l'API exige des messages de moins de 14 jours, 2 à 100 par lot — trop
-   * spécifique pour gagner. On supprime un par un, au rythme du `Pacer`
-   * (type `delete` : 3-6 s en mode discret).
-   */
-  async deleteMessage(
-    channelId: Snowflake,
-    messageId: Snowflake,
-  ): Promise<void> {
-    const path = `/channels/${channelId}/messages/${messageId}`;
-    const result = await this.request<null>(path, {
-      method: 'DELETE',
-      kind: 'delete',
-      // 404 = idempotence : un message déjà supprimé est un succès (y compris
-      // quand un relais a expiré alors que le DELETE était déjà parti).
-      tolerate404: true,
-    });
-    // `result === null` est le seul cas attendu (204 ou 404 toléré).
-    // On le signale uniquement quand c'est un 404 — pas moyen de le savoir
-    // ici sans changer la signature de `request()`. On log au niveau
-    // appelant si besoin (la PurgeQueue saura distinguer).
-    void result;
-  }
-
   // --- Ménage : ses propres messages, un par un (cf. `cleanup-runner.ts`) ---
 
   /**
@@ -552,28 +514,35 @@ export class DiscordApi {
   }
 
   /**
-   * Écriture sur un de ses messages. Contrairement à `deleteMessage`, un 404
-   * remonte (`not_found`) : le ménage compte à part ce qui avait déjà disparu.
+   * Écriture sur un de ses messages. Un 404 remonte (`not_found`) : le ménage
+   * compte à part ce qui avait déjà disparu. `beforeSend` faux au moment
+   * d'émettre : rien ne part, `SendCancelled` est levée.
    */
-  private async write(path: string, method: 'DELETE' | 'PATCH', signal?: AbortSignal, content?: string): Promise<void> {
+  private async write(
+    path: string, method: 'DELETE' | 'PATCH', signal?: AbortSignal, beforeSend?: () => boolean, content?: string,
+  ): Promise<void> {
     if (this.boundUser === null) throw new DiscordApiError('auth', 0, 'Écriture sans compte lié');
-    await this.request(path, { method, kind: 'delete', signal, ...(content !== undefined && { content }) });
+    await this.request(path, { method, kind: 'delete', signal, beforeSend, ...(content !== undefined && { content }) });
   }
 
-  deleteOwnMessage(channelId: Snowflake, messageId: Snowflake, signal?: AbortSignal): Promise<void> {
-    return this.write(`/channels/${channelId}/messages/${messageId}`, 'DELETE', signal);
+  deleteOwnMessage(
+    channelId: Snowflake, messageId: Snowflake, signal?: AbortSignal, beforeSend?: () => boolean,
+  ): Promise<void> {
+    return this.write(`/channels/${channelId}/messages/${messageId}`, 'DELETE', signal, beforeSend);
   }
 
-  editOwnMessage(channelId: Snowflake, messageId: Snowflake, content: string, signal?: AbortSignal): Promise<void> {
-    return this.write(`/channels/${channelId}/messages/${messageId}`, 'PATCH', signal, content);
+  editOwnMessage(
+    channelId: Snowflake, messageId: Snowflake, content: string, signal?: AbortSignal, beforeSend?: () => boolean,
+  ): Promise<void> {
+    return this.write(`/channels/${channelId}/messages/${messageId}`, 'PATCH', signal, beforeSend, content);
   }
 
   async removeOwnReaction(
-    channelId: Snowflake, messageId: Snowflake, emoji: RawEmoji, signal?: AbortSignal,
+    channelId: Snowflake, messageId: Snowflake, emoji: RawEmoji, signal?: AbortSignal, beforeSend?: () => boolean,
   ): Promise<void> {
     const segment = emojiSegment(emoji);
     if (segment === null) throw new DiscordApiError('not_found', 0, 'Emoji sans nom, réaction inaccessible');
-    await this.write(`/channels/${channelId}/messages/${messageId}/reactions/${segment}/@me`, 'DELETE', signal);
+    await this.write(`/channels/${channelId}/messages/${messageId}/reactions/${segment}/@me`, 'DELETE', signal, beforeSend);
   }
 
   /**

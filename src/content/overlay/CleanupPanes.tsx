@@ -13,8 +13,7 @@ import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
   processedOf, stopKey,
-  type CleanupAction, type CleanupChannel, type CleanupFilters, type CleanupRequest, type CleanupScope,
-  type CleanupView,
+  type CleanupAction, type CleanupChannel, type CleanupRequest, type CleanupSample, type CleanupScope, type CleanupView,
 } from '../../engine/cleanup-types';
 import { ALL_MEDIA } from '../../engine/checkpoint-types';
 import type { RawChannel, RawGuild } from '../../engine/types';
@@ -24,7 +23,8 @@ import { formatLocale } from '../../ui/locale-format';
 import type { RemoteController } from '../../ui/remote-controller';
 import { OwlMark } from '../../ui/icons';
 import { Segmented } from './BackupView';
-import { channelsToCopy, copyStep } from './cleanup-copy';
+import { channelsToCopy, copyStep, saveThenStart } from './cleanup-copy';
+import { confirmableView, filterLines, readFilters, skippedOf } from './cleanup-form';
 import { PaceSetting } from './PaceSetting';
 
 /** Copie en cours avant le ménage. `runId` : la tâche d'export créée pour elle, null tant que le moteur n'a pas répondu. */
@@ -32,9 +32,6 @@ interface Copying {
   jobId: string;
   runId: string | null;
 }
-
-const startOfDay = (day: string): number => new Date(`${day}T00:00:00`).getTime();
-const endOfDay = (day: string): number => new Date(`${day}T23:59:59.999`).getTime();
 
 function duration(ms: number): string {
   const minutes = Math.max(1, Math.round(ms / 60_000));
@@ -73,10 +70,17 @@ export function CleanupPanes({ controller, guild, isDm, channels, selected, tota
   const [copyFirst, setCopyFirst] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  /** Id du ménage que la fenêtre de confirmation montre : elle ne vaut que pour lui. */
+  const [confirming, setConfirming] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
   const [copying, setCopying] = useState<Copying | null>(null);
-  const starting = useRef(false);
+  /** Copie dont l'enregistrement est lancé : une seule fois par copie. */
+  const starting = useRef<string | null>(null);
+  const afterInput = useRef<HTMLInputElement>(null);
+  const beforeInput = useRef<HTMLInputElement>(null);
+  /** Ménage qui attend sa copie ; null dès qu'on abandonne ou que l'écran se ferme. */
+  const awaited = useRef<string | null>(null);
+  useEffect(() => () => { awaited.current = null; }, []);
 
   const job: CleanupView | null = controller.cleanups[controller.cleanups.length - 1] ?? null;
   const picked = channels.filter((c) => selected.has(c.id));
@@ -85,8 +89,28 @@ export function CleanupPanes({ controller, guild, isDm, channels, selected, tota
   const onPlanScreen = !!job && !!guild && (job.scope.kind === 'dm' ? isDm : !isDm && job.scope.guildId === guild.id);
   const wantsCopy = copyFirst && !!job && job.action !== 'unreact';
   const copyBlocked = wantsCopy && !onPlanScreen;
-  const errorText = (code: string): string =>
-    code === 'unreachable' ? t('clean.unreachable') : t(`cleanup.error.${code}`);
+  const errorText = (code: string): string => {
+    if (code === 'unreachable') return t('clean.unreachable');
+    if (code === 'copy') return t('clean.copy_failed');
+    return code === 'bad-date' ? t('clean.bad_date') : t(`cleanup.error.${code}`);
+  };
+
+  // Un autre ménage est arrivé, ou celui-ci n'attend plus de confirmation : ce
+  // que la fenêtre montrait n'est plus vrai, le mot déjà tapé ne vaut plus rien.
+  const toConfirm = confirmableView(confirming, controller.cleanups);
+  useEffect(() => {
+    if (confirming !== null && !toConfirm) closeConfirm();
+  }, [confirming, toConfirm === null]);
+
+  function closeConfirm(): void {
+    setConfirming(null);
+    setTyped('');
+  }
+
+  function stopCopying(): void {
+    awaited.current = null;
+    setCopying(null);
+  }
 
   // La copie finie, le ménage part. Copie incomplète : on s'arrête là.
   const copy = copying
@@ -94,21 +118,25 @@ export function CleanupPanes({ controller, guild, isDm, channels, selected, tota
     : null;
   const sawPacking = useRef(false);
   useEffect(() => {
-    if (!copying || !copy || starting.current) return;
+    if (!copying || !copy || starting.current === copy.runId) return;
     if (copy.zipPacking) sawPacking.current = true;
     const step = copyStep(copy, sawPacking.current);
     if (step === 'wait') return;
     if (step === 'abort') {
-      setCopying(null);
+      stopCopying();
       setError(t('clean.copy_failed'));
       return;
     }
-    starting.current = true;
-    // Le .zip part en téléchargement AVANT la première suppression.
-    controller.downloadZip(copy.runId);
-    void controller.startCleanup(copying.jobId).then((code) => {
-      starting.current = false;
-      setCopying(null);
+    starting.current = copy.runId;
+    const { jobId } = copying;
+    // Le .zip est entier sur le disque AVANT la première suppression.
+    void saveThenStart(
+      () => controller.downloadZip(copy.runId),
+      () => awaited.current === jobId,
+      () => controller.startCleanup(jobId),
+    ).then((code) => {
+      if (awaited.current !== jobId) return;
+      stopCopying();
       if (code) setError(errorText(code));
     });
   }, [controller, copying, copy?.status, copy?.zipPacking, copy?.zipReady]);
@@ -116,14 +144,13 @@ export function CleanupPanes({ controller, guild, isDm, channels, selected, tota
   async function search(): Promise<void> {
     if (!guild || picked.length === 0 || busy) return;
     const list: CleanupChannel[] = picked.map((c) => ({ id: c.id, name: channelLabel(c), type: c.type }));
-    const filters: CleanupFilters = {
-      keepPinned,
-      ...(after && { afterMs: startOfDay(after) }),
-      ...(before && { beforeMs: endOfDay(before) }),
-      ...(keyword.trim() && { keyword: keyword.trim() }),
-      ...(hasAttachment && { hasAttachment }),
-      ...(hasLink && { hasLink }),
-    };
+    const filters = readFilters({
+      after: afterInput.current, before: beforeInput.current, keyword, hasAttachment, hasLink, keepPinned,
+    });
+    if (filters === 'bad-date') {
+      setError(errorText(filters));
+      return;
+    }
     const request: CleanupRequest = {
       action,
       scope: isDm
@@ -146,8 +173,7 @@ export function CleanupPanes({ controller, guild, isDm, channels, selected, tota
   }
 
   async function confirm(view: CleanupView): Promise<void> {
-    setConfirming(false);
-    setTyped('');
+    closeConfirm();
     if (!wantsCopy) {
       await command(controller.startCleanup(view.id));
       return;
@@ -159,6 +185,7 @@ export function CleanupPanes({ controller, guild, isDm, channels, selected, tota
     }
     setError(null);
     sawPacking.current = false;
+    awaited.current = view.id;
     setCopying({ jobId: view.id, runId: null });
     const period = view.filters.afterMs !== undefined || view.filters.beforeMs !== undefined
       ? [{
@@ -167,15 +194,16 @@ export function CleanupPanes({ controller, guild, isDm, channels, selected, tota
           ...(view.filters.beforeMs !== undefined && { beforeMs: view.filters.beforeMs }),
         }]
       : [];
-    const runId = await controller.enqueue(guild, channelsToCopy(view.scope, view.foundIn, channels), { ...ALL_MEDIA }, {
-      includeThreads: true,
+    const runId = await controller.enqueue(guild, channelsToCopy(view.foundIn, channels), { ...ALL_MEDIA }, {
+      // Les fils concernés sont déjà nommés dans `foundIn`.
+      includeThreads: false,
       zones: period,
       zoneMode: 'all',
       partitionSize: 0,
       formats: ['html', 'json'],
     });
     if (!runId) {
-      setCopying(null);
+      stopCopying();
       setError(t('clean.unreachable'));
       return;
     }
@@ -188,6 +216,14 @@ export function CleanupPanes({ controller, guild, isDm, channels, selected, tota
   const finished = job?.status === 'completed' || job?.status === 'partial';
   const found = job ? t(job.action === 'unreact' ? 'clean.found_react' : 'clean.found', { n: total }) : '';
   const word = !job || job.action === 'delete' ? t('purge.confirm_word') : t(`clean.word_${job.action}`);
+  const skipped = job ? skippedOf(job.counts) : 0;
+  const channelOf = (m: CleanupSample): string => {
+    const name = m.channelName
+      ?? job?.foundIn.find((c) => c.id === m.channelId && c.name !== c.id)?.name
+      ?? channels.find((c) => c.id === m.channelId)?.name;
+    if (!name) return t('clean.unknown_channel');
+    return job?.scope.kind === 'dm' ? name : `#${name}`;
+  };
   const goLabel = (view: CleanupView): string => t(`clean.go_${view.action}`, { n: view.counts.found });
 
   return (
@@ -215,7 +251,7 @@ export function CleanupPanes({ controller, guild, isDm, channels, selected, tota
               <div class="v-clean-msg" key={`${m.messageId}-${m.emoji?.name ?? ''}`}>
                 <div class="v-clean-when">
                   {new Date(m.timestampMs).toLocaleString(formatLocale(), { dateStyle: 'medium', timeStyle: 'short' })}
-                  {m.channelName && ` · #${m.channelName}`}
+                  {` · ${channelOf(m)}`}
                 </div>
                 <div>
                   {job.action === 'edit' ? <><s>{m.text}</s> <ins>{job.replacement}</ins></> : m.text}
@@ -261,9 +297,9 @@ export function CleanupPanes({ controller, guild, isDm, channels, selected, tota
               <div class="v-field">
                 <label>{t('clean.period')}</label>
                 <div class="v-clean-dates">
-                  <input class="v-input" type="date" value={after} onInput={(e) => setAfter((e.target as HTMLInputElement).value)} />
+                  <input ref={afterInput} class="v-input" type="date" value={after} onInput={(e) => setAfter((e.target as HTMLInputElement).value)} />
                   <span>→</span>
-                  <input class="v-input" type="date" value={before} onInput={(e) => setBefore((e.target as HTMLInputElement).value)} />
+                  <input ref={beforeInput} class="v-input" type="date" value={before} onInput={(e) => setBefore((e.target as HTMLInputElement).value)} />
                 </div>
               </div>
               <div class="v-field">
@@ -289,6 +325,9 @@ export function CleanupPanes({ controller, guild, isDm, channels, selected, tota
               {!isDm && !wholeServer && picked.length > 0 && <p class="v-help">{t('clean.threads_hint')}</p>}
             </>
           )}
+
+          {job && <FilterSummary view={job} />}
+          {job && skipped > 0 && <p class="v-help">{t('clean.skipped', { n: skipped })}</p>}
 
           {job && job.status === 'planned' && total > 0 && !copying && (
             <>
@@ -346,7 +385,7 @@ export function CleanupPanes({ controller, guild, isDm, channels, selected, tota
                 <p class="v-launch-sum">{t('clean.duration', { d: duration(job.estimatedMs) })}</p>
               )}
               {job.status === 'planned' && total > 0 && !copying && (
-                <button type="button" class="v-btn v-btn-danger" disabled={controller.halt !== null || copyBlocked} onClick={() => setConfirming(true)}>
+                <button type="button" class="v-btn v-btn-danger" disabled={controller.halt !== null || copyBlocked} onClick={() => { setTyped(''); setConfirming(job.id); }}>
                   {goLabel(job)}
                 </button>
               )}
@@ -363,7 +402,7 @@ export function CleanupPanes({ controller, guild, isDm, channels, selected, tota
               <button
                 type="button"
                 class="v-btn v-btn--ghost"
-                onClick={() => { setCopying(null); void command(controller.deleteCleanup(job.id)); }}
+                onClick={() => { stopCopying(); void command(controller.deleteCleanup(job.id)); }}
               >
                 {finished || (job.status === 'planned' && total === 0) ? t('clean.new') : t('clean.cancel')}
               </button>
@@ -372,12 +411,13 @@ export function CleanupPanes({ controller, guild, isDm, channels, selected, tota
         </div>
       </div>
 
-      {confirming && job && (
-        <div class="v-modal-bd" onClick={() => setConfirming(false)}>
+      {toConfirm && (
+        <div class="v-modal-bd" onClick={closeConfirm}>
           <div class="v-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-            <div class="v-modal-hd"><span class="v-modal-title">{goLabel(job)}</span></div>
+            <div class="v-modal-hd"><span class="v-modal-title">{goLabel(toConfirm)}</span></div>
             <div class="v-modal-body">
-              <p class="v-modal-warn">{t('clean.confirm_body', { where: where(job.scope) })}</p>
+              <p class="v-modal-warn">{t('clean.confirm_body', { where: where(toConfirm.scope) })}</p>
+              <FilterSummary view={toConfirm} />
               {wantsCopy && <p>{t('clean.confirm_copy')}</p>}
               <p class="v-modal-risk"><b>{t('tos.sanctions')}</b></p>
               <p class="v-modal-risk">{t('purge.risk')} {t('tos.no_guarantee')}</p>
@@ -388,17 +428,17 @@ export function CleanupPanes({ controller, guild, isDm, channels, selected, tota
                 value={typed}
                 autoFocus
                 onInput={(e) => setTyped((e.target as HTMLInputElement).value)}
-                onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') setConfirming(false); }}
+                onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') closeConfirm(); }}
               />
               <div class="v-clean-actions">
-                <button type="button" class="v-btn v-btn--ghost" onClick={() => setConfirming(false)}>{t('purge.cancel')}</button>
+                <button type="button" class="v-btn v-btn--ghost" onClick={closeConfirm}>{t('purge.cancel')}</button>
                 <button
                   type="button"
                   class="v-btn v-btn-danger"
                   disabled={copyBlocked || !confirmWordMatches(typed, word, currentLocale())}
-                  onClick={() => { void confirm(job); }}
+                  onClick={() => { void confirm(toConfirm); }}
                 >
-                  {goLabel(job)}
+                  {goLabel(toConfirm)}
                 </button>
               </div>
             </div>
@@ -406,6 +446,15 @@ export function CleanupPanes({ controller, guild, isDm, channels, selected, tota
         </div>
       )}
     </>
+  );
+}
+
+/** Les filtres DU PLAN, jamais ceux du formulaire : c'est sur eux que porte la confirmation. */
+function FilterSummary({ view }: { view: CleanupView }): JSX.Element {
+  return (
+    <ul class="v-clean-filters">
+      {filterLines(view).map((line) => <li key={line}>{line}</li>)}
+    </ul>
   );
 }
 

@@ -131,11 +131,14 @@ export class CleanupDesk {
   views(): CleanupView[] {
     const mode = this.deps.pacer.currentMode;
     return this.jobs.map((job): CleanupView => {
-      const { accountId: _account, scan: _scan, walk: _walk, pages: _pages, updatedAt: _updated, ...shown } = job;
+      const {
+        accountId: _account, scan: _scan, walk: _walk, pages: _pages, updatedAt: _updated, messageIds, ...shown
+      } = job;
       const wants = job.status === 'planning' || job.status === 'running';
       const active = this.active?.id === job.id;
       return {
         ...shown,
+        ...(messageIds && { picked: messageIds.length }),
         estimatedMs: job.phase === 'run' || job.status === 'planned' ? estimateMs(job, mode) : null,
         waiting: !wants ? null : active ? this.paceWait : this.deps.exporting() ? 'export' : null,
         log: this.logOf(job.id),
@@ -185,6 +188,7 @@ export class CleanupDesk {
       // Discord retire les espaces des bords : sans ça, un message déjà
       // réécrit ne serait jamais reconnu comme tel à la reprise.
       ...(req.replacement !== undefined && { replacement: req.replacement.trim() }),
+      ...(req.messageIds && { messageIds: [...new Set(req.messageIds)] }),
       status: 'planning',
       phase: 'plan',
       scan: { segment: 0, before: null, offset: 0 },

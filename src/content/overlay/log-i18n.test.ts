@@ -10,13 +10,14 @@
  *  2. LANGUES — les lignes qui portent un nom de salon restent masquables par
  *     le rapport de bug (`ReportRedactor`) dans chacune des 15 langues, sans
  *     rien masquer d'autre.
- *  3. BOUT EN BOUT — une vraie purge écrit ses lignes dans la langue de
+ *  3. BOUT EN BOUT — un vrai ménage écrit ses lignes dans la langue de
  *     l'interface (anglais, français, japonais).
  *
  * Chaque garde a son contrôle positif : une source fautive la fait rougir.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { IDBFactory } from 'fake-indexeddb';
 import * as ts from 'typescript';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ReportRedactor } from '../../diagnostics';
@@ -143,8 +144,8 @@ describe('journal d\'export : aucune ligne en dur dans controller.ts', () => {
     }
   });
 
-  it('la garde ne passe pas à vide : controller.ts porte bien une vingtaine de lignes de journal', () => {
-    expect((source.match(/\bjournal\(/g) ?? []).length).toBeGreaterThanOrEqual(20);
+  it('la garde ne passe pas à vide : controller.ts porte bien une quinzaine de lignes de journal', () => {
+    expect((source.match(/\bjournal\(/g) ?? []).length).toBeGreaterThanOrEqual(15);
   });
 
   describe('contrôle positif : chaque dérive rougit', () => {
@@ -214,13 +215,12 @@ describe('journal d\'export : aucune ligne en dur dans controller.ts', () => {
 const interpolate = (tpl: string, params: Record<string, string | number>): string =>
   tpl.replace(/\{(\w+)\}/g, (_m, k: string) => String(params[k] ?? `{${k}}`));
 
-/** Les lignes de journal qui portent un nom de salon (formatLog + début de purge). */
+/** Les lignes de journal qui portent un nom de salon (formatLog, salon fermé d'un ménage). */
 const CHANNEL_LINES: [key: string, params: Record<string, string | number>][] = [
   ['log.channel_start', {}],
   ['log.batch', { count: 100 }],
   ['log.media', { kind: 'Images', count: 12 }],
   ['log.channel_done', { total: 2 }],
-  ['log.purge_start', { count: 12 }],
   ['log.cleanup_channel_closed', {}],
 ];
 
@@ -246,86 +246,68 @@ describe('rapport de bug : le nom du salon est masqué dans chaque langue', () =
   });
 });
 
-// ─────────────────── 3. Bout en bout : une vraie purge ───────────────────
-
-const ME = { id: '123456789012345678', username: 'moi' };
-const GUILD = { id: '1100000000000000001', name: 'Groupe Test' };
-const CHANNEL_ID = '1100000000000000002';
-const M1 = '1100000000000000003';
-const M2 = '1100000000000000004';
+// ─────────────────── 3. Bout en bout : un vrai ménage ───────────────────
 
 /** Charge un contrôleur NEUF dont `t()` est dans la langue demandée (détectée à l'import). */
-async function controllerIn(language: string) {
+async function cleanupLog(language: string): Promise<string[]> {
   vi.stubGlobal('navigator', { language });
+  vi.stubGlobal('indexedDB', new IDBFactory());
   vi.resetModules();
   const { VespryController } = await import('./controller');
-  const fakes = await import('../../engine/test-fakes');
-  const transport = new fakes.FakeTransport([], (req) => {
-    if (req.path === '/users/@me') return fakes.ok(ME);
-    if (req.method === 'DELETE' && req.path.endsWith(M2)) return fakes.status(403, { code: 50013 });
-    if (req.method === 'DELETE') return fakes.status(204);
-    return fakes.ok([]);
-  });
+  const { FakeDiscord, instantPacer, msg, OTHER, status } = await import('../../engine/test-fakes');
+  const discord = new FakeDiscord([msg(1), msg(2), msg(3, { author: { id: OTHER, username: 'autre' } })]);
+  discord.hook = (r) => (r.method === 'DELETE' && r.path.endsWith(msg(1).id) ? status(403, { code: 50013 }) : undefined);
   const c = new VespryController({
-    transport,
-    pacer: fakes.instantPacer(),
-    requestToken: async () => 'jeton',
-    requestPace: async () => null,
-    reportSchema: async () => {},
+    transport: discord, pacer: instantPacer(), requestToken: async () => 'jeton',
+    requestPace: async () => null, reportSchema: async () => {},
   });
   await c.init();
-  return c;
-}
-
-async function purgeLog(language: string): Promise<string[]> {
-  const c = await controllerIn(language);
-  const id = await c.purgeMessages(GUILD as never, CHANNEL_ID, 'général', [M1, M2]);
-  await expect.poll(() => c.purgeQueue.find((p) => p.runId === id)?.status).toBe('partial');
-  return c.purgeQueue.find((p) => p.runId === id)?.log ?? [];
+  const plan = await c.cleanup.plan({
+    action: 'delete', filters: {}, messageIds: [1, 2, 3].map((n) => msg(n).id),
+    scope: { kind: 'guild', guildId: '1', guildName: 'Serveur', channels: [{ id: '11', name: 'général', type: 0 }] },
+  });
+  const id = 'id' in plan ? plan.id : '';
+  const view = () => c.toState().cleanups.find((j) => j.id === id);
+  await expect.poll(() => view()?.status).toBe('planned');
+  await c.cleanup.start(id);
+  await expect.poll(() => view()?.status).toBe('partial');
+  return view()?.log ?? [];
 }
 
 /** Retire l'horodatage « 16:12:22  » (format de la langue). */
 const noClock = (l: string): string => l.replace(/^[\d.:]+ {2}/, '');
 
-describe('purge de bout en bout : le journal suit la langue de l\'interface', () => {
+describe('ménage de bout en bout : le journal suit la langue de l\'interface', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.resetModules();
   });
 
   it('anglais', async () => {
-    const log = (await purgeLog('en-US')).map(noClock);
-    expect(log).toEqual([
-      '🗑 Deleting 2 msg · #général',
-      '· 1/2 processed (OK: 1, failed: 0)',
-      '⊘ 403 on message 1100000000000000004 — access denied',
-      '· 2/2 processed (OK: 1, failed: 1)',
-      '⚠ Finished — deleted: 1, failed: 1',
+    expect((await cleanupLog('en-US')).map(noClock)).toEqual([
+      '🔎 Searching for your messages…',
+      '✓ Search finished — found: 2, left out: 1',
+      '🗑 Messages to delete: 2',
+      '· 1/2 processed (OK: 1, refused: 0, failed: 0)',
+      '· 2/2 processed (OK: 1, refused: 1, failed: 0)',
+      '⚠ Finished — processed: 1, already gone: 0, left alone: 0, refused: 1, failed: 0',
     ]);
   });
 
   it('français', async () => {
-    const log = (await purgeLog('fr-FR')).map(noClock);
-    expect(log).toEqual([
-      '🗑 Suppression de 2 msg · #général',
-      '· 1/2 traités (OK : 1, échecs : 0)',
-      '⊘ 403 sur le message 1100000000000000004 — accès refusé',
-      '· 2/2 traités (OK : 1, échecs : 1)',
-      '⚠ Terminé — supprimés : 1, échecs : 1',
-    ]);
+    const log = (await cleanupLog('fr-FR')).map(noClock);
+    expect(log[0]).toBe('🔎 Recherche de tes messages…');
+    expect(log.at(-1)).toBe('⚠ Terminé — traités : 1, déjà disparus : 0, épargnés : 0, refus : 1, échecs : 0');
   });
 
   it('japonais : aucun mot français ni anglais ne traîne', async () => {
-    const log = (await purgeLog('ja-JP')).map(noClock);
-    expect(log[0]).toBe('🗑 2 件のメッセージを削除中 · #général');
-    expect(log.at(-1)).toBe('⚠ 完了 — 削除：1、失敗：1');
-    for (const line of log) expect(line, line).not.toMatch(/purge|supprim|Finished|Deleting|traités/i);
+    const log = (await cleanupLog('ja-JP')).map(noClock);
+    expect(log).toHaveLength(6);
+    for (const line of log) expect(line, line).not.toMatch(/ménage|supprim|Finished|Messages|processed|traités/i);
   });
 
   it('l\'horodatage suit la langue (24 h, séparateurs de la locale)', async () => {
-    const [first] = await purgeLog('fi-FI');
-    expect(first).toMatch(/^\d{2}\.\d{2}\.\d{2} {2}🗑 /);
-    const [en] = await purgeLog('en-US');
-    expect(en).toMatch(/^\d{2}:\d{2}:\d{2} {2}🗑 /);
+    expect((await cleanupLog('fi-FI'))[0]).toMatch(/^\d{2}\.\d{2}\.\d{2} {2}🔎 /);
+    expect((await cleanupLog('en-US'))[0]).toMatch(/^\d{2}:\d{2}:\d{2} {2}🔎 /);
   });
 });

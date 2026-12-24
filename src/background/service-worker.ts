@@ -21,6 +21,7 @@ import {
 } from '../messaging';
 import { getToken } from '../engine/auth';
 import { isRestRelayMessage } from '../engine/transport';
+import { download } from './download';
 import { chromeTabApi, relayRestToTab } from './tab-relay';
 import { DISCORD_TAB_READY } from '../content/rest-bridge-protocol';
 import { GET_PACE_KIND, PACE_STORAGE_KEY, readPace } from '../engine/pace-setting';
@@ -290,8 +291,8 @@ chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) =
     return false;
   }
   if (isDoDownload(message)) {
-    // Réponse après le lancement : l'offscreen libère l'URL du blob ensuite.
-    chrome.downloads.download({ url: message.url, filename: message.filename })
+    // Réponse après le lancement (ou la fin, si demandé) : l'offscreen libère l'URL du blob ensuite.
+    download(chrome.downloads, message.url, message.filename, message.untilSaved)
       .then(() => sendResponse({ ok: true }))
       .catch((e: unknown) => sendResponse({ ok: false, error: String(e) }));
     return true;

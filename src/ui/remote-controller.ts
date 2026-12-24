@@ -11,13 +11,12 @@ import {
   type CommandResponse,
   type EnqueueExtras,
   type ExportRunSummary,
-  type PurgeItemView,
   type QueueItemView,
   type VespryCommand,
   type VespryState,
 } from '../messaging';
 import type { MediaSelection } from '../engine/checkpoint-types';
-import type { RawChannel, RawGuild, RawMessage, Snowflake, StopKind } from '../engine/types';
+import type { RawChannel, RawGuild, RawMessage, StopKind } from '../engine/types';
 import type { DonorFeed } from '../donors';
 import type { PaceMode } from '../engine/pacer';
 import type { CleanupError, CleanupRequest, CleanupView } from '../engine/cleanup-types';
@@ -28,7 +27,6 @@ const EMPTY: VespryState = {
   userName: null,
   guilds: [],
   queue: [],
-  purgeQueue: [],
   cleanups: [],
   pace: 'discreet',
   halt: null,
@@ -114,8 +112,6 @@ export class RemoteController {
   get error(): string | null { return this.state.error; }
   get guilds(): RawGuild[] { return this.state.guilds; }
   get queue(): QueueItemView[] { return this.state.queue; }
-  /** File des opérations de purge (Phase 2). */
-  get purgeQueue(): PurgeItemView[] { return this.state.purgeQueue; }
   /** Ménages (cf. `docs/MENAGE.md`). */
   get cleanups(): CleanupView[] { return this.state.cleanups ?? []; }
   get pace(): PaceMode { return this.state.pace ?? 'discreet'; }
@@ -256,33 +252,13 @@ export class RemoteController {
   /**
    * `filename` est calculé côté UI à partir du template utilisateur
    * (Phase 3 — templates de zip). Absent → le moteur applique son défaut.
+   * Vrai seulement quand le fichier entier est sur le disque.
    */
-  downloadZip(runId: string, filename?: string): void {
-    void this.send(filename
+  async downloadZip(runId: string, filename?: string): Promise<boolean> {
+    const r = await this.send(filename
       ? { cmd: 'download', runId, filename }
       : { cmd: 'download', runId });
-  }
-
-  /**
-   * Lance une purge (suppression série) des messages dont les ids sont
-   * fournis dans le salon ciblé. Retourne l'id local de la `PurgeItem`
-   * créée — l'avancement se suit ensuite via `purgeQueue` (broadcast d'état).
-   * Renvoie `null` si l'offscreen n'a pas pu prendre la commande.
-   */
-  async purge(
-    guild: RawGuild,
-    channelId: Snowflake,
-    channelName: string,
-    messageIds: Snowflake[],
-  ): Promise<string | null> {
-    const r = await this.send({
-      cmd: 'purge',
-      guild,
-      channelId,
-      channelName,
-      messageIds,
-    });
-    return r.purgeRunId ?? null;
+    return r.ok === true;
   }
 
   /**

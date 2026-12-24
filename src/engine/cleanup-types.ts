@@ -46,6 +46,8 @@ export interface CleanupRequest {
   filters: CleanupFilters;
   /** Nouveau texte, obligatoire avec `edit`, interdit sinon. */
   replacement?: string;
+  /** Messages cochés à la main dans UN salon : rien d'autre n'est touché. Réservé à `delete`. */
+  messageIds?: Snowflake[];
 }
 
 /**
@@ -86,13 +88,13 @@ export type SkipReason =
   | 'pinned'
   /** Hors dates, hors mot-clé, sans pièce jointe ou sans lien. */
   | 'filtered'
-  /** Dans un salon ou un fil qui n'a pas été choisi. */
+  /** Dans un salon ou un fil qui n'a pas été choisi, ou absent des messages cochés. */
   | 'elsewhere'
   /** Réécriture d'un message sans texte (image seule, transfert). */
   | 'no-text'
   /** Super-réaction : la route autorisée ne retire que les réactions normales. */
   | 'super-reaction'
-  /** Message ou emoji incomplet : impossible de décider, donc jamais touché. */
+  /** Message ou emoji incomplet, ou message coché introuvable : impossible de décider, donc jamais touché. */
   | 'unreadable'
   /** Écrit par quelqu'un d'autre. */
   | 'not-mine';
@@ -160,6 +162,8 @@ export interface CleanupJob {
   scope: CleanupScope;
   filters: CleanupFilters;
   replacement?: string;
+  /** Cf. `CleanupRequest.messageIds`. */
+  messageIds?: Snowflake[];
   status: CleanupStatus;
   phase: 'plan' | 'run';
   stop?: CleanupStop;
@@ -204,6 +208,8 @@ export interface CleanupView {
   scope: CleanupScope;
   filters: CleanupFilters;
   replacement?: string;
+  /** Nombre de messages cochés à la main ; absent pour une recherche par filtres. */
+  picked?: number;
   status: CleanupStatus;
   phase: 'plan' | 'run';
   stop?: CleanupStop;
@@ -256,6 +262,13 @@ export function requestError(req: CleanupRequest): CleanupError | null {
   if (action === 'edit') {
     if (typeof replacement !== 'string' || !replacement.trim() || replacement.length > MAX_CONTENT_LENGTH) return 'replacement';
   } else if (replacement !== undefined) return 'replacement';
+  const { messageIds } = req;
+  if (messageIds !== undefined) {
+    if (action !== 'delete') return 'state';
+    // Une liste vide n'est pas « pas de liste » : elle ne doit jamais viser tout le salon.
+    if (!Array.isArray(messageIds) || messageIds.length === 0 || !messageIds.every(isId)) return 'scope';
+    if (channels === 'all' || channels.length !== 1) return 'scope';
+  }
   return null;
 }
 
@@ -287,7 +300,7 @@ function zonesOf(f: CleanupFilters): SelectionZone[] {
   return zones;
 }
 
-type JobRules = Pick<CleanupJob, 'action' | 'accountId' | 'scope' | 'filters' | 'walk'>;
+type JobRules = Pick<CleanupJob, 'action' | 'accountId' | 'scope' | 'filters' | 'walk' | 'messageIds'>;
 
 /**
  * LA règle : ce message peut-il être touché par ce ménage ? Null = oui.
@@ -302,6 +315,7 @@ export function verdict(job: JobRules, m: RawMessage): SkipReason | null {
   }
   const channels = job.scope.channels === 'all' ? job.walk : job.scope.channels;
   if (channels && !channels.some((c) => c.id === m.channel_id)) return 'elsewhere';
+  if (job.messageIds && !job.messageIds.includes(m.id)) return 'elsewhere';
   if (job.filters.keepPinned !== false && m.pinned) return 'pinned';
   if (!messageMatchesZones(m, zonesOf(job.filters), m.channel_id, 'all')) return 'filtered';
   if (job.action === 'edit' && !m.content.trim()) return 'no-text';

@@ -68,8 +68,7 @@ async function handle(command: VespryCommand): Promise<CommandResponse> {
       controller.resume(command.runId);
       return { ok: true };
     case 'download':
-      await controller.downloadZip(command.runId, command.filename);
-      return { ok: true };
+      return { ok: await controller.downloadZip(command.runId, command.filename) };
     case 'preview':
       return {
         ok: true,
@@ -99,18 +98,6 @@ async function handle(command: VespryCommand): Promise<CommandResponse> {
       const { outcome, missing = [] } = await controller.fireScheduledExport(command.schedule, command.saveAs);
       if (outcome === 'queued') return { ok: true, missing, state: controller.toState() };
       return { ok: false, error: outcome };
-    }
-    case 'purge': {
-      // Phase 2 — suppression de messages. Le moteur de purge tourne ICI
-      // (offscreen), à côté du moteur d'export. Renvoie l'id local de la
-      // purge pour que l'overlay puisse suivre la progression via toState().
-      const purgeRunId = await controller.purgeMessages(
-        command.guild,
-        command.channelId,
-        command.channelName,
-        command.messageIds,
-      );
-      return { ok: true, purgeRunId, state: controller.toState() };
     }
     case 'cleanup-plan':
     case 'cleanup-start':

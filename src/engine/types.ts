@@ -151,6 +151,10 @@ export interface RawReaction {
   /** Détail normal vs « super-réactions » (burst). */
   count_details?: { normal: number; burst: number };
   emoji: RawEmoji;
+  /** Le compte connecté a réagi avec cet emoji (réaction normale). */
+  me?: boolean;
+  /** Le compte connecté a posé une super-réaction. */
+  me_burst?: boolean;
   /**
    * Utilisateurs ayant réagi avec cet emoji. Vide par défaut — rempli
    * seulement si `ExportOptions.includeReactionUsers` est activé (coûteux :
@@ -253,6 +257,21 @@ export interface ThreadSearchResponse {
   has_more?: boolean;
 }
 
+/**
+ * Réponse de `messages/search`. En 202, l'index n'est pas prêt : le corps ne
+ * porte que `code` (110000) et `retry_after`.
+ */
+export interface MessageSearchResponse {
+  /** Un tableau par résultat (l'ancien contexte autour du message). Sans `reactions`. */
+  messages?: RawMessage[][];
+  total_results?: number;
+  /** Index historique encore en construction : le total est incomplet. */
+  doing_deep_historical_index?: boolean;
+  threads?: RawChannel[];
+  code?: number;
+  retry_after?: number;
+}
+
 // --- Erreurs ---
 
 export type DiscordErrorKind =
@@ -288,6 +307,8 @@ export class DiscordApiError extends Error {
     public readonly kind: DiscordErrorKind,
     public readonly status: number,
     message: string,
+    /** Code d'erreur Discord (`50083` = fil archivé…), s'il y en avait un. */
+    public readonly code: number | null = null,
   ) {
     super(message);
     this.name = 'DiscordApiError';

@@ -30,6 +30,8 @@ const ROUTES = [
   'get /users/@me', 'get /users/@me/guilds', 'get /guilds/{guild_id}/channels', 'get /guilds/{guild_id}/messages/search',
   'get /channels/{channel_id}', 'get /channels/{channel_id}/messages', 'get /channels/{channel_id}/threads/search',
   'get /channels/{channel_id}/messages/{message_id}/reactions/{emoji_name}', 'delete /channels/{channel_id}/messages/{message_id}',
+  'patch /channels/{channel_id}/messages/{message_id}',
+  'delete /channels/{channel_id}/messages/{message_id}/reactions/{emoji_name}/@me',
 ];
 
 /**

@@ -292,6 +292,8 @@
     "get /channels/{channel_id}/messages": "ok",
     "get /channels/{channel_id}/threads/search": "ok",
     "get /channels/{channel_id}/messages/{message_id}/reactions/{emoji_name}": "ok",
-    "delete /channels/{channel_id}/messages/{message_id}": "ok"
+    "delete /channels/{channel_id}/messages/{message_id}": "ok",
+    "patch /channels/{channel_id}/messages/{message_id}": "ok",
+    "delete /channels/{channel_id}/messages/{message_id}/reactions/{emoji_name}/@me": "ok"
   }
 }

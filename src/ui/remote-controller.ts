@@ -7,6 +7,7 @@
  */
 import {
   isStateBroadcast,
+  type CleanupCommand,
   type CommandResponse,
   type EnqueueExtras,
   type ExportRunSummary,
@@ -19,6 +20,7 @@ import type { MediaSelection } from '../engine/checkpoint-types';
 import type { RawChannel, RawGuild, RawMessage, Snowflake, StopKind } from '../engine/types';
 import type { DonorFeed } from '../donors';
 import type { PaceMode } from '../engine/pacer';
+import type { CleanupError, CleanupRequest, CleanupView } from '../engine/cleanup-types';
 
 const EMPTY: VespryState = {
   ready: false,
@@ -27,6 +29,7 @@ const EMPTY: VespryState = {
   guilds: [],
   queue: [],
   purgeQueue: [],
+  cleanups: [],
   pace: 'discreet',
   halt: null,
 };
@@ -113,6 +116,8 @@ export class RemoteController {
   get queue(): QueueItemView[] { return this.state.queue; }
   /** File des opérations de purge (Phase 2). */
   get purgeQueue(): PurgeItemView[] { return this.state.purgeQueue; }
+  /** Ménages (cf. `docs/MENAGE.md`). */
+  get cleanups(): CleanupView[] { return this.state.cleanups ?? []; }
   get pace(): PaceMode { return this.state.pace ?? 'discreet'; }
   /** Verrou d'arrêt du moteur (refus de Discord), cf. `VespryState.halt`. */
   get halt(): StopKind | null { return this.state.halt ?? null; }
@@ -276,6 +281,38 @@ export class RemoteController {
       messageIds,
     });
     return r.purgeRunId ?? null;
+  }
+
+  /**
+   * Cherche les messages d'un ménage, sans rien toucher. L'avancement et la
+   * liste se suivent dans `cleanups`. `unreachable` : moteur injoignable.
+   */
+  async planCleanup(request: CleanupRequest): Promise<{ id: string } | { error: CleanupError | 'unreachable' }> {
+    const r = await this.sendCleanup({ cmd: 'cleanup-plan', request });
+    return r.cleanupId ? { id: r.cleanupId } : { error: r.cleanupError ?? 'unreachable' };
+  }
+
+  /** Agit sur la liste du plan. IRRÉVERSIBLE : après confirmation explicite seulement. */
+  startCleanup(id: string): Promise<CleanupError | 'unreachable' | null> { return this.steer('cleanup-start', id); }
+  pauseCleanup(id: string): Promise<CleanupError | 'unreachable' | null> { return this.steer('cleanup-pause', id); }
+  resumeCleanup(id: string): Promise<CleanupError | 'unreachable' | null> { return this.steer('cleanup-resume', id); }
+  /** Arrête et oublie un ménage ; ce qui a été supprimé le reste. */
+  deleteCleanup(id: string): Promise<CleanupError | 'unreachable' | null> { return this.steer('cleanup-delete', id); }
+
+  private async steer(
+    cmd: Exclude<CleanupCommand['cmd'], 'cleanup-plan'>, id: string,
+  ): Promise<CleanupError | 'unreachable' | null> {
+    const r = await this.sendCleanup({ cmd, id });
+    return r.ok ? null : r.cleanupError ?? 'unreachable';
+  }
+
+  private async sendCleanup(command: CleanupCommand): Promise<CommandResponse> {
+    const r = await this.send(command);
+    if (r.state) {
+      this.state = r.state;
+      this.notify();
+    }
+    return r;
   }
 
   /**

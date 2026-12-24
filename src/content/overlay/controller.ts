@@ -27,7 +27,9 @@ import { recordEvent } from '../../diagnostics';
 import { t } from '../../ui/i18n';
 import { normalizeZipFilename } from '../../ui/zip-filename';
 import { ESTIMATE_FROM_CHANNELS } from './launch-guards';
-import { formatClock, formatMegabytes } from '../../ui/locale-format';
+import { formatMegabytes } from '../../ui/locale-format';
+import { CleanupDesk } from './cleanup-desk';
+import { journal, pushLog, stopText } from './journal';
 import {
   type ExportRun,
   ALL_MEDIA,
@@ -51,7 +53,6 @@ import {
 } from '../../engine/types';
 import type { EnqueueExtras, ExportWait, PurgeItemView, VespryState } from '../../messaging';
 
-const MAX_LOG = 250;
 const ZERO_KINDS: Record<AssetKind, number> = {
   image: 0, video: 0, audio: 0, file: 0, emoji: 0, avatar: 0,
 };
@@ -183,32 +184,6 @@ const KIND_LABEL_KEY: Record<AssetKind, string> = {
   emoji: 'log.kind_emoji',
   avatar: 'log.kind_avatar',
 };
-
-/** Heure du journal, dans le format de la langue de l'interface (24 h). */
-function clock(): string {
-  return formatClock(new Date());
-}
-
-type LogParams = Record<string, string | number>;
-
-/**
- * UNIQUE porte d'entrée du journal d'export visible : horodate et traduit.
- * Toute ligne passe par une clé `log.*` (ou une clé existante réutilisée) ;
- * `log-i18n.test.ts` refuse qu'un texte en dur ou un `clock()` hors d'ici
- * réapparaisse (le journal était écrit en français pour les 15 langues).
- *
- * Le journal est aussi recopié dans le rapport de bug (`diagnostics.ts`), qui
- * masque les noms de salon : `#{channel}` doit rester suivi de « … », « · »,
- * « — » ou de la fin de ligne dans chaque langue (testé).
- */
-function journal(key: string, params?: LogParams): string {
-  return `${clock()}  ${t(key, params)}`;
-}
-
-/** Raison d'un arrêt net, dans la langue de l'interface (clés `stop.*`). */
-function stopText(kind: StopKind): string {
-  return t(`stop.${kind}`);
-}
 
 const sleep = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
@@ -386,12 +361,6 @@ function formatLog(e: RunnerLogEvent): string {
 /** Plafond des noms de salon retenus pour masquer un rapport de bug. */
 const MAX_CHANNEL_NAMES = 2000;
 
-/** Ajoute une ligne à un log plafonné (mute la dernière ligne si dépassement). */
-function pushLog(log: string[], line: string): void {
-  log.push(line);
-  if (log.length > MAX_LOG) log.splice(0, log.length - MAX_LOG);
-}
-
 /** Plannings d'avant la reprise des réglages : ce qu'ils faisaient. */
 const DEFAULT_BACKUP: BackupOptions = {
   media: ALL_MEDIA, formats: [...DEFAULT_FORMATS], includeThreads: false, partitionSize: 0, zones: [], zoneMode: 'any',
@@ -443,6 +412,8 @@ export class VespryController {
    * qu'un export tourne ailleurs.
    */
   purgeQueue: PurgeItem[] = [];
+  /** Ménages : supprimer, réécrire, retirer ses réactions en masse (cf. `docs/MENAGE.md`). */
+  readonly cleanup: CleanupDesk;
   /** `no-token` si la session Discord n'a pas été captée. */
   error: string | null = null;
   ready = false;
@@ -466,6 +437,18 @@ export class VespryController {
     this.readPace = deps.requestPace ?? requestPace;
     this.startDownload = deps.download ?? downloadViaWorker;
     this.sendSchemaReport = deps.reportSchema ?? reportSchemaViaWorker;
+    this.cleanup = new CleanupDesk({
+      pacer: this.pacer,
+      session: () => this.api,
+      exporting: () => this.activeRun !== null,
+      clearHalt: () => this.clearHalt(),
+      wake: () => { void this.drain(); },
+      notify: () => this.notify(),
+      withThreads: (api, channels, signal) => collectGuildThreads({
+        getMessages: (id, before) => api.getMessages(id, before, signal),
+        searchArchivedThreads: (id, offset) => api.searchArchivedThreads(id, offset, signal),
+      }, channels),
+    });
   }
 
   subscribe(cb: () => void): () => void {
@@ -500,6 +483,8 @@ export class VespryController {
       this.notify();
       return;
     }
+
+    await this.cleanup.init();
 
     const pace = await this.readPace();
     if (pace) this.pacer.setMode(pace);
@@ -652,6 +637,7 @@ export class VespryController {
         pushLog(p.log, journal('log.tab_reopened'));
       }
     }
+    await this.cleanup.onTabReady();
     this.notify();
     void this.drain();
     void this.drainPurge();
@@ -874,6 +860,7 @@ export class VespryController {
       : {});
     const initialLog: string[] = [];
     if (incrementalNote) initialLog.push(incrementalNote());
+    if (this.cleanup.busy) pushLog(initialLog, journal('log.export_waits'));
     this.queue.push({
       runId,
       guildId: guild.id,
@@ -1261,20 +1248,31 @@ export class VespryController {
         log: p.log,
         ...(p.stopReason ? { stopReason: p.stopReason } : {}),
       })),
+      cleanups: this.cleanup.views(),
       pace: this.pacer.currentMode,
       halt: this.halt,
     };
   }
 
-  /** Traite la file séquentiellement — une tâche active à la fois. */
+  /**
+   * Traite la file séquentiellement — une tâche active à la fois. Exports et
+   * ménages partagent cette boucle : c'est ce qui les empêche de tourner en
+   * même temps contre Discord, sauvegarde planifiée comprise. Les exports
+   * passent d'abord : mieux vaut sauvegarder avant d'effacer.
+   */
   private async drain(): Promise<void> {
     if (this.draining || !this.api) return;
     this.draining = true;
     try {
       for (;;) {
         const item = this.queue.find((q) => q.status === 'in_progress');
-        if (!item) break;
-        await this.runItem(item);
+        if (item) {
+          await this.runItem(item);
+          continue;
+        }
+        const job = this.cleanup.next();
+        if (!job) break;
+        await this.cleanup.run(job);
       }
     } finally {
       this.draining = false;

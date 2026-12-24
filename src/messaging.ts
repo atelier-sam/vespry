@@ -19,6 +19,7 @@ import type {
 import type { RawChannel, RawGuild, RawMessage, Snowflake, StopKind } from './engine/types';
 import type { DonorFeed } from './donors';
 import type { PaceMode, PaceWait } from './engine/pacer';
+import type { CleanupError, CleanupRequest, CleanupView } from './engine/cleanup-types';
 
 // --- bridge MAIN → ISOLATED (capture du jeton) ---
 
@@ -152,6 +153,8 @@ export interface VespryState {
   queue: QueueItemView[];
   /** File des opérations de purge en cours / terminées (Phase 2). */
   purgeQueue: PurgeItemView[];
+  /** Ménages, du plus ancien au plus récent (cf. `docs/MENAGE.md`). */
+  cleanups: CleanupView[];
   /** Rythme appliqué par le moteur (réglage « Rythme »). */
   pace: PaceMode;
   /**
@@ -256,7 +259,13 @@ export type VespryCommand =
   | { cmd: 'discord-tab-ready' }
   /** Change le rythme des requêtes (réglage « Rythme », persisté côté moteur). */
   | { cmd: 'set-pace'; mode: PaceMode }
-  | { cmd: 'clear-halt' };
+  | { cmd: 'clear-halt' }
+  | CleanupCommand;
+
+/** Ménage. `plan` ne touche à rien ; seul `start` agit, sur la liste du plan. */
+export type CleanupCommand =
+  | { cmd: 'cleanup-plan'; request: CleanupRequest }
+  | { cmd: 'cleanup-start' | 'cleanup-pause' | 'cleanup-resume' | 'cleanup-delete'; id: string };
 
 /**
  * Paramètres d'un export passés à `enqueue`, hors guild/channels/media.
@@ -303,6 +312,10 @@ export interface CommandResponse {
   checkoutUrl?: string;
   /** Id local de la purge créée (commande `purge`). */
   purgeRunId?: string;
+  /** Id du ménage créé (commande `cleanup-plan`). */
+  cleanupId?: string;
+  /** Refus d'une commande de ménage. Texte : `cleanup.error.<code>`. */
+  cleanupError?: CleanupError;
   /** Salons choisis introuvables (commande `scheduled-export-fire`). */
   missing?: string[];
   /**

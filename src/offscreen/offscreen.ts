@@ -112,6 +112,12 @@ async function handle(command: VespryCommand): Promise<CommandResponse> {
       );
       return { ok: true, purgeRunId, state: controller.toState() };
     }
+    case 'cleanup-plan':
+    case 'cleanup-start':
+    case 'cleanup-pause':
+    case 'cleanup-resume':
+    case 'cleanup-delete':
+      return { ...await controller.cleanup.exec(command), state: controller.toState() };
     case 'discord-tab-ready':
       await controller.onDiscordTabReady();
       return { ok: true };

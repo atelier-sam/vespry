@@ -20,6 +20,7 @@ import { join } from 'node:path';
 import * as ts from 'typescript';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ReportRedactor } from '../../diagnostics';
+import { stopKey, type CleanupStop } from '../../engine/cleanup-types';
 
 vi.mock('../../version', () => ({ GITHUB_REPO: 'atelier-sam/vespry', getVersion: () => '1.1.0' }));
 
@@ -124,6 +125,24 @@ describe('journal d\'export : aucune ligne en dur dans controller.ts', () => {
     expect(findJournalViolations(source, KNOWN)).toEqual([]);
   });
 
+  it('le journal commun et le guichet des ménages aussi', () => {
+    for (const f of ['journal.ts', 'cleanup-desk.ts']) {
+      // `journal()` et `t()` reçoivent leur clé en paramètre dans `journal.ts` : seul le reste y est vérifié.
+      expect(findJournalViolations(readFileSync(join(__dirname, f), 'utf8'), KNOWN), f).toEqual([]);
+    }
+  });
+
+  it('chaque raison de pause et chaque refus d\'un ménage a son texte', () => {
+    for (const s of ['user', 'interrupted', 'index', 'errors', 'account']) {
+      expect(stopKey(s as CleanupStop)).toBe(`cleanup.stop.${s}`);
+      expect(KNOWN.has(`cleanup.stop.${s}`), s).toBe(true);
+    }
+    expect(stopKey('refused')).toBe('stop.refused');
+    for (const e of ['no-session', 'scope', 'dates', 'keyword', 'replacement', 'not-found', 'state', 'account', 'storage']) {
+      expect(KNOWN.has(`cleanup.error.${e}`), e).toBe(true);
+    }
+  });
+
   it('la garde ne passe pas à vide : controller.ts porte bien une vingtaine de lignes de journal', () => {
     expect((source.match(/\bjournal\(/g) ?? []).length).toBeGreaterThanOrEqual(20);
   });
@@ -202,6 +221,7 @@ const CHANNEL_LINES: [key: string, params: Record<string, string | number>][] = 
   ['log.media', { kind: 'Images', count: 12 }],
   ['log.channel_done', { total: 2 }],
   ['log.purge_start', { count: 12 }],
+  ['log.cleanup_channel_closed', {}],
 ];
 
 describe('rapport de bug : le nom du salon est masqué dans chaque langue', () => {

@@ -126,7 +126,7 @@ export interface PurgeItem {
   done: number;
   /** Messages refusés (403) ou en erreur récupérable — traités quand même. */
   failed: number;
-  /** Lignes de la mini-console (plafonné à MAX_LOG). */
+  /** Lignes de la mini-console (plafonné, cf. `journal.ts`). */
   log: string[];
   /** Ids restants à supprimer — consommé par le drain, non broadcastée. */
   pending: Snowflake[];

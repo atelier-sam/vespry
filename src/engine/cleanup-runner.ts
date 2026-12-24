@@ -138,6 +138,8 @@ export class CleanupRunner {
     opts.onLog({ type: 'search-start' });
     if (job.action === 'unreact') await this.planReactions();
     else await this.planMessages();
+    // Pause demandée pendant la dernière page : elle gagne sur « prêt ».
+    opts.signal.throwIfAborted();
     job.status = 'planned';
     await this.save();
     const skipped = Object.values(job.counts.skipped).reduce((a, b) => a + b, 0);

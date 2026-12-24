@@ -173,6 +173,38 @@ describe('DiscordApi — deleteMessage', () => {
   });
 });
 
+describe('DiscordApi — ménage', () => {
+  const bound = (t: FakeTransport): DiscordApi => {
+    const api = apiWith(t);
+    api.bindUser('42');
+    return api;
+  };
+
+  it('sans compte lié, aucune écriture ne part', async () => {
+    const t = new FakeTransport([], status(204));
+    const api = apiWith(t);
+    await expect(api.deleteOwnMessage('11', '22')).rejects.toMatchObject({ kind: 'auth' });
+    await expect(api.editOwnMessage('11', '22', 'x')).rejects.toMatchObject({ kind: 'auth' });
+    await expect(api.removeOwnReaction('11', '22', { id: null, name: '👍' })).rejects.toMatchObject({ kind: 'auth' });
+    expect(t.calls).toEqual([]);
+  });
+
+  it('refus propre à un message (fil archivé) : forbidden avec son code, pas d\'arrêt', async () => {
+    const api = bound(new FakeTransport([status(400, { code: 50083 })]));
+    await expect(api.deleteOwnMessage('11', '22')).rejects.toMatchObject({ kind: 'forbidden', code: 50083 });
+    expect(api.haltedBy).toBeNull();
+  });
+
+  it('le même code sur une lecture reste un refus du compte', async () => {
+    await expect(bound(new FakeTransport([status(403, { code: 50083 })])).getGuilds()).rejects.toMatchObject({ kind: 'refused' });
+  });
+
+  it('recherche illisible : erreur, jamais « aucun résultat »', async () => {
+    await expect(bound(new FakeTransport([ok({})])).searchOwnMessages({ authorId: '42', guildId: '1' }))
+      .rejects.toMatchObject({ kind: 'unknown' });
+  });
+});
+
 describe('DiscordApi — médias CDN', () => {
   it('refuse une URL API dissimulée dans un média et ne suit aucun renvoi', async () => {
     const fetch = vi.fn(async () => new Response('png'));

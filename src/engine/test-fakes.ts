@@ -77,7 +77,8 @@ export class FakeDiscord implements DiscordTransport {
   }
 
   async send(req: TransportRequest): Promise<TransportResponse> {
-    if (!isAllowedRequest(req)) throw new Error(`hors liste blanche : ${req.method} ${req.path}`);
+    const allowed: boolean = isAllowedRequest(req);
+    if (!allowed) throw new Error(`hors liste blanche : ${req.method} ${req.path}`);
     this.calls.push(structuredClone(req));
     this.inFlight += 1;
     this.maxInFlight = Math.max(this.maxInFlight, this.inFlight);

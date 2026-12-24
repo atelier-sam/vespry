@@ -213,7 +213,9 @@ describe('seulement ce que le plan a trouvé', () => {
     };
     const job = await full(d, { filters, scope: { ...GUILD, channels: [CH('11')] } });
     expect(written(d)).toEqual([wanted.id]);
-    expect(job.counts).toMatchObject({ found: 1, done: 1, skipped: { filtered: 5, pinned: 1, elsewhere: 1 } });
+    // Le plus récent est écarté par `max_id` : il n'arrive pas jusqu'au filtre, vérifié à part.
+    expect(job.counts).toMatchObject({ found: 1, done: 1, skipped: { filtered: 4, pinned: 1, elsewhere: 1 } });
+    expect(verdict(job, msg(95, { content: 'mot http://x', attachments: file }))).toBe('filtered');
   });
 
   it('bornes de dates incluses', async () => {

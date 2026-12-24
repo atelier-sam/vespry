@@ -211,13 +211,15 @@ export class RemoteController {
     return r.messages ?? [];
   }
 
+  /** Met un export en file et rend son id, ou null si le moteur est injoignable. */
   async enqueue(
     guild: RawGuild,
     channels: RawChannel[],
     media: MediaSelection,
     extras: EnqueueExtras,
-  ): Promise<void> {
-    await this.send({ cmd: 'enqueue', guild, channels, media, ...extras });
+  ): Promise<string | null> {
+    const r = await this.send({ cmd: 'enqueue', guild, channels, media, ...extras });
+    return r.runId ?? null;
   }
 
   /** Flux du mur des soutiens. Renvoie null si le service est indisponible. */

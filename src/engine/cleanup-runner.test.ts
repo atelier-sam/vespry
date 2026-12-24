@@ -31,7 +31,7 @@ async function newJob(over: Partial<CleanupRequest> = {}): Promise<CleanupJob> {
   const job: CleanupJob = {
     id: `j${Math.random()}`, accountId: ME, action: 'delete', scope: GUILD, filters: { keepPinned: true }, ...over,
     status: 'planning', phase: 'plan', scan: { segment: 0, before: null, offset: 0 }, counts: zeroCounts(),
-    seen: 0, pages: 0, sample: [], incomplete: false, createdAt: 1, updatedAt: 1,
+    seen: 0, pages: 0, foundIn: [], sample: [], incomplete: false, createdAt: 1, updatedAt: 1,
   };
   await store.createJob(job);
   return job;
@@ -115,6 +115,13 @@ describe('plan : lecture seule', () => {
     await execute(d, job);
     expect(job).toMatchObject({ status: 'planned', incomplete: true, counts: { found: 0 } });
     expect(d.calls.length).toBeLessThan(50);
+  });
+
+  it('retient chaque salon et fil où il a trouvé un message, pour la copie d\'avant', async () => {
+    const d = new FakeDiscord([msg(1), msg(2, { channel_id: '12' }), msg(3, { channel_id: '12' }), msg(4, { channel_id: '13', author: other })]);
+    const job = await newJob();
+    await execute(d, job);
+    expect(job.foundIn.map((c) => c.id).sort()).toEqual(['11', '12']);
   });
 
   it('salon illisible : ignoré, les autres sont lus, la liste est dite incomplète', async () => {

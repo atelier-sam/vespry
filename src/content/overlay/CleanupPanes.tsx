@@ -16,7 +16,7 @@ import {
   type CleanupAction, type CleanupChannel, type CleanupFilters, type CleanupRequest, type CleanupScope,
   type CleanupView,
 } from '../../engine/cleanup-types';
-import { ALL_MEDIA } from '../../engine/types';
+import { ALL_MEDIA } from '../../engine/checkpoint-types';
 import type { RawChannel, RawGuild } from '../../engine/types';
 import { confirmWordMatches } from '../../ui/confirm-word';
 import { currentLocale, t } from '../../ui/i18n';
@@ -24,13 +24,13 @@ import { formatLocale } from '../../ui/locale-format';
 import type { RemoteController } from '../../ui/remote-controller';
 import { OwlMark } from '../../ui/icons';
 import { Segmented } from './BackupView';
+import { channelsToCopy, copyStep } from './cleanup-copy';
 import { PaceSetting } from './PaceSetting';
 
-/** Copie en cours avant le ménage : `before` = les tâches déjà là au clic, pour reconnaître la nôtre. */
+/** Copie en cours avant le ménage. `runId` : la tâche d'export créée pour elle, null tant que le moteur n'a pas répondu. */
 interface Copying {
   jobId: string;
-  before: Set<string>;
-  guildName: string;
+  runId: string | null;
 }
 
 const startOfDay = (day: string): number => new Date(`${day}T00:00:00`).getTime();
@@ -83,40 +83,29 @@ export function CleanupPanes({ controller, guild, isDm, channels, selected, tota
   const wholeServer = !isDm && picked.length > 0 && selected.size >= totalChannels;
   // La copie porte sur le serveur et les salons DU PLAN, pas sur ce qui est à l'écran au moment du clic.
   const onPlanScreen = !!job && !!guild && (job.scope.kind === 'dm' ? isDm : !isDm && job.scope.guildId === guild.id);
-  const copyChannels = !job || !onPlanScreen
-    ? []
-    : job.scope.channels === 'all'
-      ? channels
-      : channels.filter((c) => (job.scope.channels as CleanupChannel[]).some((s) => s.id === c.id));
   const wantsCopy = copyFirst && !!job && job.action !== 'unreact';
-  const copyBlocked = wantsCopy && copyChannels.length === 0;
+  const copyBlocked = wantsCopy && !onPlanScreen;
   const errorText = (code: string): string =>
     code === 'unreachable' ? t('clean.unreachable') : t(`cleanup.error.${code}`);
 
   // La copie finie, le ménage part. Copie incomplète : on s'arrête là.
   const copy = copying
-    ? controller.queue.find((q) => !copying.before.has(q.runId) && q.guildName === copying.guildName) ?? null
+    ? controller.queue.find((q) => q.runId === copying.runId) ?? null
     : null;
-  // Le .zip doit exister et partir en téléchargement AVANT la première suppression.
-  const asked = useRef<string | null>(null);
-  const packed = useRef(false);
+  const sawPacking = useRef(false);
   useEffect(() => {
     if (!copying || !copy || starting.current) return;
-    const abort = (): void => { setCopying(null); setError(t('clean.copy_failed')); };
-    if (copy.status === 'partial' || copy.status === 'failed') return abort();
-    if (copy.status !== 'completed') return;
-    if (asked.current !== copy.runId) {
-      asked.current = copy.runId;
-      packed.current = false;
-      controller.downloadZip(copy.runId);
-      return;
-    }
-    if (copy.zipPacking) { packed.current = true; return; }
-    if (!copy.zipReady) {
-      if (packed.current) abort();
+    if (copy.zipPacking) sawPacking.current = true;
+    const step = copyStep(copy, sawPacking.current);
+    if (step === 'wait') return;
+    if (step === 'abort') {
+      setCopying(null);
+      setError(t('clean.copy_failed'));
       return;
     }
     starting.current = true;
+    // Le .zip part en téléchargement AVANT la première suppression.
+    controller.downloadZip(copy.runId);
     void controller.startCleanup(copying.jobId).then((code) => {
       starting.current = false;
       setCopying(null);
@@ -159,12 +148,18 @@ export function CleanupPanes({ controller, guild, isDm, channels, selected, tota
   async function confirm(view: CleanupView): Promise<void> {
     setConfirming(false);
     setTyped('');
-    if (!wantsCopy || !guild) {
+    if (!wantsCopy) {
       await command(controller.startCleanup(view.id));
       return;
     }
+    // Copie demandée mais impossible d'ici : surtout ne pas effacer sans elle.
+    if (copyBlocked || !guild) {
+      setError(t('clean.copy_elsewhere'));
+      return;
+    }
     setError(null);
-    setCopying({ jobId: view.id, before: new Set(controller.queue.map((q) => q.runId)), guildName: guild.name });
+    sawPacking.current = false;
+    setCopying({ jobId: view.id, runId: null });
     const period = view.filters.afterMs !== undefined || view.filters.beforeMs !== undefined
       ? [{
           kind: 'period' as const,
@@ -172,13 +167,20 @@ export function CleanupPanes({ controller, guild, isDm, channels, selected, tota
           ...(view.filters.beforeMs !== undefined && { beforeMs: view.filters.beforeMs }),
         }]
       : [];
-    await controller.enqueue(guild, copyChannels, { ...ALL_MEDIA }, {
+    const runId = await controller.enqueue(guild, channelsToCopy(view.scope, view.foundIn, channels), { ...ALL_MEDIA }, {
       includeThreads: true,
       zones: period,
       zoneMode: 'all',
       partitionSize: 0,
       formats: ['html', 'json'],
     });
+    if (!runId) {
+      setCopying(null);
+      setError(t('clean.unreachable'));
+      return;
+    }
+    // Abandonné entre-temps : la copie se finit, le ménage ne part pas.
+    setCopying((now) => (now?.jobId === view.id ? { jobId: view.id, runId } : now));
   }
 
   const total = job?.counts.found ?? 0;
@@ -321,7 +323,7 @@ export function CleanupPanes({ controller, guild, isDm, channels, selected, tota
             </>
           )}
 
-          {job?.waiting && <p class="v-help">{t(job.waiting === 'export' ? 'clean.waiting_export' : 'clean.waiting_rest')}</p>}
+          {job?.waiting && job.waiting !== 'pace' && <p class="v-help">{t(job.waiting === 'export' ? 'clean.waiting_export' : 'clean.waiting_rest')}</p>}
           {job?.stop && <p class="v-stop-reason" role="alert">{t(stopKey(job.stop))}</p>}
         </div>
 
@@ -393,7 +395,7 @@ export function CleanupPanes({ controller, guild, isDm, channels, selected, tota
                 <button
                   type="button"
                   class="v-btn v-btn-danger"
-                  disabled={!confirmWordMatches(typed, word, currentLocale())}
+                  disabled={copyBlocked || !confirmWordMatches(typed, word, currentLocale())}
                   onClick={() => { void confirm(job); }}
                 >
                   {goLabel(job)}

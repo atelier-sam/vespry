@@ -246,6 +246,7 @@ const FakeController = {
   guilds: GUILDS,
   queue: QUEUE,
   purgeQueue: [] as unknown[],
+  cleanups: [] as unknown[],
   pace: 'discreet' as 'discreet' | 'normal',
   async setPace(mode: 'discreet' | 'normal'): Promise<boolean> {
     FakeController.pace = mode;

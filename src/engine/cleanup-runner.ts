@@ -32,7 +32,7 @@ import {
   type CleanupTarget,
   type TargetState,
 } from './cleanup-types';
-import { DiscordApiError, isStopError, type RawChannel, type RawEmoji, type RawMessage, type Snowflake } from './types';
+import { ChannelType, DiscordApiError, isStopError, type RawChannel, type RawEmoji, type RawMessage, type Snowflake } from './types';
 
 /** Essais avant de dire que l'index de Discord n'est pas prêt (dix minutes au plus). */
 const INDEX_TRIES = 10;
@@ -89,7 +89,7 @@ export class CleanupRunner {
   /** Messages relus il y a peu, par id. */
   private readonly fresh = new Map<Snowflake, RawMessage>();
   private freshAt = 0;
-  private readonly threadNames = new Map<Snowflake, string>();
+  private readonly threads = new Map<Snowflake, CleanupChannel>();
 
   constructor(
     private readonly api: DiscordApi,
@@ -125,10 +125,14 @@ export class CleanupRunner {
     this.opts.onChange();
   }
 
-  private channelName(id: Snowflake): string | null {
+  private channel(id: Snowflake): CleanupChannel | undefined {
     const { scope, walk } = this.job;
     const known = scope.channels === 'all' ? walk : scope.channels;
-    return known?.find((c) => c.id === id)?.name ?? this.threadNames.get(id) ?? null;
+    return known?.find((c) => c.id === id) ?? this.threads.get(id);
+  }
+
+  private channelName(id: Snowflake): string | null {
+    return this.channel(id)?.name ?? null;
   }
 
   // --- 1. Plan (lecture seule) ---
@@ -181,7 +185,7 @@ export class CleanupRunner {
           break;
         }
         if (page.partial) job.incomplete = true;
-        for (const th of page.threads) if (th.name) this.threadNames.set(th.id, th.name);
+        for (const th of page.threads) if (th.name) this.threads.set(th.id, { id: th.id, name: th.name, type: th.type });
         // `max_id` borne déjà ; ce filtre garantit que la recherche avance toujours.
         const older = page.messages
           .filter((m) => isId(m?.id) && (scan.before === null || isOlder(m.id, scan.before)))
@@ -281,6 +285,10 @@ export class CleanupRunner {
     const { job } = this;
     const seq = job.counts.found;
     job.counts.found += 1;
+    if (!job.foundIn.some((c) => c.id === m.channel_id)) {
+      // Salon que la recherche ne nomme pas : traité comme un fil, donc copié tel quel.
+      job.foundIn.push(this.channel(m.channel_id) ?? { id: m.channel_id, name: m.channel_id, type: ChannelType.PUBLIC_THREAD });
+    }
     addSample(job.sample, sampleOf(m, this.channelName(m.channel_id), emoji));
     return {
       jobId: job.id,

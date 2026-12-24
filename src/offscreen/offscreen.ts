@@ -61,8 +61,8 @@ async function handle(command: VespryCommand): Promise<CommandResponse> {
       // copié dans ExportRun.options le temps du run uniquement).
       if (command.zipPassword) extras.zipPassword = command.zipPassword;
       if (command.backup) extras.backup = command.backup;
-      await controller.enqueue(command.guild, command.channels, command.media, extras);
-      return { ok: true, state: controller.toState() };
+      const runId = await controller.enqueue(command.guild, command.channels, command.media, extras);
+      return { ok: true, runId, state: controller.toState() };
     }
     case 'resume':
       controller.resume(command.runId);

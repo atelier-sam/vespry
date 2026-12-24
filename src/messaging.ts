@@ -100,6 +100,8 @@ export interface QueueItemView {
   log: string[];
   /** Noms exacts des salons vus par cette session, pour masquer un rapport de bug (cf. `QueueItem.channelNames`). */
   channelNames?: string[];
+  /** Pièces jointes non téléchargées, compté à la fin du run. Un ménage ne part pas s'il en manque. */
+  attachmentsFailed?: number;
   /** Le paquet est en mémoire : téléchargement immédiat. */
   zipReady: boolean;
   /**
@@ -312,6 +314,8 @@ export interface CommandResponse {
   checkoutUrl?: string;
   /** Id local de la purge créée (commande `purge`). */
   purgeRunId?: string;
+  /** Id de l'export créé (commande `enqueue`). */
+  runId?: string;
   /** Id du ménage créé (commande `cleanup-plan`). */
   cleanupId?: string;
   /** Refus d'une commande de ménage. Texte : `cleanup.error.<code>`. */

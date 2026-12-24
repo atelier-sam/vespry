@@ -191,6 +191,7 @@ export class CleanupDesk {
       counts: zeroCounts(),
       seen: 0,
       pages: 0,
+      foundIn: [],
       sample: [],
       incomplete: false,
       createdAt: now,

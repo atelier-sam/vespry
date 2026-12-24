@@ -166,6 +166,8 @@ export interface CleanupJob {
   scan: CleanupScan;
   /** `unreact` : salons à parcourir (fils découverts compris), figés une fois listés. */
   walk?: CleanupChannel[];
+  /** Salons et fils où le plan a retenu au moins un message : ce que la copie d'avant ménage doit contenir. */
+  foundIn: CleanupChannel[];
   counts: CleanupCounts;
   /** Messages examinés par la recherche. */
   seen: number;
@@ -207,6 +209,8 @@ export interface CleanupView {
   stop?: CleanupStop;
   counts: CleanupCounts;
   seen: number;
+  /** Cf. `CleanupJob.foundIn`. */
+  foundIn: CleanupChannel[];
   sample: CleanupSample[];
   incomplete: boolean;
   createdAt: number;

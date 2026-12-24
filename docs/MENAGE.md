@@ -41,6 +41,7 @@ await controller.planCleanup({
 - `counts` : `found` retenus par le plan ; `done` faits ; `gone` déjà disparus ; `refused` refus de Discord ; `failed` ;
   `spared` épargnés au dernier contrôle (épinglés ou modifiés depuis) ; `skipped` écartés par le plan, par raison.
   Avancement : `processedOf(counts) / counts.found`.
+- `foundIn` : salons et fils où le plan a trouvé des messages. Une copie faite avant doit tous les contenir.
 - `sample` : 20 au plus, les dix plus récents puis les dix plus anciens de la liste.
 
 Refus d'une commande : `t('cleanup.error.' + code)`, et `unreachable` si le moteur ne répond pas (pas de texte dédié).

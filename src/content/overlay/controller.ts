@@ -95,6 +95,8 @@ export interface QueueItem {
    * reconstruite au démarrage : le repli du masqueur prend alors le relais.
    */
   channelNames?: string[];
+  /** Cf. `QueueItemView.attachmentsFailed`. */
+  attachmentsFailed?: number;
   zip: Blob | null;
   /** Paquet chiffré impossible à refaire (cf. `QueueItemView.zipUnavailable`). */
   zipUnavailable?: boolean;
@@ -834,7 +836,7 @@ export class VespryController {
     media: MediaSelection,
     extras: EnqueueExtras,
     triggeredBy: 'user' | 'schedule' = 'user',
-  ): Promise<void> {
+  ): Promise<string> {
     const { incremental, backup, ...rest } = extras;
     const options: ExportOptions = { media, ...rest };
     // Export incrémental : le moteur pose un plancher par salon au démarrage (`coverage.ts`). Ici, seulement le
@@ -882,6 +884,7 @@ export class VespryController {
     });
     this.notify();
     void this.drain();
+    return runId;
   }
 
   /**
@@ -1229,6 +1232,7 @@ export class VespryController {
         reactions: q.reactions,
         log: q.log,
         ...(q.channelNames ? { channelNames: q.channelNames } : {}),
+        ...(q.attachmentsFailed !== undefined && { attachmentsFailed: q.attachmentsFailed }),
         zipReady: q.zip !== null,
         zipPacking: this.packing.has(q.runId),
         zipUnavailable: q.zipUnavailable === true,
@@ -1359,6 +1363,14 @@ export class VespryController {
       this.activeRun = null;
     }
     if (signal.aborted) return;
+    if (status === 'completed' || status === 'partial') {
+      let lost = 0;
+      // Pièce jointe = id Discord ; les autres médias (emoji, avatar, aperçu de lien) ont une clé fabriquée.
+      await this.store.forEachAsset(item.runId, (a) => {
+        if (a.status !== 'done' && /^\d{15,}$/.test(a.assetId)) lost += 1;
+      });
+      item.attachmentsFailed = lost;
+    }
     item.status = status;
     item.waiting = null;
     item.etaMs = null;

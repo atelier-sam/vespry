@@ -70,6 +70,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const ME = '123456789012345678';
+const OTHER = '876543210987654321';
+const tokenOf = (id: string): string => `${btoa(id).replace(/=+$/, '')}.GzAbCd.secretpart`;
+
 const neverFetch = vi.fn(async () => { throw new Error('fetch ne doit pas être appelé'); });
 
 describe('rest-bridge — liste blanche', () => {
@@ -110,10 +114,11 @@ describe('rest-bridge — voie 1 : module REST du client', () => {
   });
 
   it('DELETE passe par `del` (le module rend { ok, status: 204 })', async () => {
+    bridge.observeClientHeader('authorization', tokenOf(ME));
     const del = vi.fn(async () => ({ ok: true, status: 204, body: null }));
     win.webpackChunkdiscord_app = webpackWith([restModule({ del })]);
     const r = await bridge.executeRest(neverFetch as unknown as typeof fetch, {
-      method: 'DELETE', path: '/channels/1/messages/2',
+      method: 'DELETE', path: '/channels/1/messages/2', asUser: ME,
     });
     expect(del).toHaveBeenCalled();
     expect(r).toMatchObject({ ok: true, res: { status: 204 } });
@@ -275,15 +280,55 @@ describe('rest-bridge — voie 1 sans double envoi', () => {
   // Relecture Codex M2 : le module a été appelé, rien ne dit que la requête
   // n'est pas partie. Pas de repli fetch derrière.
   it('rejet du client SANS statut → panne bridge, jamais rejouée par fetch', async () => {
+    bridge.observeClientHeader('authorization', tokenOf(ME));
     const del = vi.fn(async () => { throw new Error('forme inattendue'); });
     win.webpackChunkdiscord_app = webpackWith([restModule({ del })]);
     const f = vi.fn();
     const r = await bridge.executeRest(f as unknown as typeof fetch, {
-      method: 'DELETE', path: '/channels/1/messages/2',
+      method: 'DELETE', path: '/channels/1/messages/2', asUser: ME,
     });
     expect(r).toMatchObject({ ok: false, failure: 'bridge' });
     expect(del).toHaveBeenCalledTimes(1);
     expect(f).not.toHaveBeenCalled();
+  });
+});
+
+describe('rest-bridge — réécriture d\'un message', () => {
+  const EDIT = { method: 'PATCH', path: '/channels/1/messages/2', asUser: ME, body: { content: 'effacé' } };
+
+  it('voie client : `patch` reçoit le corps { content } et rien d\'autre', async () => {
+    bridge.observeClientHeader('authorization', tokenOf(ME));
+    const patch = vi.fn(async () => ({ ok: true, status: 200, body: { id: '2' } }));
+    win.webpackChunkdiscord_app = webpackWith([restModule({ patch })]);
+    const r = await bridge.executeRest(neverFetch as unknown as typeof fetch, EDIT);
+    expect(r).toMatchObject({ ok: true, res: { status: 200, via: 'client' } });
+    expect(patch).toHaveBeenCalledWith({
+      url: '/channels/1/messages/2', query: {}, body: { content: 'effacé' }, oldFormErrors: true,
+    });
+  });
+
+  it('voie fetch : corps JSON', async () => {
+    bridge.observeClientHeader('authorization', tokenOf(ME));
+    bridge.observeClientHeader('x-super-properties', 's');
+    const f = vi.fn(async (_url: string, _init: RequestInit) => new Response('{"id":"2"}', { status: 200 }));
+    expect(await bridge.executeRest(f as unknown as typeof fetch, EDIT)).toMatchObject({ ok: true });
+    const [, init] = f.mock.calls[0]!;
+    expect(init.method).toBe('PATCH');
+    expect(init.body).toBe('{"content":"effacé"}');
+    expect((init.headers as Record<string, string>)['content-type']).toBe('application/json');
+  });
+
+  it('corps élargi, vide ou absent, ou autre compte : RIEN ne part', async () => {
+    bridge.observeClientHeader('authorization', tokenOf(OTHER));
+    const patch = vi.fn();
+    win.webpackChunkdiscord_app = webpackWith([restModule({ patch })]);
+    for (const body of [undefined, { content: '' }, { content: 'x', flags: 4 }]) {
+      expect(await bridge.executeRest(neverFetch as unknown as typeof fetch, { ...EDIT, body }))
+        .toMatchObject({ ok: false, failure: 'rejected' });
+    }
+    expect(await bridge.executeRest(neverFetch as unknown as typeof fetch, EDIT))
+      .toMatchObject({ ok: false, failure: 'wrong-account' });
+    expect(patch).not.toHaveBeenCalled();
   });
 });
 
@@ -338,9 +383,6 @@ describe('rest-bridge — poignée de main (Codex H1)', () => {
 
 // Relecture Codex H5 : une tâche ne change jamais de compte en cours de route.
 describe('rest-bridge — compte lié', () => {
-  const ME = '123456789012345678';
-  const OTHER = '876543210987654321';
-  const tokenOf = (id: string): string => `${btoa(id).replace(/=+$/, '')}.GzAbCd.secretpart`;
 
   function clientWith(del = vi.fn(async () => ({ ok: true, status: 204, body: null }))) {
     win.webpackChunkdiscord_app = webpackWith([restModule({ get: vi.fn(async () => ({ status: 200, body: [] })), del })]);

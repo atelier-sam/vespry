@@ -382,6 +382,15 @@ describe('reprise', () => {
     expect(job.status).toBe('planning');
   });
 
+  it('ménage effacé pendant la recherche : elle s\'arrête à la page en cours', async () => {
+    const d = new FakeDiscord(range(80).map((n) => msg(n)));
+    const job = await newJob();
+    d.hook = async () => { await store.deleteJob(job.id); return undefined; };
+    await execute(d, job);
+    expect(d.calls).toHaveLength(1);
+    expect(await store.listJobs()).toEqual([]);
+  });
+
   it('ménage effacé pendant qu\'il tourne : s\'arrête et ne réapparaît pas', async () => {
     const d = new FakeDiscord(range(5).map((n) => msg(n)));
     const job = await newJob();

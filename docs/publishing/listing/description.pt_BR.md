@@ -35,9 +35,9 @@ Não precisa criar conta nem copiar token. Um tour rápido mostra tudo na primei
 **Apague suas mensagens em massa**
 
 - Apague ou reescreva mensagens e remova suas reações em um servidor, em canais escolhidos ou nas mensagens diretas
-- Filtre por data, palavra, anexo ou link; as fixadas são mantidas
-- Nada muda antes de você conferir a lista e digitar a palavra de confirmação
-- Se quiser, uma cópia .zip antes: se estiver incompleta, nada é apagado
+- Filtre por data, palavra, anexo ou link; as fixadas são mantidas por padrão
+- Nada muda antes de você ver uma prévia (no máximo 20 mensagens) e o total, e digitar a palavra de confirmação
+- Se quiser, uma cópia .zip antes: se faltar uma mensagem ou um anexo, nada é apagado. Emojis, figurinhas e miniaturas podem faltar
 - Lento de propósito. Apagar em massa é o que o Discord mais vigia
 
 **Por que o Vespry pede estas permissões**

@@ -35,9 +35,9 @@ Nie trzeba zakładać konta ani kopiować tokenu. Krótki przewodnik pokaże ci 
 **Usuwaj hurtem swoje wiadomości**
 
 - Usuwaj lub przepisuj wiadomości i cofaj swoje reakcje na serwerze, w wybranych kanałach albo w wiadomościach prywatnych
-- Filtruj po dacie, słowie, załączniku lub linku; przypięte zostają
-- Nic się nie zmienia, dopóki nie sprawdzisz listy i nie wpiszesz słowa potwierdzającego
-- Jeśli chcesz, najpierw kopia .zip: gdy jest niepełna, nic nie jest usuwane
+- Filtruj po dacie, słowie, załączniku lub linku; przypięte domyślnie zostają
+- Nic się nie zmienia, dopóki nie zobaczysz podglądu (najwyżej 20 wiadomości) i łącznej liczby i nie wpiszesz słowa potwierdzającego
+- Jeśli chcesz, najpierw kopia .zip: gdy brakuje wiadomości lub załącznika, nic nie jest usuwane. Może brakować emoji, naklejek i miniatur
 - Celowo powoli. Masowe usuwanie Discord obserwuje najuważniej
 
 **Dlaczego Vespry prosi o te uprawnienia**

@@ -35,9 +35,9 @@ Tiliä ei tarvitse luoda eikä tokenia kopioida. Lyhyt esittely näyttää kaike
 **Poista omat viestisi kerralla**
 
 - Poista tai muokkaa viestejäsi ja poista reaktiosi palvelimella, valituilla kanavilla tai yksityisviesteissä
-- Suodata päivämäärän, sanan, liitteen tai linkin mukaan; kiinnitetyt säilyvät
-- Mikään ei muutu ennen kuin olet tarkistanut luettelon ja kirjoittanut vahvistussanan
-- Halutessasi ensin .zip-kopio: jos se jää vajaaksi, mitään ei poisteta
+- Suodata päivämäärän, sanan, liitteen tai linkin mukaan; kiinnitetyt säilyvät oletuksena
+- Mikään ei muutu ennen kuin olet nähnyt esikatselun (enintään 20 viestiä) ja kokonaismäärän ja kirjoittanut vahvistussanan
+- Halutessasi ensin .zip-kopio: jos viesti tai liite puuttuu, mitään ei poisteta. Emojit, tarrat ja pikkukuvat voivat puuttua
 - Tarkoituksella hidas. Joukkopoistoa Discord valvoo tarkimmin
 
 **Miksi Vespry pyytää nämä käyttöoikeudet**

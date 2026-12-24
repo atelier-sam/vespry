@@ -35,9 +35,9 @@ Du musst weder ein Konto anlegen noch einen Token kopieren. Beim ersten Mal zeig
 **Eigene Nachrichten gesammelt löschen**
 
 - Nachrichten löschen oder umschreiben und Reaktionen entfernen: auf einem Server, in ausgewählten Kanälen oder in Direktnachrichten
-- Filtern nach Datum, Wort, Anhang oder Link; angepinnte bleiben erhalten
-- Nichts ändert sich, bevor du die Liste geprüft und das Bestätigungswort eingegeben hast
-- Auf Wunsch zuerst eine .zip-Kopie: Ist sie unvollständig, wird nichts gelöscht
+- Filtern nach Datum, Wort, Anhang oder Link; angepinnte bleiben standardmäßig erhalten
+- Nichts ändert sich, bevor du die Vorschau (höchstens 20 Nachrichten) und die Gesamtzahl gesehen und das Bestätigungswort eingegeben hast
+- Auf Wunsch zuerst eine .zip-Kopie: Fehlt eine Nachricht oder ein Anhang, wird nichts gelöscht. Emojis, Sticker und Vorschaubilder können fehlen
 - Absichtlich langsam. Massenlöschen beobachtet Discord am genauesten
 
 **Warum Vespry diese Berechtigungen braucht**

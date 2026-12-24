@@ -176,9 +176,16 @@ avertissement clair : zip irrécupérable si le mot de passe est oublié.
 **Découpage des gros salons** : 5 000 / 10 000 / 25 000 messages par fichier,
 plutôt qu'un seul fichier ingérable.
 
-**Suppression en masse** : triple garde-fou (sélection requise, fenêtre de
-confirmation, saisie du mot de confirmation dans ta langue). Un message toutes
-les 3 à 6 s en rythme Discret, arrêt au premier refus de Discord. Idempotente.
+**Ménage** : supprime ou réécris tes propres messages, ou retire tes réactions,
+sur un serveur, des salons choisis ou en privé, filtrés par date, mot, pièce
+jointe ou lien. Les épinglés sont gardés par défaut. Tu vois un aperçu (20
+messages au plus) et le total, puis tu tapes un mot pour confirmer. Copie .zip
+avant, si tu veux : rien n'est supprimé s'il y manque un message ou une pièce
+jointe (emojis, autocollants et vignettes peuvent manquer). Un message toutes
+les 3 à 6 s en rythme Discret. Un message refusé par Discord est compté et sauté ;
+tout s'arrête si Discord bloque le compte, et reprend où c'était arrêté. Les
+messages cochés dans l'aperçu d'export passent par les mêmes contrôles : les
+tiens seulement, jamais les épinglés.
 
 **File d'export** : avancement par tâche, journal en direct, badge de
 pourcentage sur l'icône. Un export interrompu reprend.

@@ -35,9 +35,9 @@ Tu n'as ni compte à créer, ni jeton à copier. Une courte visite te montre tou
 **Supprime tes messages en masse**
 
 - Supprime, réécris ou retire tes réactions sur un serveur, des salons choisis ou tes messages privés
-- Filtre par date, mot, pièce jointe ou lien ; les épinglés sont gardés
-- Rien ne change avant que tu aies vu la liste et tapé le mot de confirmation
-- Une copie .zip d'abord, si tu veux : si elle est incomplète, rien n'est supprimé
+- Filtre par date, mot, pièce jointe ou lien ; les épinglés sont gardés par défaut
+- Rien ne change avant que tu aies vu un aperçu (20 messages au plus) et le total, puis tapé le mot de confirmation
+- Une copie .zip d'abord, si tu veux : s'il manque un message ou une pièce jointe, rien n'est supprimé. Emojis, autocollants et vignettes peuvent manquer
 - Lent exprès. Supprimer en série est ce que Discord surveille le plus
 
 **Pourquoi Vespry demande ces autorisations**

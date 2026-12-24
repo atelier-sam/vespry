@@ -22,12 +22,15 @@ await controller.planCleanup({
   // conversations privées : { kind: 'dm', channels: [{ id, name, type }] }
   filters: { afterMs, beforeMs, keyword, hasAttachment, hasLink, keepPinned }, // tous facultatifs, combinés en ET
   // replacement: '…'  obligatoire avec `edit` (1 à 2 000 caractères), interdit sinon
+  // messageIds: ['…']  messages cochés à la main : `delete` seulement, un seul salon, liste non vide
 });
 ```
 
 - `channels: 'all'` comprend les fils. Avec une liste, seuls les salons ET les fils cités sont traités.
 - `afterMs` et `beforeMs` sont inclus : pour « jusqu'au 5 », passer la dernière milliseconde du 5.
 - `keepPinned` vaut vrai si absent.
+- `messageIds` : le plan lit l'historique du salon au lieu de chercher. Un message coché introuvable est compté dans
+  `skipped.unreadable`. La vue ne rend que leur nombre (`picked`).
 
 ## États
 
@@ -41,17 +44,23 @@ await controller.planCleanup({
 - `counts` : `found` retenus par le plan ; `done` faits ; `gone` déjà disparus ; `refused` refus de Discord ; `failed` ;
   `spared` épargnés au dernier contrôle (épinglés ou modifiés depuis) ; `skipped` écartés par le plan, par raison.
   Avancement : `processedOf(counts) / counts.found`.
-- `foundIn` : salons et fils où le plan a trouvé des messages. Une copie faite avant doit tous les contenir.
+- `foundIn` : salons et fils où le plan a trouvé des messages. La copie faite avant porte sur eux, et eux seuls.
+- `refused` compte aussi les messages dont l'historique du salon revient vide : Discord répond ainsi quand on n'a plus le
+  droit de le lire, le message existe peut-être encore.
+- Une relecture de plus de 5 minutes au moment d'émettre (longue pause du rythme) est refaite avant d'agir.
 - `sample` : 20 au plus, les dix plus récents puis les dix plus anciens de la liste.
 
 Refus d'une commande : `t('cleanup.error.' + code)`, et `unreachable` si le moteur ne répond pas (pas de texte dédié).
 
 ## À dire à l'écran
 
+- Les filtres DU PLAN (`filters`, `picked`), dans le panneau et dans la confirmation, et le nombre d'écartés.
+- La confirmation ne vaut que pour le ménage affiché à son ouverture (`confirmableView`).
+- Copie avant : lancer seulement après `downloadZip` vrai, c'est-à-dire le fichier entier sur le disque.
 - `incomplete` : la liste peut manquer des messages (index de Discord en construction, salon illisible).
 - Le mot-clé passe par la recherche de Discord, qui cherche des mots : « chat » peut ne pas trouver « chaton ».
 - `unreact` lit tout l'historique des salons choisis (la recherche ne rend pas les réactions) : bien plus long.
 - Une super-réaction n'est pas retirée, elle est comptée dans `skipped['super-reaction']`.
 - `edit` garde les pièces jointes et laisse la mention « modifié ». Les messages sans texte sont sautés.
 - Un ménage long fait attendre les sauvegardes automatiques.
-- L'ancienne suppression par cases cochées (`purge`) existe toujours et ne passe pas par ici.
+- Les messages cochés dans l'aperçu d'export (`PurgeModal.tsx`) passent par ce moteur, avec `messageIds`.

@@ -172,10 +172,14 @@ of one unmanageable file.
 
 **Cleanup**: delete or rewrite your own messages, or remove your reactions,
 across a server, chosen channels or DMs, filtered by date, word, attachment or
-link. Search first, then confirm by typing a word. Optional .zip copy before
-deleting (nothing is deleted if it is incomplete). One message every 3 to 6 s in
-Discreet pace, stops at Discord's first refusal, resumes where it stopped.
-Messages ticked in the preview can also be deleted one by one. See
+link. Pinned messages are kept by default. Search first, check a preview (20
+messages at most) and the total, then confirm by typing a word. Optional .zip
+copy before deleting: nothing is deleted if a message or attachment is missing
+from it (emojis, stickers and thumbnails may be). One message every 3 to 6 s in
+Discreet pace. A message Discord refuses is counted and skipped; everything
+stops if Discord blocks the account, and resumes where it stopped. Messages
+ticked in the export preview go through the same checks: only yours, never the
+pinned ones. See
 [docs/MENAGE.md](docs/MENAGE.md).
 
 **Export queue**: progress per task, live log, percentage badge on the toolbar

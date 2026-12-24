@@ -35,9 +35,9 @@ Je hoeft geen account aan te maken en geen token te kopiëren. Een korte rondlei
 **Je eigen berichten in één keer verwijderen**
 
 - Verwijder of herschrijf je berichten en haal je reacties weg op een server, in gekozen kanalen of in je privéberichten
-- Filter op datum, woord, bijlage of link; vastgepinde berichten blijven staan
-- Niets verandert voordat je de lijst hebt bekeken en het bevestigingswoord hebt getypt
-- Eerst een .zip-kopie als je wilt: is die onvolledig, dan wordt niets verwijderd
+- Filter op datum, woord, bijlage of link; vastgepinde berichten blijven standaard staan
+- Niets verandert voordat je een voorbeeld (hoogstens 20 berichten) en het totaal hebt gezien en het bevestigingswoord hebt getypt
+- Eerst een .zip-kopie als je wilt: ontbreekt er een bericht of bijlage, dan wordt niets verwijderd. Emoji's, stickers en miniaturen kunnen ontbreken
 - Bewust traag. Massaal verwijderen is waar Discord het scherpst op let
 
 **Waarom Vespry deze machtigingen vraagt**

@@ -35,9 +35,9 @@ Non devi creare nessun account né copiare nessun token. Un breve tour ti mostra
 **Elimina in blocco i tuoi messaggi**
 
 - Elimina o riscrivi i messaggi e togli le tue reazioni in un server, nei canali scelti o nei messaggi privati
-- Filtra per data, parola, allegato o link; i messaggi fissati restano
-- Nulla cambia prima che tu abbia controllato l'elenco e scritto la parola di conferma
-- Se vuoi, prima una copia .zip: se è incompleta, non viene eliminato nulla
+- Filtra per data, parola, allegato o link; i messaggi fissati restano, salvo scelta diversa
+- Nulla cambia prima che tu abbia visto un'anteprima (20 messaggi al massimo) e il totale, e scritto la parola di conferma
+- Se vuoi, prima una copia .zip: se manca un messaggio o un allegato, non viene eliminato nulla. Emoji, sticker e miniature possono mancare
 - Lento di proposito. L'eliminazione in massa è ciò che Discord controlla di più
 
 **Perché Vespry chiede questi permessi**

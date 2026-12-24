@@ -35,9 +35,9 @@ Hesap oluşturman ya da jeton kopyalaman gerekmez. İlk seferde kısa bir tur sa
 **Kendi mesajlarını toplu sil**
 
 - Bir sunucuda, seçtiğin kanallarda veya özel mesajlarında mesajlarını sil ya da yeniden yaz, tepkilerini kaldır
-- Tarih, kelime, ek veya bağlantıya göre süz; sabitlenenler korunur
-- Listeyi görüp onay kelimesini yazmadan hiçbir şey değişmez
-- İstersen önce bir .zip kopyası: eksikse hiçbir şey silinmez
+- Tarih, kelime, ek veya bağlantıya göre süz; sabitlenenler varsayılan olarak korunur
+- Önizlemeyi (en fazla 20 mesaj) ve toplamı görüp onay kelimesini yazmadan hiçbir şey değişmez
+- İstersen önce bir .zip kopyası: bir mesaj veya ek eksikse hiçbir şey silinmez. Emojiler, çıkartmalar ve küçük resimler eksik olabilir
 - Bilerek yavaş. Discord'un en yakından izlediği şey toplu silmedir
 
 **Vespry bu izinleri neden istiyor**

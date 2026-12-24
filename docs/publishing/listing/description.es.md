@@ -32,6 +32,14 @@ No hay que crear ninguna cuenta ni copiar ningún token. Un breve recorrido te l
 - Marca mensajes sueltos en la vista previa
 - Pon una contraseña AES-256 al .zip
 
+**Borra tus mensajes en bloque**
+
+- Borra, reescribe o quita tus reacciones en un servidor, en canales elegidos o en tus mensajes directos
+- Filtra por fecha, palabra, adjunto o enlace; los fijados se conservan
+- Nada cambia hasta que revisas la lista y escribes la palabra de confirmación
+- Antes, una copia en .zip si quieres: si está incompleta, no se borra nada
+- Lento a propósito. El borrado en bloque es lo que Discord más vigila
+
 **Por qué Vespry pide estos permisos**
 
 {{permissions}}

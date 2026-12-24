@@ -32,6 +32,14 @@ Du musst weder ein Konto anlegen noch einen Token kopieren. Beim ersten Mal zeig
 - Hake einzelne Nachrichten in der Vorschau an
 - Schütze die .zip mit einem AES-256-Passwort
 
+**Eigene Nachrichten gesammelt löschen**
+
+- Nachrichten löschen oder umschreiben und Reaktionen entfernen: auf einem Server, in ausgewählten Kanälen oder in Direktnachrichten
+- Filtern nach Datum, Wort, Anhang oder Link; angepinnte bleiben erhalten
+- Nichts ändert sich, bevor du die Liste geprüft und das Bestätigungswort eingegeben hast
+- Auf Wunsch zuerst eine .zip-Kopie: Ist sie unvollständig, wird nichts gelöscht
+- Absichtlich langsam. Massenlöschen beobachtet Discord am genauesten
+
 **Warum Vespry diese Berechtigungen braucht**
 
 {{permissions}}

@@ -32,6 +32,14 @@ There is no account to create and no token to copy. A short tour shows you aroun
 - Tick single messages in the preview
 - Put an AES-256 password on the .zip
 
+**Delete your own messages in bulk**
+
+- Delete, rewrite or remove your reactions across a server, chosen channels or your direct messages
+- Filter by date, word, attachment or link; pinned messages are kept
+- Nothing changes before you check the list and type the confirmation word
+- A .zip copy first, if you want one: if it is incomplete, nothing is deleted
+- Slow on purpose. Deleting in bulk is what Discord watches most closely
+
 **Why Vespry asks for these permissions**
 
 {{permissions}}

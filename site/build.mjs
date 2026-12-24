@@ -71,7 +71,7 @@ function frontmatter(src) {
   for (const k of ['seo', 'updated', 'published']) if (!meta[k]) throw new Error(`« ${k} » absent du guide ${meta.id}`);
   return { ...meta, body: m[2] };
 }
-const ORDER = ['export-channel', 'export-dms', 'images', 'pdf', 'backup', 'resume', 'ban', 'alternative', 'firefox'];
+const ORDER = ['export-channel', 'export-dms', 'images', 'pdf', 'delete-messages', 'backup', 'resume', 'ban', 'alternative', 'firefox'];
 /** Titre pour les moteurs : coupé vers 60 caractères, donc la marque ne s'ajoute que si elle tient. */
 const seoTitle = (s) => (s.length <= 50 && !s.includes('Vespry') ?`${s} | Vespry` : s);
 const guides = {};

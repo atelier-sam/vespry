@@ -170,9 +170,13 @@ with a live preview.
 **Large channel splitting**: 5,000 / 10,000 / 25,000 messages per file instead
 of one unmanageable file.
 
-**Bulk delete**: triple safeguard (selection required, confirmation dialog,
-typing the confirmation word in your language). One message every 3 to 6 s in
-Discreet pace, stops at Discord's first refusal. Idempotent.
+**Cleanup**: delete or rewrite your own messages, or remove your reactions,
+across a server, chosen channels or DMs, filtered by date, word, attachment or
+link. Search first, then confirm by typing a word. Optional .zip copy before
+deleting (nothing is deleted if it is incomplete). One message every 3 to 6 s in
+Discreet pace, stops at Discord's first refusal, resumes where it stopped.
+Messages ticked in the preview can also be deleted one by one. See
+[docs/MENAGE.md](docs/MENAGE.md).
 
 **Export queue**: progress per task, live log, percentage badge on the toolbar
 icon. Interrupted exports resume.

@@ -25,6 +25,8 @@ Je fabrique Vespry. J'ai vérifié cette comparaison le 15 décembre 2026, dans 
 | Formats | HTML, JSON, CSV, TXT | HTML, JSON, CSV, TXT | HTML, JSON, CSV, TXT |
 | .zip chiffré | Oui | Non | Non |
 | Aperçu avant l'export | Oui | Non | Oui |
+| Supprime et modifie tes messages en masse | Oui, par date, mot, pièce jointe ou lien | Non | Oui |
+| Retire tes réactions en masse | Oui | Non | Oui |
 | Licence | MIT | MIT | Code visible, tous droits réservés |
 | Prix | Gratuit | Gratuit | Gratuit, options décoratives |
 
@@ -34,7 +36,7 @@ Si tu veux une ligne de commande, un serveur sans navigateur ou un compte de bot
 
 ## Quand choisir Discrub
 
-Si tu veux aussi faire le ménage. Il modifie et supprime des messages en masse, retire des réactions, et ouvre le paquet de données que Discord t'envoie.
+Si tu veux partir du paquet de données que Discord t'envoie : Discrub l'ouvre, pas Vespry. Les deux font le ménage dans tes messages et tes réactions. Vespry peut d'abord enregistrer une copie .zip des salons, et ne supprime rien si cette copie est incomplète.
 
 ## Les extensions payantes
 

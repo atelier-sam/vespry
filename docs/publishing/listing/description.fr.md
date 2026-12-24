@@ -32,6 +32,14 @@ Tu n'as ni compte à créer, ni jeton à copier. Une courte visite te montre tou
 - Coche des messages un par un dans l'aperçu
 - Mets un mot de passe AES-256 sur le .zip
 
+**Supprime tes messages en masse**
+
+- Supprime, réécris ou retire tes réactions sur un serveur, des salons choisis ou tes messages privés
+- Filtre par date, mot, pièce jointe ou lien ; les épinglés sont gardés
+- Rien ne change avant que tu aies vu la liste et tapé le mot de confirmation
+- Une copie .zip d'abord, si tu veux : si elle est incomplète, rien n'est supprimé
+- Lent exprès. Supprimer en série est ce que Discord surveille le plus
+
 **Pourquoi Vespry demande ces autorisations**
 
 {{permissions}}

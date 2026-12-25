@@ -63,6 +63,42 @@ describe('composants V2', () => {
   });
 });
 
+describe('blocs repliables et menus d’actions', () => {
+  const bot = msg({
+    components: [
+      {
+        type: 24,
+        items: [{
+          label: 'Journal <1>', description: 'détail',
+          components: [
+            { type: 10, content: 'ligne cachée' },
+            { type: 12, items: [{ media: { url: 'https://cdn/fold.png' } }] },
+          ],
+        }],
+      },
+      {
+        type: 1,
+        components: [{
+          type: 25,
+          groups: [{ label: 'Outils', components: [{ type: 26, style: 3, label: 'Ouvrir', url: 'https://ex.org/a' }] }],
+        }],
+      },
+    ],
+  });
+
+  it('gardent leurs titres, leur contenu et leurs actions dans les exports', () => {
+    const html = toHtml(ctx, [bot]);
+    expect(html).toContain('<summary>Journal &lt;1&gt; · détail</summary>');
+    expect(html).toContain('ligne cachée');
+    expect(html).toContain('Outils');
+    expect(html).toContain('href="https://ex.org/a"');
+    const txt = toTxt(ctx, [bot]);
+    for (const text of ['Journal <1>', 'détail', 'ligne cachée', 'Outils', 'Ouvrir']) expect(txt).toContain(text);
+    expect(toCsv(ctx, [bot])).toContain('ligne cachée');
+    expect(collectAssets(bot, ALL).map((d) => d.url)).toContain('https://cdn/fold.png');
+  });
+});
+
 describe('liens et repères des exports lisibles', () => {
   it('un fichier non téléchargé garde son adresse en TXT et CSV', () => {
     const m = msg({ attachments: [{ ...plan, filename: 'x.zip', url: 'https://cdn/x.zip' }] });

@@ -20,7 +20,9 @@
  * d'où le préfixe `../` vers les médias rangés à la racine.
  */
 import { localAssetPath } from './media';
-import { ComponentType, componentMediaUrls, componentTexts, snapshotsOf } from './message-parts';
+import {
+  ComponentType, componentMediaUrls, componentTexts, snapshotsOf, walkComponents,
+} from './message-parts';
 import type {
   RawAttachment,
   RawChannel,
@@ -299,8 +301,8 @@ function txtBody(m: RawMessage, ctx: ExportContext): string[] {
   }
   for (const text of componentTexts(m.components)) out.push(...humanize(text, L.mentions).split('\n'));
   for (const url of componentMediaUrls(m.components)) out.push(`  [${L.attachment} → ${mediaOrCdn(url, ctx.urlToPath)}]`);
-  for (const c of flattenComponents(m.components ?? [])) {
-    if (c.type === 2) {
+  for (const c of actionComponents(m.components)) {
+    if (c.type === ComponentType.Button || c.type === ComponentType.MenuActionItem) {
       out.push(`  [bouton: ${(c.emoji?.name ? c.emoji.name + ' ' : '') + (c.label ?? '')}]`);
     } else {
       out.push(`  [menu: ${c.placeholder ?? ''}]`);
@@ -603,26 +605,23 @@ function renderPoll(poll: RawPoll, labels: ExportLabels): string {
   );
 }
 
-/** Aplatit récursivement les composants : on extrait boutons et menus utiles. */
-function flattenComponents(components: RawComponent[]): RawComponent[] {
+/** Boutons, listes et actions de menu d'un message, à tous les niveaux. */
+function actionComponents(components: RawComponent[] | undefined): RawComponent[] {
   const out: RawComponent[] = [];
-  const walk = (list: RawComponent[]): void => {
-    for (const c of list) {
-      if (c.components) walk(c.components);
-      if (c.accessory) walk([c.accessory]);
-      if (c.type === 2 || (c.type >= 3 && c.type <= 8)) out.push(c);
-    }
-  };
-  walk(components);
+  walkComponents(components, (c) => {
+    if ((c.type >= 2 && c.type <= 8) || c.type === ComponentType.MenuActionItem) out.push(c);
+  });
   return out;
 }
 
 /** Rend un bouton ou un menu en HTML — visuel uniquement, non interactif. */
 function renderComponent(c: RawComponent): string {
-  if (c.type === 2) {
-    // Bouton : style 5 = lien externe → balise <a>, sinon <span> visuel.
+  if (c.type === ComponentType.Button || c.type === ComponentType.MenuActionItem) {
+    // Lien externe (style 5 pour un bouton, 3 pour une action de menu) → <a>,
+    // sinon <span> visuel.
     const label = esc((c.emoji?.name ? `${c.emoji.name} ` : '') + (c.label ?? ''));
-    if (c.style === 5 && c.url) {
+    const linkStyle = c.type === ComponentType.Button ? 5 : 3;
+    if (c.style === linkStyle && c.url) {
       return `<a class="comp-btn link" href="${esc(safeHref(c.url))}" rel="noopener noreferrer">${label}</a>`;
     }
     return `<span class="comp-btn${c.disabled ? ' disabled' : ''}">${label || '·'}</span>`;
@@ -665,6 +664,22 @@ function renderComponentTree(c: RawComponent, ctx: ExportContext): string {
         ? ` style="border-color:#${c.accent_color.toString(16).padStart(6, '0')}"` : '';
       return `<div class="embed"${color}>${inner()}</div>`;
     }
+    // Toujours déplié : une archive doit montrer tout ce qu'elle contient.
+    case ComponentType.Collapsible:
+      return (c.items ?? []).map((item) => {
+        const title = [item.label, item.description].filter(Boolean).join(' · ');
+        const body = (item.components ?? []).map((x) => renderComponentTree(x, ctx)).join('');
+        return `<details class="embed" open><summary>${esc(title)}</summary>${body}</details>`;
+      }).join('');
+    case ComponentType.OverflowMenu:
+      return (c.groups ?? []).map((group) => {
+        const title = group.label ? `<span class="comp-menu-label">${esc(group.label)}</span>` : '';
+        const actions = (group.components ?? []).map((x) => renderComponentTree(x, ctx)).join('');
+        return `<div class="components">${title}${actions}</div>`;
+      }).join('');
+    case ComponentType.MenuActionItem:
+      return renderComponent(c)
+        + (c.description ? `<span class="comp-menu-label">${esc(c.description)}</span>` : '');
     default:
       return c.type >= 2 && c.type <= 8 ? renderComponent(c) : inner();
   }

@@ -73,7 +73,11 @@
       "19": "FILE_UPLOAD",
       "21": "RADIO_GROUP",
       "22": "CHECKBOX_GROUP",
-      "23": "CHECKBOX"
+      "23": "CHECKBOX",
+      "24": "COLLAPSIBLE",
+      "25": "OVERFLOW_MENU",
+      "26": "MENU_ACTION_ITEM",
+      "28": "COLOR_PICKER"
     },
     "StickerFormatTypes": {
       "1": "PNG",

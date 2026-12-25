@@ -1092,7 +1092,7 @@ export function Overlay({
             <div class="v-field">
               <label>{t('overlay.media_label')}</label>
               <div class="v-mchips">
-                {MEDIA_KEYS.map((key) => (
+                {[...MEDIA_KEYS, ...(activeGuild && activeGuild.id !== DM_ZONE ? ['server' as const] : [])].map((key) => (
                   <span
                     key={key}
                     class={`v-mchip ${media[key] ? 'on' : ''}`}
@@ -1119,7 +1119,8 @@ export function Overlay({
                         setFormats(
                           on
                             ? formats.filter((x) => x !== f)
-                            : [...formats, f],
+                            // « Médias seuls » exclut les fichiers de messages, et réciproquement.
+                            : f === 'media' ? [f] : [...formats.filter((x) => x !== 'media'), f],
                         )}
                     >
                       {t(`format.${f}`)}

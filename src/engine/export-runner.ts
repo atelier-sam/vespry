@@ -10,7 +10,7 @@
  */
 import type { DiscordApi } from './discord-api';
 import type { CheckpointStore } from './checkpoint-store';
-import { messageMatchesZones } from './checkpoint-types';
+import { isMediaOnly, messageMatchesZones, SERVER_ASSETS } from './checkpoint-types';
 import { loadCoverage, type CoverageScope } from './coverage';
 import type {
   AssetKind,
@@ -34,6 +34,7 @@ import {
   type Snowflake,
 } from './types';
 import { collectAssets, type AssetDescriptor } from './media';
+import { recordEvent } from '../diagnostics';
 import { watchMessageSchema } from './schema-watch';
 import { clampParallel } from './perf-profile';
 
@@ -347,6 +348,7 @@ export class ExportRunner {
       }
       if (run.options.floors) channels = await this.applyFloors(run, channels, run.options.floors);
       pending = channels.filter((ch) => ch.status !== 'done' && ch.status !== 'skipped');
+      if (run.options.media.server) await this.fetchServerAssets(run);
       await this.preCount(run.guildId, pending);
       if (this.estimatedMessagesTotal !== null) {
         this.estimatedMessagesTotal += channels.reduce((sum, ch) =>
@@ -462,6 +464,29 @@ export class ExportRunner {
       }
       throw e;
     }
+  }
+
+  /**
+   * Les emojis et stickers du serveur. Deux lectures de plus par export ; un
+   * refus ne fait que les laisser de côté, un arrêt net met le run en pause.
+   */
+  private async fetchServerAssets(run: ExportRun): Promise<void> {
+    if (run.guildId === '@me') return;
+    const assets: AssetDescriptor[] = [];
+    for (const list of [
+      () => this.api.getGuildEmojis(run.guildId, this.options.signal),
+      () => this.api.getGuildStickers(run.guildId, this.options.signal),
+    ]) {
+      try {
+        assets.push(...await list());
+      } catch (e) {
+        if (isStopError(e) || !(e instanceof DiscordApiError)) throw e;
+        recordEvent('warn', `emojis/stickers du serveur : ${e.message}`);
+      }
+    }
+    await processMedia(assets.values(), assets.length, async (asset) => {
+      await this.fetchAsset(run.id, SERVER_ASSETS, asset);
+    });
   }
 
   /** Met le run en pause sur un arrêt net, avec sa raison (reprenable). */
@@ -599,7 +624,11 @@ export class ExportRunner {
 
     const assets = new Map<string, AssetDescriptor>();
     for (const message of messages) {
-      for (const asset of collectAssets(message, run.options.media)) assets.set(asset.assetId, asset);
+      for (const asset of collectAssets(message, run.options.media)) {
+        // « Médias seuls » : ni visages ni emojis, seulement ce qui a été posté.
+        if (isMediaOnly(run.options.formats) && (asset.kind === 'avatar' || asset.kind === 'emoji')) continue;
+        assets.set(asset.assetId, asset);
+      }
     }
     const byKind: Partial<Record<AssetKind, number>> = {};
     await processMedia(assets.values(), assets.size, async (asset) => {

@@ -105,6 +105,8 @@ const ALLOWED: ReadonlyArray<{ method: TransportMethod; pattern: RegExp }> = [
   { method: 'GET', pattern: /^\/users\/@me\/guilds$/ },
   { method: 'GET', pattern: /^\/users\/@me\/channels$/ },
   { method: 'GET', pattern: new RegExp(`^/guilds/${SNOWFLAKE}/channels$`) },
+  { method: 'GET', pattern: new RegExp(`^/guilds/${SNOWFLAKE}/emojis$`) },
+  { method: 'GET', pattern: new RegExp(`^/guilds/${SNOWFLAKE}/stickers$`) },
   { method: 'GET', pattern: new RegExp(`^/guilds/${SNOWFLAKE}/messages/search$`) },
   { method: 'GET', pattern: new RegExp(`^/channels/${SNOWFLAKE}$`) },
   { method: 'GET', pattern: new RegExp(`^/channels/${SNOWFLAKE}/messages$`) },

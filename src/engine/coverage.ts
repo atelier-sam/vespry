@@ -8,7 +8,7 @@
  * réparent ainsi au passage suivant.
  */
 import type { CheckpointStore } from './checkpoint-store';
-import type { ChannelProgress, ExportOptions, ExportRun } from './checkpoint-types';
+import { isMediaOnly, type ChannelProgress, type ExportOptions, type ExportRun } from './checkpoint-types';
 import type { Snowflake } from './types';
 
 /**
@@ -17,7 +17,7 @@ import type { Snowflake } from './types';
  */
 export type CoverageScope = 'all' | 'backup';
 
-type Filter = Pick<ExportOptions, 'zones' | 'zoneMode'>;
+type Filter = Pick<ExportOptions, 'zones' | 'zoneMode'> & Partial<Pick<ExportOptions, 'formats'>>;
 const NO_FILTER: Filter = { zones: [], zoneMode: 'any' };
 const sameFilter = (a: Filter, b: Filter): boolean =>
   JSON.stringify([a.zones, a.zoneMode]) === JSON.stringify([b.zones, b.zoneMode]);
@@ -34,6 +34,8 @@ export function coveredUntil(
     .filter(({ run }) =>
       (run.status === 'completed' || run.status === 'partial')
       // Un export filtré n'a pas tout pris : il ne compte que pour une suite qui a le même filtre.
+      // « Médias seuls » n'a pas gardé les messages : ne compte que pour une suite identique.
+      && (!isMediaOnly(run.options.formats) || isMediaOnly(filter.formats))
       && (isBase(run) || run.options.zones.length === 0 || sameFilter(run.options, filter))
       && (scope === 'all' || run.origin !== 'user'))
     .sort((a, b) => a.run.createdAt - b.run.createdAt);

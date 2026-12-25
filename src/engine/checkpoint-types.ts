@@ -33,6 +33,8 @@ export interface MediaSelection {
   audio: boolean;
   /** Documents et autres fichiers (txt, pdf, zip…). */
   files: boolean;
+  /** Tous les emojis et stickers du serveur, utilisés ou non. Décoché par défaut. */
+  server?: boolean;
 }
 
 /** Défaut : tout récupérer. */
@@ -190,13 +192,23 @@ export function messageMatchesZones(
  * Format d'un fichier d'export, généré par le packager.
  * - `json` : structuré, fidèle, idéal pour l'archivage et l'analyse.
  * - `html` : page lisible façon Discord, ouvrable dans un navigateur.
- * - `csv`  : tableur (Excel, LibreOffice…).
+ * - `csv`  : tableur, partout.
+ * - `xlsx` : classeur Excel, dates et filtre.
  * - `txt`  : texte brut, le plus léger.
+ * - `media` : aucun fichier de messages, seulement les fichiers joints.
+ *   Exclusif des autres.
  */
-export type ExportFormat = 'json' | 'html' | 'csv' | 'txt';
+export type ExportFormat = 'json' | 'html' | 'csv' | 'xlsx' | 'txt' | 'media';
 
 /** Tous les formats, dans l'ordre d'affichage. */
-export const ALL_FORMATS: ExportFormat[] = ['json', 'html', 'csv', 'txt'];
+export const ALL_FORMATS: ExportFormat[] = ['json', 'html', 'csv', 'xlsx', 'txt', 'media'];
+
+/** Pseudo-salon sous lequel sont rangés les emojis et stickers du serveur. */
+export const SERVER_ASSETS = 'server';
+
+/** Vrai pour un export « médias seuls ». */
+export const isMediaOnly = (formats: readonly ExportFormat[] | undefined): boolean =>
+  Boolean(formats?.length) && formats!.every((f) => f === 'media');
 
 /**
  * Défaut : **HTML seul**. La majorité des utilisateurs ouvrent l'archive

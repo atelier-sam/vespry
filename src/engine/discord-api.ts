@@ -20,6 +20,7 @@
  * appelant : elles mettent le run en pause.
  */
 import { recordEvent } from '../diagnostics';
+import { serverEmojiAsset, serverStickerAsset, type AssetDescriptor } from './media';
 import type { Pacer, RequestKind } from './pacer';
 import {
   TransportError, type DiscordTransport, type TransportMethod, type TransportRequest, type TransportResponse,
@@ -306,6 +307,20 @@ export class DiscordApi {
   /** Salons d'un serveur (GET /guilds/{id}/channels). */
   getGuildChannels(guildId: Snowflake): Promise<RawChannel[]> {
     return this.get<RawChannel[]>(`/guilds/${guildId}/channels`);
+  }
+
+  /** Tous les emojis personnalisés d'un serveur, prêts à télécharger. */
+  async getGuildEmojis(guildId: Snowflake, signal?: AbortSignal): Promise<AssetDescriptor[]> {
+    const list = await this.get<RawEmoji[]>(`/guilds/${guildId}/emojis`, 'read', signal);
+    return list.flatMap((e) => (e.id ? [serverEmojiAsset(e.id, e.name ?? '', e.animated ?? false)] : []));
+  }
+
+  /** Tous les stickers d'un serveur. */
+  async getGuildStickers(guildId: Snowflake, signal?: AbortSignal): Promise<AssetDescriptor[]> {
+    const list = await this.get<{ id: Snowflake; name: string; format_type: number }[]>(
+      `/guilds/${guildId}/stickers`, 'read', signal,
+    );
+    return list.map((s) => serverStickerAsset(s.id, s.name, s.format_type));
   }
 
   /** Un salon précis (GET /channels/{id}). */

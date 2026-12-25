@@ -51,6 +51,12 @@ describe('coveredUntil', () => {
     expect(got(h, 'backup')).toEqual({ a: 100 });
     expect(got(h)).toEqual({ a: 200 });
   });
+  it('« médias seuls » ne compte pas pour une suite qui garde les messages', () => {
+    const media = at(100, [['a']]);
+    media.run.options.formats = ['media'];
+    expect(got([media])).toEqual({});
+    expect(Object.fromEntries(coveredUntil([media], 'all', { zones: [], zoneMode: 'any', formats: ['media'] }))).toEqual({ a: 100 });
+  });
   it('une sauvegarde d’avant la mise à jour compte encore', () => {
     expect(got([at(100, [['a']])], 'backup')).toEqual({ a: 100 });
   });

@@ -434,6 +434,44 @@ describe('packageRun — noms homonymes', () => {
   });
 });
 
+describe('packageRun — formats 1.6', () => {
+  async function names(blob: Blob): Promise<string[]> {
+    const { BlobReader, ZipReader } = await import('@zip.js/zip.js');
+    const reader = new ZipReader(new BlobReader(blob));
+    const out = (await reader.getEntries()).map((e) => e.filename);
+    await reader.close();
+    return out;
+  }
+
+  it.each(['fast', 'low'] as const)('Excel (%s) : un classeur par salon', async (tier) => {
+    const r = run(`rx-${tier}`);
+    r.options.formats = ['xlsx'];
+    await store.putRun(r);
+    await store.putChannel(channel(r.id, 'c1', 'general'));
+    await store.appendMessages([message(r.id, 'c1', '1')]);
+    const { blob } = await packageRun(store, r.id, { profile: profileForTier(tier) });
+    expect((await names(blob)).sort()).toEqual(['INDEX.md', 'excel/general.xlsx', 'manifest.json']);
+  });
+
+  it('médias seuls et collection du serveur : aucun fichier de messages', async () => {
+    const r = run('rm');
+    r.options.formats = ['media'];
+    await store.putRun(r);
+    await store.putChannel(channel('rm', 'c1', 'general'));
+    await store.appendMessages([message('rm', 'c1', '1')]);
+    const url = 'https://cdn.discordapp.com/emojis/5.png';
+    for (const [assetId, channelId] of [['emoji_5', 'c1'], ['server_emoji_5', 'server']] as const) {
+      await store.putAsset({
+        runId: 'rm', assetId, channelId, url, kind: 'emoji', filename: 'chouette_5.png', status: 'done', blob: new Blob(['x']),
+      });
+    }
+    const { blob } = await packageRun(store, 'rm');
+    expect((await names(blob)).sort()).toEqual([
+      'INDEX.md', 'emojis/general/chouette_5.png', 'manifest.json', 'server/emojis/chouette_5.png',
+    ]);
+  });
+});
+
 describe('ZipNameAllocator', () => {
   it('premier venu garde son nom, les suivants prennent -2, -3 avant l\'extension', () => {
     const a = new ZipNameAllocator();

@@ -34,7 +34,7 @@ import { attachmentUrlKey, localAssetPath } from './media';
 import { Writer } from '@transcend-io/conflux';
 import type { CheckpointStore } from './checkpoint-store';
 import type { AssetKind, ExportFormat } from './checkpoint-types';
-import { DEFAULT_FORMATS } from './checkpoint-types';
+import { DEFAULT_FORMATS, SERVER_ASSETS } from './checkpoint-types';
 import {
   toCsv, toHtml, toTxt,
   csvHeader, csvMessage,
@@ -42,6 +42,7 @@ import {
   stickerUrl, txtHeader, txtMessage,
   type ExportContext, type ExportLabels,
 } from './exporters';
+import { toXlsx } from './xlsx';
 import { detectPerfProfile, type PerfProfile } from './perf-profile';
 import { encryptZipBlob } from './encrypt-zip';
 import { currentLocale, t } from '../ui/i18n';
@@ -58,6 +59,7 @@ export function buildLabels(): ExportLabels {
     edited: t('exp.edited'),
     replyTo: t('exp.reply_to'),
     attachment: t('exp.attachment'),
+    print: t('exp.print'),
     sticker: t('exp.sticker'),
     locale: currentLocale(),
     embed: t('exp.embed'),
@@ -77,10 +79,14 @@ export function buildLabels(): ExportLabels {
   };
 }
 
-/** Sous-dossier et extension de chaque format. */
-const FORMAT_DIR: Record<ExportFormat, string> = {
-  json: 'json', html: 'html', csv: 'csv', txt: 'txt',
+/** Un format qui produit un fichier de messages. */
+type TextFormat = Exclude<ExportFormat, 'media'>;
+
+/** Sous-dossier de chaque format (l'extension est le format lui-même). */
+const FORMAT_DIR: Record<TextFormat, string> = {
+  json: 'json', html: 'html', csv: 'csv', xlsx: 'excel', txt: 'txt',
 };
+
 
 /** Dossier de sortie selon le type de média. */
 const KIND_DIR: Record<AssetKind, string> = {
@@ -455,10 +461,15 @@ export async function packageRun(
     if (asset.status === 'failed') assetsFailed += 1;
     if (asset.status !== 'done' || !asset.blob) continue;
     // Même URL déjà rangée (média cité deux fois) : un seul fichier suffit.
-    if (urlToPath.has(asset.url)) continue;
-    const slug = channelSlug.get(asset.channelId) ?? 'unknown';
-    const path = assetNames.claim(`${KIND_DIR[asset.kind]}/${slug}/${safeName(asset.filename)}`);
-    urlToPath.set(asset.url, path);
+    // La collection du serveur reste complète : elle a son dossier.
+    const fromServer = asset.channelId === SERVER_ASSETS;
+    if (!fromServer && urlToPath.has(asset.url)) continue;
+    const slug = fromServer ? '' : channelSlug.get(asset.channelId) ?? 'unknown';
+    const folder = fromServer
+      ? `${SERVER_ASSETS}/${asset.kind === 'emoji' ? 'emojis' : 'stickers'}`
+      : `${KIND_DIR[asset.kind]}/${slug}`;
+    const path = assetNames.claim(`${folder}/${safeName(asset.filename)}`);
+    if (!urlToPath.has(asset.url)) urlToPath.set(asset.url, path);
     const stableUrl = attachmentUrlKey(asset.url);
     if (!urlToPath.has(stableUrl)) urlToPath.set(stableUrl, path);
     assetEntries.push({ path, blob: asset.blob });
@@ -484,9 +495,8 @@ export async function packageRun(
   };
 
   // Formats choisis — défaut robuste si un run d'avant cette option est repris.
-  const formats = run.options.formats?.length
-    ? run.options.formats
-    : DEFAULT_FORMATS;
+  const formats = (run.options.formats?.length ? run.options.formats : DEFAULT_FORMATS)
+    .filter((f): f is TextFormat => f !== 'media');
 
   const stats: ChannelStat[] = [];
 
@@ -569,6 +579,9 @@ export async function packageRun(
             await writeText(file, toHtml(ctx, chunk));
           } else if (format === 'csv') {
             await writeText(file, toCsv(ctx, chunk));
+          } else if (format === 'xlsx') {
+            const workbook = await toXlsx(ctx, chunk);
+            await writeStream(file, workbook.stream());
           } else {
             await writeText(file, toTxt(ctx, chunk));
           }
@@ -648,7 +661,7 @@ async function packageChannelStreaming(args: {
   slug: string;
   guildName: string;
   guildId: string;
-  formats: ExportFormat[];
+  formats: TextFormat[];
   partSize: number;
   labels: ExportLabels;
   urlToPath: Map<string, string>;
@@ -700,7 +713,7 @@ async function writeAllStreams(args: {
   slug: string;
   guildName: string;
   guildId: string;
-  formats: ExportFormat[];
+  formats: TextFormat[];
   labels: ExportLabels;
   urlToPath: Map<string, string>;
   channelFiles: Map<string, string>;
@@ -728,6 +741,10 @@ async function writeAllStreams(args: {
   for (const format of formats) {
     const file = `${FORMAT_DIR[format]}/${slug}${partSuffix}.${format}`;
     files.push(file);
+    if (format === 'xlsx') {
+      await writeStream(file, (await toXlsx(ctx, messages)).stream());
+      continue;
+    }
     const stream = streamFromGenerator(() =>
       generateFormat({ ch, format, ctx, urlToPath, profile, messages }),
     );
@@ -742,7 +759,7 @@ async function writeAllStreams(args: {
  */
 async function* generateFormat(args: {
   ch: { channelId: string; name: string; type: number };
-  format: ExportFormat;
+  format: Exclude<TextFormat, 'xlsx'>;
   ctx: ExportContext;
   urlToPath: Map<string, string>;
   profile: PerfProfile;

@@ -143,7 +143,7 @@ export function BackupView({ onPick, onEdit, listRuns }: {
   const media = (['images', 'videos', 'audio', 'files'] as const).filter((m) => !options || options.media[m]);
   const content = [
     (options?.formats ?? ['html']).map((f) => t(`format.${f}`)).join(', '),
-    media.map((m) => t(`media.${m}`)).join(', '),
+    [...media, ...(options?.media.server ? ['server'] : [])].map((m) => t(`media.${m}`)).join(', '),
     options?.zones.length ? `${t('group.filters')} : ${t('group.active', { n: options.zones.length })}` : '',
   ].filter(Boolean).join(' · ');
 

@@ -16,6 +16,7 @@ Je hoeft geen account aan te maken en geen token te kopiëren. Een korte rondlei
 - HTML-pagina's opgemaakt zoals het oorspronkelijke gesprek, die offline openen in elke browser, afbeeldingen inbegrepen
 - JSON in een gedocumenteerd formaat, voor scripts en AI-tools
 - CSV voor spreadsheets en TXT om gewoon te lezen
+- Excel-werkmappen, met één klik een PDF vanuit de HTML-pagina, alleen media exporteren en alle emoji's en stickers van een server
 - Meerdere formaten in één export, met de media in mappen gesorteerd
 
 **Gemaakt voor lange exports**

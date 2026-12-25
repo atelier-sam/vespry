@@ -16,6 +16,7 @@ Hesap oluşturman ya da jeton kopyalaman gerekmez. İlk seferde kısa bir tur sa
 - Orijinal sohbet gibi düzenlenmiş, görseller dahil her tarayıcıda çevrimdışı açılan HTML sayfaları
 - Betikler ve yapay zekâ araçları için belgelenmiş biçimde JSON
 - Tablolar için CSV, düz okuma için TXT
+- Excel çalışma kitapları, HTML sayfasından tek tıkla PDF, yalnızca medya dışa aktarımı ve bir sunucunun tüm emojileri ile çıkartmaları
 - Tek bir dışa aktarmada birden çok biçim, medya klasörlere ayrılmış hâlde
 
 **Uzun dışa aktarmalar için tasarlandı**

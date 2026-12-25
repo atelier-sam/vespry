@@ -9,7 +9,8 @@ disagree, the code wins; please open an issue.
 
 ## Archive layout
 
-Only the folders of the formats and media you selected are present.
+Only the folders of the formats and media you selected are present. With
+"Media only" there are no message files, avatars or emojis.
 
 ```
 vespry-<server>.zip
@@ -18,13 +19,16 @@ vespry-<server>.zip
 ├── json/<channel>.json   one file per channel, messages in chronological order
 ├── html/<channel>.html   readable page, open it in a browser
 ├── csv/<channel>.csv     spreadsheet
+├── excel/<channel>.xlsx  Excel workbook, same columns, real dates
 ├── txt/<channel>.txt     plain text
 ├── media/<channel>/…     images
 ├── video/<channel>/…     videos
 ├── audio/<channel>/…     audio
 ├── files/<channel>/…     other attachments (documents, archives…)
 ├── emojis/<channel>/…    custom emojis
-└── avatars/<channel>/…   avatars
+├── avatars/<channel>/…   avatars
+├── server/emojis/…       all of the server's emojis (opt-in)
+└── server/stickers/…     all of the server's stickers (opt-in)
 ```
 
 ### File names

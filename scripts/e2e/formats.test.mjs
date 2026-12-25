@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { mkdir, writeFile } from 'node:fs/promises';
 import test from 'node:test';
 import { openGroup, channel, dm, formats, group, openFixture, prepare, start, thread } from './browser.mjs';
 import { formattedFiles, inspectMessages, inspectRenderedHtml, inspectZip, readCsvRow } from './archive.mjs';
@@ -8,7 +9,7 @@ for (const [target, wanted] of [
   [dm, ['json']],
   [group, ['csv']],
   [channel, ['txt']],
-  [thread, Object.keys(formats)],
+  [thread, ['html', 'json', 'csv', 'txt']],
 ]) {
   test(`Export ${target.name ?? 'MP'} en ${wanted.join('+')}`, { timeout: 36_000 }, async (t) => {
     const withThread = target === thread;
@@ -56,4 +57,46 @@ test('archive chiffrée enregistrée, ouverte avec son mot de passe', { timeout:
   const files = await inspectZip(saved, password);
   const [json] = formattedFiles(files, ['json'], 1)('json');
   inspectMessages(json, channel.id, 4);
+});
+
+// Dossier facultatif où garder captures et fichiers, pour les regarder.
+const shots = process.env.VESPRY_SHOTS;
+const keep = async (name, bytes) => {
+  if (!shots) return;
+  await mkdir(shots, { recursive: true });
+  await writeFile(`${shots}/${name}`, bytes);
+};
+
+test('Excel et collection du serveur', { timeout: 36_000 }, async (t) => {
+  const f = await openFixture(t);
+  const page = await f.open();
+  await prepare(page, { wanted: ['xlsx', 'html'] });
+  await page.locator('.v-mchip').getByText('Server emojis & stickers', { exact: true }).or(
+    page.locator('.v-mchip', { hasText: 'Server emojis & stickers' })).first().click();
+  if (shots) await keep('reglages.png', await page.screenshot());
+  const files = await inspectZip(await f.download(await start(page)));
+  const names = [...files.keys()];
+  assert.equal(names.filter((n) => /^excel\/.+\.xlsx$/.test(n)).length, 1);
+  assert.ok(names.includes('server/emojis/chouette_1200000000000000001.png'), names.join(', '));
+  assert.ok(names.includes('server/stickers/hibou_1200000000000000002.png'), names.join(', '));
+  await keep('salon.xlsx', files.get(names.find((n) => n.endsWith('.xlsx'))));
+  const html = Buffer.from(files.get(names.find((n) => n.startsWith('html/')))).toString('utf8');
+  const view = await f.ctx.newPage();
+  await view.setContent(html);
+  await view.evaluate(() => { window.print = () => { window.printed = true; }; });
+  await view.getByRole('button', { name: 'Print or save as PDF' }).click();
+  await view.waitForFunction(() => window.printed === true);
+  if (shots) {
+    await keep('page.png', await view.screenshot());
+    await keep('page.pdf', await view.pdf({ printBackground: true }));
+  }
+});
+
+test('Médias seuls : les fichiers joints et rien à lire', { timeout: 36_000 }, async (t) => {
+  const f = await openFixture(t);
+  const page = await f.open();
+  await prepare(page, { wanted: ['media'] });
+  const names = [...(await inspectZip(await f.download(await start(page)))).keys()];
+  assert.ok(names.some((n) => /^media\/.+preuve\.png$/.test(n)), names.join(', '));
+  assert.deepEqual(names.filter((n) => /^(html|json|csv|txt|excel|avatars|emojis|server)\//.test(n)), []);
 });

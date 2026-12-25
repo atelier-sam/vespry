@@ -15,6 +15,14 @@ describe('isAllowedRequest — liste blanche des routes', () => {
     })).toBe(true);
   });
 
+  it('emojis et stickers du serveur : en lecture seulement', () => {
+    for (const path of ['/guilds/1/emojis', '/guilds/1/stickers']) {
+      expect(isAllowedRequest({ method: 'GET', path })).toBe(true);
+      expect(isAllowedRequest({ method: 'DELETE', path, asUser: '1' })).toBe(false);
+    }
+    expect(isAllowedRequest({ method: 'GET', path: '/guilds/1/members' })).toBe(false);
+  });
+
   it('accepte les routes de lecture et la suppression d’un message', () => {
     expect(isAllowedRequest({ method: 'GET', path: '/users/@me' })).toBe(true);
     expect(isAllowedRequest({ method: 'GET', path: '/channels/1/messages?limit=100&before=9' })).toBe(true);

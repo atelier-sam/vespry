@@ -22,7 +22,7 @@ Je fabrique Vespry. J'ai vérifié cette comparaison le 15 décembre 2026, et le
 | Reprend après un plantage | Oui | Non | Oui |
 | Nouveaux messages seuls | Automatique | À la main, par date | À la main, par date |
 | Sauvegardes planifiées | Incluses | Avec cron ou le Planificateur | Non |
-| Formats | HTML, JSON, CSV, TXT | HTML, JSON, CSV, TXT | HTML, JSON, CSV, TXT |
+| Formats | HTML, PDF, Excel, JSON, CSV, TXT | HTML, JSON, CSV, TXT | HTML, JSON, CSV, TXT |
 | .zip chiffré | Oui | Non | Non |
 | Aperçu avant l'export | Oui | Non | Oui |
 | Supprime et modifie tes messages en masse | Oui, par date, mot, pièce jointe ou lien | Non | Oui |

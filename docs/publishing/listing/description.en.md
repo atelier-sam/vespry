@@ -16,6 +16,7 @@ There is no account to create and no token to copy. A short tour shows you aroun
 - HTML pages laid out like the original chat, which open offline in any browser, pictures included
 - JSON with a documented format, for scripts and AI tools
 - CSV for spreadsheets and TXT for plain reading
+- Excel workbooks, PDF in one click from the HTML page, media-only exports, and all of a server's emojis and stickers
 - Several formats in one export, with the media sorted into folders
 
 **Made for long exports**

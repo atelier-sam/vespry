@@ -5,6 +5,11 @@
  */
 export const RELEASES = [
   {
+    v: '1.6.0', date: '2026-12-25',
+    en: { h: 'Excel, PDF, media only, server emojis', items: ['Export to Excel (.xlsx): real dates, a frozen header row and filters.', 'Each exported HTML page has a “Print or save as PDF” button.', '“Media only” saves the pictures, videos, voice messages and files, without the message files.', 'You can add all of a server’s emojis and stickers to the .zip.'] },
+    fr: { h: 'Excel, PDF, médias seuls, emojis du serveur', items: ['Export Excel (.xlsx) : de vraies dates, l’en-tête figé et des filtres.', 'Chaque page HTML exportée a un bouton « Imprimer ou enregistrer en PDF ».', '« Médias seuls » enregistre les images, vidéos, messages vocaux et fichiers, sans les fichiers de messages.', 'Tu peux ajouter au .zip tous les emojis et stickers d’un serveur.'] },
+  },
+  {
     v: '1.5.0', date: '2026-12-25',
     en: { h: 'Clean up your own messages', items: ['A new Cleanup tab deletes or rewrites your messages, or removes your reactions, across a server, chosen channels or your conversations. Filter by date, word, attachment or link.', 'You see the list first, and nothing changes until you type the confirmation word. Pause and resume whenever you like.', 'Vespry can save a .zip copy first; the cleanup only starts once that file is saved.', 'Fixed: “Delete selection” could remove other people’s messages if your account had the right to, pinned ones included. It now only ever deletes yours.', 'Deleting in bulk is what Discord watches most closely: it lowers no risk to do it with a tool.'] },
     fr: { h: 'Fais le ménage dans tes messages', items: ['Un nouvel onglet Ménage supprime ou réécrit tes messages, ou retire tes réactions, sur un serveur, des salons choisis ou tes conversations. Filtres par date, mot, pièce jointe ou lien.', 'Tu vois d’abord la liste, et rien ne change avant que tu tapes le mot de confirmation. Pause et reprise quand tu veux.', 'Vespry peut enregistrer d’abord une copie .zip ; le ménage ne démarre qu’une fois ce fichier enregistré.', 'Corrigé : « Supprimer la sélection » pouvait effacer les messages d’autres personnes si ton compte en avait le droit, épinglés compris. Seuls les tiens partent désormais.', 'La suppression en série est ce que Discord surveille le plus : le faire avec un outil ne retire pas ce risque.'] },

@@ -69,6 +69,8 @@ export interface ExportLabels {
   /** Libellé d'un message système sans contenu, p.ex. « message système (type 7) ». */
   systemMessage: (type: number) => string;
   exportedBy: string;
+  /** Bouton de la page HTML qui ouvre l'impression (PDF). */
+  print: string;
   poll: string;
   pollVotes: (n: number) => string;
   /** Étiquettes des mentions Discord (`@membre`, `@rôle`, `#salon`). */
@@ -114,6 +116,7 @@ export const ENGLISH_LABELS: ExportLabels = {
   systemLabel: 'system',
   systemMessage: (type) => `system message (type ${type})`,
   exportedBy: 'exported with Vespry',
+  print: 'Print or save as PDF',
   poll: 'poll',
   pollVotes: (n) => `${n} votes`,
   mentions: { user: '@member', role: '@role', channel: '#channel' },
@@ -769,6 +772,11 @@ const HTML_STYLE = HTML_STYLE_POLL + `
   .wrap { max-width: 860px; margin: 0 auto; padding: 24px 18px 80px; }
   h1 { font-size: 20px; margin: 0 0 4px; }
   .sub { color: #9991b3; font-size: 13px; margin-bottom: 24px; }
+  .print {
+    font: inherit; font-size: 13px; color: inherit; cursor: pointer;
+    background: transparent; border: 1px solid #9991b3; border-radius: 6px;
+    padding: 6px 12px; margin: -12px 0 24px;
+  }
   .sys { text-align: center; color: #9991b3; font-size: 13px; padding: 6px 0; }
   .msg { display: flex; gap: 14px; padding: 6px 0; }
   .msg.grouped { padding-top: 0; }
@@ -898,7 +906,7 @@ const HTML_STYLE = HTML_STYLE_POLL + `
       max-width: 100% !important; max-height: 200px !important;
     }
     /* Composants interactifs (boutons, menus) n'ont aucun sens en print. */
-    .components, .att-file { display: none !important; }
+    .components, .print { display: none !important; }
   }
 `;
 
@@ -1007,6 +1015,13 @@ export function createStreamState(): StreamState {
 
 // HTML stream ─────────────────────────────────────────────────────────
 
+/**
+ * « Enregistrer en PDF » : l'impression du navigateur, qui sait écrire toutes
+ * les langues et les emojis. Les images différées sont chargées d'abord, sinon
+ * celles qu'on n'a pas fait défiler manqueraient dans le PDF.
+ */
+const PRINT_SCRIPT = 'Promise.all([...document.images].map((i)=>{i.loading=&quot;eager&quot;;return i.decode().catch(()=>{})})).then(()=>print())';
+
 /** Entête HTML : `<!doctype>` jusqu'à `<div class="sub">…`, sans le footer. */
 export function htmlHeader(ctx: ExportContext, messageCount: number): string {
   return `<!doctype html>
@@ -1021,6 +1036,7 @@ export function htmlHeader(ctx: ExportContext, messageCount: number): string {
 <div class="wrap">
 <h1>#${esc(ctx.channelName)}</h1>
 <div class="sub">${esc(ctx.guildName)} · ${messageCount} ${esc(ctx.labels.messages)} · ${esc(ctx.labels.exportedBy)}</div>
+<button class="print" type="button" onclick="${PRINT_SCRIPT}">${esc(ctx.labels.print)}</button>
 `;
 }
 
@@ -1072,20 +1088,25 @@ export function csvHeader(): string {
   return CSV_HEADER;
 }
 
+/** Les valeurs d'un message, dans l'ordre des colonnes : CSV et Excel. */
+export function messageCells(ctx: ExportContext, m: RawMessage): string[] {
+  return [
+    ctx.channel.id,
+    ctx.channel.name,
+    String(ctx.channel.type),
+    m.author.id,
+    authorName(m),
+    m.timestamp,
+    isEdited(m) ? 'yes' : '',
+    messageText(m, ctx.labels),
+    attachmentsCell(m, ctx.urlToPath),
+    (m.reactions ?? []).map(reactionText).join(' '),
+  ];
+}
+
 /** Une ligne CSV pour un message. Inclut le `\r\n` final. */
 export function csvMessage(ctx: ExportContext, m: RawMessage): string {
-  return [
-    csvCell(ctx.channel.id),
-    csvCell(ctx.channel.name),
-    csvCell(String(ctx.channel.type)),
-    csvCell(m.author.id),
-    csvCell(authorName(m)),
-    csvCell(m.timestamp),
-    csvCell(isEdited(m) ? 'yes' : ''),
-    csvCell(messageText(m, ctx.labels)),
-    csvCell(attachmentsCell(m, ctx.urlToPath)),
-    csvCell((m.reactions ?? []).map(reactionText).join(' ')),
-  ].join(',') + '\r\n';
+  return messageCells(ctx, m).map(csvCell).join(',') + '\r\n';
 }
 
 // TXT stream ──────────────────────────────────────────────────────────

@@ -16,6 +16,7 @@ Não tens de criar nenhuma conta nem copiar nenhum token. Uma visita guiada curt
 - Páginas HTML apresentadas como a conversa original, que abrem offline em qualquer navegador, imagens incluídas
 - JSON com um formato documentado, para scripts e ferramentas de IA
 - CSV para folhas de cálculo e TXT para leitura simples
+- Livros do Excel, PDF com um clique a partir da página HTML, exportação apenas dos ficheiros multimédia e todos os emojis e autocolantes de um servidor
 - Vários formatos numa só exportação, com os ficheiros multimédia organizados em pastas
 
 **Pensado para exportações longas**

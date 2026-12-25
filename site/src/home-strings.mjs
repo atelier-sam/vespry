@@ -7,9 +7,9 @@ export const H = {
   en: {
     // Les mots cherchés d'abord, la marque ensuite : Google réécrivait un titre qui commençait par « Vespry : ».
     title: 'Discord Chat Exporter, Free and Unlimited | Vespry',
-    desc: 'Free Discord chat exporter for Chrome and Firefox. Save servers, channels and DMs to HTML, JSON, CSV or TXT on your computer. No message limit, resumes after a crash.',
+    desc: 'Free Discord chat exporter for Chrome and Firefox. Save servers, channels and DMs to HTML, PDF, Excel, JSON, CSV or TXT on your computer. No message limit, resumes after a crash.',
     /** Données structurées seulement (moteurs et assistants) : des faits que la page montre déjà. */
-    features: ['Exports servers, channels, threads, forums, direct messages and group chats', 'HTML, JSON, CSV and TXT, with pictures, videos, voice messages and files', 'No message limit and no account', 'Resumes after a crash', 'Daily or weekly backups of new messages', 'Optional AES-256 password on the .zip', 'Everything stays on the computer'],
+    features: ['Exports servers, channels, threads, forums, direct messages and group chats', 'HTML, PDF, Excel, JSON, CSV and TXT, with pictures, videos, voice messages and files', 'No message limit and no account', 'Resumes after a crash', 'Daily or weekly backups of new messages', 'Optional AES-256 password on the .zip', 'Everything stays on the computer'],
     h1: 'Export and back up Discord chats',
     lead: 'A free Discord chat exporter that saves servers, channels and DMs as a .zip on your computer. Close the tab halfway: it picks up where it stopped.',
     cta2: 'Read the code',
@@ -30,7 +30,7 @@ export const H = {
       h2: 'Vespry in 46 seconds',
       p: 'The real extension, on a made-up server. Better with the sound on.',
       label: 'Presentation video: ticking channels, an export that resumes after a crash, the .zip and automatic backups',
-      desc: 'Vespry, a free and open source browser extension, saves a whole Discord channel to your computer: every message, in HTML, JSON, CSV or TXT. The export resumes after a crash, and automatic backups keep the new messages.',
+      desc: 'Vespry, a free and open source browser extension, saves a whole Discord channel to your computer: every message, in HTML, PDF, Excel, JSON, CSV or TXT. The export resumes after a crash, and automatic backups keep the new messages.',
     },
     zip: {
       h2: 'Open the .zip',
@@ -146,8 +146,8 @@ export const H = {
   },
   fr: {
     title: 'Exporter et sauvegarder Discord, gratuit | Vespry', // « conversation » est le mot du guide : pas deux pages pour la même recherche
-    desc: 'Extension gratuite pour Chrome et Firefox qui exporte tes serveurs, salons et messages privés Discord en HTML, JSON, CSV ou TXT. Sans limite, et elle reprend après un plantage.',
-    features: ['Exporte serveurs, salons, fils, forums, messages privés et groupes', 'HTML, JSON, CSV et TXT, avec images, vidéos, messages vocaux et fichiers', 'Sans limite de messages et sans compte', 'Reprend après un plantage', 'Sauvegarde des nouveaux messages chaque jour ou chaque semaine', 'Mot de passe AES-256 facultatif sur le .zip', 'Tout reste sur l’ordinateur'],
+    desc: 'Extension gratuite pour Chrome et Firefox qui exporte tes serveurs, salons et messages privés Discord en HTML, PDF, Excel, JSON, CSV ou TXT. Sans limite, et elle reprend après un plantage.',
+    features: ['Exporte serveurs, salons, fils, forums, messages privés et groupes', 'HTML, PDF, Excel, JSON, CSV et TXT, avec images, vidéos, messages vocaux et fichiers', 'Sans limite de messages et sans compte', 'Reprend après un plantage', 'Sauvegarde des nouveaux messages chaque jour ou chaque semaine', 'Mot de passe AES-256 facultatif sur le .zip', 'Tout reste sur l’ordinateur'],
     h1: 'Exporte et sauvegarde tes salons Discord',
     lead: 'Une extension gratuite qui exporte serveurs, salons et messages privés Discord dans un .zip sur ton ordinateur. Ferme l’onglet en plein milieu : elle reprend où elle en était.',
     cta2: 'Lire le code',
@@ -168,7 +168,7 @@ export const H = {
       h2: 'Vespry en 46 secondes',
       p: 'La vraie extension, sur un serveur inventé. C’est mieux avec le son.',
       label: 'Vidéo de présentation : des salons cochés, un export qui reprend après un plantage, le .zip et les sauvegardes automatiques',
-      desc: 'Vespry, extension gratuite et libre, enregistre tout un salon Discord sur ton ordinateur : chaque message, en HTML, JSON, CSV ou TXT. L’export reprend après un plantage, et les sauvegardes automatiques gardent les nouveaux messages.',
+      desc: 'Vespry, extension gratuite et libre, enregistre tout un salon Discord sur ton ordinateur : chaque message, en HTML, PDF, Excel, JSON, CSV ou TXT. L’export reprend après un plantage, et les sauvegardes automatiques gardent les nouveaux messages.',
     },
     zip: {
       h2: 'Ouvre le .zip',

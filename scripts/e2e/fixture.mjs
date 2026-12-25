@@ -14,7 +14,7 @@ export const discord = 'https://discord.com';
 export const cdnHosts = ['cdn.discordapp.com', 'media.discordapp.net'];
 
 export const discordPage = '<!doctype html><title>Discord fictif</title>';
-export const formats = { html: 'HTML', json: 'JSON', csv: 'CSV', txt: 'Text' };
+export const formats = { html: 'HTML', json: 'JSON', csv: 'CSV', xlsx: 'Excel', txt: 'Text', media: 'Media only' };
 
 export const content = (n) => `Message ${n} — café, "citation" <:fixture:${emojiId}>`;
 
@@ -135,6 +135,8 @@ export function discordApi({ world, size = 4, video = false, extraMedia = 0, ext
         ? { status: 404, json: { code: 10004, message: 'Unknown Guild' } }
         : { json: world?.channels ?? [channel, ...extraChannels.filter((c) => c !== thread)] };
     }
+    else if (path === `/guilds/${guild.id}/emojis`) response = { json: [{ id: '1200000000000000001', name: 'chouette', animated: false }] };
+    else if (path === `/guilds/${guild.id}/stickers`) response = { json: [{ id: '1200000000000000002', name: 'hibou', format_type: 1 }] };
     else if (path.endsWith('/messages/search')) response = { json: { total_results: size } };
     else if (path.endsWith('/threads/search')) response = { json: { threads: [], has_more: false, total_results: 0 } };
     else {

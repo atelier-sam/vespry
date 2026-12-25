@@ -16,6 +16,7 @@ Nie trzeba zakładać konta ani kopiować tokenu. Krótki przewodnik pokaże ci 
 - Strony HTML wyglądające jak oryginalna rozmowa, które otwierają się offline w każdej przeglądarce, razem z obrazami
 - JSON w udokumentowanym formacie, dla skryptów i narzędzi SI
 - CSV do arkuszy kalkulacyjnych i TXT do zwykłego czytania
+- Skoroszyty Excela, PDF jednym kliknięciem ze strony HTML, eksport samych multimediów oraz wszystkie emoji i naklejki serwera
 - Kilka formatów w jednym eksporcie, z mediami posortowanymi w folderach
 
 **Stworzone do długich eksportów**

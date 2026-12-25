@@ -50,7 +50,7 @@ export function classifyExt(ext: string): AssetKind {
  * ils sont toujours récupérés (identité du message, indépendante du choix
  * de médias).
  */
-const SELECTION_KEY: Partial<Record<AssetKind, keyof MediaSelection>> = {
+const SELECTION_KEY: Partial<Record<AssetKind, Exclude<keyof MediaSelection, 'server'>>> = {
   image: 'images',
   video: 'videos',
   audio: 'audio',
@@ -114,6 +114,32 @@ function emojiAsset(id: string, name: string, animated: boolean): AssetDescripto
 }
 
 /**
+ * Emoji de la collection du serveur. Identifiant distinct de celui d'un emoji
+ * vu dans un message : la collection doit être complète dans son dossier.
+ */
+export function serverEmojiAsset(id: string, name: string, animated: boolean): AssetDescriptor {
+  const ext = animated ? 'gif' : 'png';
+  return {
+    assetId: `server_emoji_${id}`,
+    url: `https://cdn.discordapp.com/emojis/${id}.${ext}`,
+    kind: 'emoji',
+    filename: `${sanitizeName(name)}_${id}.${ext}`,
+  };
+}
+
+/** Sticker du serveur. Un sticker Lottie (format 3) est un JSON d'animation. */
+export function serverStickerAsset(id: string, name: string, formatType: number): AssetDescriptor {
+  const ext = formatType === 3 ? 'json' : formatType === 4 ? 'gif' : 'png';
+  const host = formatType === 3 ? 'cdn.discordapp.com' : 'media.discordapp.net';
+  return {
+    assetId: `server_sticker_${id}`,
+    url: `https://${host}/stickers/${id}.${ext}`,
+    kind: 'image',
+    filename: `${sanitizeName(name)}_${id}.${ext}`,
+  };
+}
+
+/**
  * Collecte les médias d'un message selon la sélection. Couvre les pièces
  * jointes, les médias d'embed (thumbnail / image / video), les stickers,
  * les emojis custom (contenu + réactions) et l'avatar de l'auteur.
@@ -122,6 +148,8 @@ function emojiAsset(id: string, name: string, animated: boolean): AssetDescripto
 export function collectAssets(
   message: RawMessage,
   sel: MediaSelection,
+  /** « Médias seuls » : ni visages, ni emojis, ni icônes d'embed. Seulement ce qui a été posté. */
+  postedOnly = false,
 ): AssetDescriptor[] {
   const out = new Map<string, AssetDescriptor>();
   const add = (d: AssetDescriptor): void => {
@@ -156,7 +184,7 @@ export function collectAssets(
       add({ assetId: id, url: embed.audio.url, kind: 'audio', filename: `embed_${id}.${ext || 'mp3'}` });
     }
     // Icônes d'embed : auteur + pied de page (présentes sur les embeds de bots).
-    for (const icon of [embed.author?.icon_url, embed.footer?.icon_url]) {
+    for (const icon of postedOnly ? [] : [embed.author?.icon_url, embed.footer?.icon_url]) {
       if (!icon) continue;
       const ext = extOf(icon);
       const id = hashUrl(icon);
@@ -183,6 +211,8 @@ export function collectAssets(
       filename: `sticker_${sticker.id}.${ext}`,
     });
   }
+
+  if (postedOnly) return [...out.values()];
 
   // Emojis custom du contenu : `<:nom:id>` (statique) / `<a:nom:id>` (animé).
   for (const m of message.content.matchAll(CUSTOM_EMOJI_RE)) {

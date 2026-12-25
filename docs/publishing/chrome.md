@@ -106,7 +106,7 @@ Texte à coller dans le champ « Single purpose / Permissions / Notes » :
 Vespry is a personal tool to export and clean up one's own Discord history.
 
 PURPOSE: Let Discord users manage their own message history: export it
-(servers, DMs) to local files (JSON, HTML, CSV, TXT), and delete or
+(servers, DMs) to local files (JSON, HTML, CSV, Excel, TXT), and delete or
 rewrite THEIR OWN messages or remove their reactions. Messages written by
 other people are never edited or deleted. Nothing is changed before the
 user sees the list and types a confirmation word.

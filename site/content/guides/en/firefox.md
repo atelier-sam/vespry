@@ -23,7 +23,7 @@ From there, [exporting a channel](@export-channel) works the same as in any othe
 
 ## What it saves
 
-Whole servers, single channels, threads, forums, direct messages and group chats, with their pictures, videos, voice messages and files. You choose between HTML, JSON, CSV and TXT, or take several at once.
+Whole servers, single channels, threads, forums, direct messages and group chats, with their pictures, videos, voice messages and files. You choose between HTML, Excel, JSON, CSV and TXT, or take several at once.
 
 If Firefox closes or updates in the middle of an export, Vespry [carries on from the last saved batch](@resume).
 

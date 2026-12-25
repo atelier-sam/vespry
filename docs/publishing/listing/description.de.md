@@ -16,6 +16,7 @@ Du musst weder ein Konto anlegen noch einen Token kopieren. Beim ersten Mal zeig
 - HTML-Seiten, die wie der ursprüngliche Chat aufgebaut sind und sich offline in jedem Browser öffnen lassen, Bilder inklusive
 - JSON in einem dokumentierten Format, für Skripte und KI-Tools
 - CSV für Tabellenkalkulationen und TXT zum einfachen Lesen
+- Excel-Arbeitsmappen, PDF mit einem Klick aus der HTML-Seite, Export nur der Medien und alle Emojis und Sticker eines Servers
 - Mehrere Formate in einem Export, mit den Medien in Ordnern sortiert
 
 **Gemacht für lange Exporte**

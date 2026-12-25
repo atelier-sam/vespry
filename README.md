@@ -123,7 +123,8 @@ in your downloads. It needs an open Discord tab, and waits for one if there is n
 <td width="50%" valign="top">
 
 ### 🎨 Four formats
-JSON, HTML (Discord-style), CSV and TXT, several at once in a single pass.
+JSON, HTML (Discord-style, printable to PDF), CSV, Excel and TXT, several at once in a single pass,
+or the media files only. Server emojis and stickers can be added.
 Avatars, emojis, videos and audio stored locally.
 
 </td>
@@ -219,7 +220,7 @@ that erases all local Vespry data.
 | Built-in pacing, stops at Discord's first refusal | ✅ | waits and retries | partial | ❌ |
 | Incremental export (new messages only) | ✅ automatic | manual (`--after`) | manual (date range) | ✅ |
 | Several formats in one export | ✅ | ❌ | ❌ | — |
-| Formats | JSON, HTML, CSV, TXT | JSON, HTML, CSV, TXT | JSON, HTML, CSV, TXT | SQLite + HTML viewer |
+| Formats | JSON, HTML, PDF, CSV, Excel, TXT | JSON, HTML, CSV, TXT | JSON, HTML, CSV, TXT | SQLite + HTML viewer |
 | Large channel splitting | ✅ | ✅ | ✅ | — |
 | Filters with AND / OR / NOT | ✅ | ✅ text syntax | OR only | — |
 | `has:` filters (image, video, sticker…) | ✅ | ✅ no sticker | ✅ | — |

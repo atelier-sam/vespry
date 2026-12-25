@@ -16,6 +16,7 @@ Tiliä ei tarvitse luoda eikä tokenia kopioida. Lyhyt esittely näyttää kaike
 - HTML-sivut, jotka on aseteltu kuten alkuperäinen keskustelu ja jotka aukeavat offline-tilassa missä tahansa selaimessa, kuvat mukaan lukien
 - JSON dokumentoidussa muodossa skripteille ja tekoälytyökaluille
 - CSV taulukkolaskentaan ja TXT pelkkään lukemiseen
+- Excel-työkirjat, PDF yhdellä napsautuksella HTML-sivulta, pelkän median vienti sekä palvelimen kaikki emojit ja tarrat
 - Useita formaatteja yhdessä viennissä, media lajiteltuna kansioihin
 
 **Tehty pitkiä vientejä varten**

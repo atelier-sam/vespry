@@ -65,7 +65,7 @@ To zmniejsza ryzyko. Nie usuwa go, a żadne narzędzie nie może tego obiecać. 
 
 *Czy zapisuje role i uprawnienia?* Nie. Zapisuje wiadomości i pliki, a nie strukturę serwera.
 
-*Czy potrafi zrobić PDF?* Nie bezpośrednio. Otwórz stronę HTML i wydrukuj ją do PDF z poziomu przeglądarki.
+*Czy potrafi zrobić PDF?* Tak. Otwórz stronę HTML i naciśnij „Drukuj lub zapisz jako PDF” na górze.
 
 *Czy jest darmowe?* Tak, w całości i bez limitu wiadomości. Możesz zostawić darowiznę, jeśli ci pomogło. Niczego nie odblokowuje.
 

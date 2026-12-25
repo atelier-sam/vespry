@@ -3,6 +3,13 @@
 Versionnage sémantique (semver). La version affichée dans le header de
 l'overlay et le popup vient de `package.json`.
 
+## [1.6.1] — 2026-12-25 — résumé de la fiche
+
+### Corrigé
+- Le Chrome Web Store a refusé la 1.6.0 pour « trop de mots clés » dans le résumé, à cause
+  de la liste de formats allongée : les résumés de la 1.5.0, acceptés, sont revenus. Aucune
+  fonction ne change.
+
 ## [1.6.0] — 2026-12-25 — Excel, PDF, médias seuls, collection du serveur
 
 ### Ajouté

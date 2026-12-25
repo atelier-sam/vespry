@@ -376,7 +376,7 @@ await writeFile(join(dist, 'llms.txt'), `# Vespry
 - Works inside the open Discord tab. The user never copies a token, and no Vespry server receives messages.
 - Saves progress as it goes and resumes after a crash. Later exports fetch only new messages. Daily or weekly backups run while a Discord tab is open.
 - Keeps pictures, videos, voice messages, files, reactions, replies, threads, polls and forwarded messages. Optional AES-256 password on the .zip.
-- Limits: no PDF or Excel output, no command line, no mobile app, cannot recover deleted messages, does not save roles or server settings.
+- Limits: PDF only through the browser print window, no command line, no mobile app, cannot recover deleted messages, does not save roles or server settings.
 - Risk: Discord's terms forbid automating a user account and some people have reported sanctions since March 2026. Vespry lowers that risk by reading slowly and stopping at the first refusal. It does not remove it.
 - Vespry is independent and not affiliated with Discord Inc.
 

@@ -11,7 +11,7 @@ updated: 2026-12-21
 published: 2026-12-21
 next: [export-channel, export-dms, ban]
 ---
-Vespry n'a pas de bouton PDF. Il écrit une page HTML qui ressemble à la conversation, et tous les navigateurs savent transformer cette page en PDF. C'est une étape de plus, et c'est gratuit.
+Vespry écrit une page HTML qui ressemble à la conversation, avec un bouton « Imprimer ou enregistrer en PDF » en haut. Ton navigateur fait le reste, et c'est gratuit.
 
 ## De Discord au PDF
 
@@ -20,7 +20,7 @@ Vespry n'a pas de bouton PDF. Il écrit une page HTML qui ressemble à la conver
 3. Règle les deux dates si une partie te suffit. Une conversation courte donne un PDF lisible.
 4. Garde le format **HTML** et lance l'export.
 5. Décompresse l'archive en entier, sinon les images manqueront dans la page.
-6. Ouvre la page du dossier `html`, puis fais **Ctrl+P** (**Cmd+P** sur Mac) et choisis **Enregistrer au format PDF**.
+6. Ouvre la page du dossier `html`, appuie sur **Imprimer ou enregistrer en PDF** en haut, puis choisis **Enregistrer au format PDF**.
 
 Dans la fenêtre d'impression, active les **graphiques d'arrière-plan** pour garder les couleurs. Laisse-les de côté pour économiser l'encre.
 

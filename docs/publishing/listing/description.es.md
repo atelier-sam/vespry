@@ -65,7 +65,7 @@ Eso reduce el riesgo. No lo elimina, y ninguna herramienta puede prometerlo. Ves
 
 *¿Guarda los roles y los permisos?* No. Guarda mensajes y archivos, no la estructura de un servidor.
 
-*¿Puede crear un PDF?* No directamente. Abre la página HTML e imprímela como PDF desde el navegador.
+*¿Puede crear un PDF?* Sí. Abre la página HTML y pulsa «Imprimir o guardar como PDF» arriba.
 
 *¿Es gratis?* Sí, entero y sin límite de mensajes. Puedes dejar una donación si te ha servido. No desbloquea nada.
 

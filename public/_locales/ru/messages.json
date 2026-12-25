@@ -3,6 +3,6 @@
     "message": "Vespry: экспорт чатов Discord"
   },
   "extDescription": {
-    "message": "Экспорт и резервная копия сообщений, ЛС и серверов Discord в HTML, Excel, JSON, CSV или TXT. Локально, с продолжением после сбоя."
+    "message": "Экспорт и резервная копия сообщений, ЛС и серверов Discord в HTML, JSON, CSV или TXT. Локально, с продолжением после сбоя."
   }
 }

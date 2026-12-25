@@ -65,7 +65,7 @@ Le risque baisse, il ne disparaît pas, et aucun outil ne peut promettre le cont
 
 *Enregistre-t-il les rôles et les permissions ?* Non. Il enregistre les messages et les fichiers, pas la structure du serveur.
 
-*Peut-il créer un PDF ?* Pas directement. Ouvre la page HTML et imprime-la en PDF depuis le navigateur.
+*Peut-il créer un PDF ?* Oui. Ouvre la page HTML et appuie sur « Imprimer ou enregistrer en PDF » en haut.
 
 *C'est gratuit ?* Oui, en entier et sans limite de messages. Tu peux laisser un don s'il t'a servi. Ça ne débloque rien.
 

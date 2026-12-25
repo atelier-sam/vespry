@@ -65,7 +65,7 @@ Tämä pienentää riskiä, mutta ei poista sitä, eikä mikään työkalu voi l
 
 *Tallentaako se roolit ja oikeudet?* Ei. Se tallentaa viestit ja tiedostot, ei palvelimen rakennetta.
 
-*Osaako se tehdä PDF:n?* Ei suoraan. Avaa HTML-sivu ja tulosta se PDF:ksi selaimesta.
+*Osaako se tehdä PDF:n?* Kyllä. Avaa HTML-sivu ja paina ylhäältä ”Tulosta tai tallenna PDF:nä”.
 
 *Onko se ilmainen?* Kyllä, kokonaan ja ilman viestirajaa. Voit jättää lahjoituksen, jos siitä oli apua. Se ei avaa mitään.
 

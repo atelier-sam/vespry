@@ -3,6 +3,6 @@
     "message": "Vespry: Discord チャットのエクスポートと保存"
   },
   "extDescription": {
-    "message": "Discord のメッセージ、DM、サーバーを HTML, PDF, Excel・JSON・CSV・TXT で保存。データは自分の PC に残り、中断しても続きから再開。"
+    "message": "Discord のメッセージ、DM、サーバーを HTML・JSON・CSV・TXT で保存。データは自分の PC に残り、中断しても続きから再開。"
   }
 }

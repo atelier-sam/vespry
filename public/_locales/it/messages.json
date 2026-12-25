@@ -3,6 +3,6 @@
     "message": "Vespry: esportare le chat di Discord"
   },
   "extDescription": {
-    "message": "Esporta e salva messaggi, DM e server Discord in HTML, Excel, JSON, CSV o TXT. Sul tuo computer, riprende dopo un arresto anomalo."
+    "message": "Esporta e salva messaggi, DM e server Discord in HTML, JSON, CSV o TXT. Sul tuo computer, riprende dopo un arresto anomalo."
   }
 }

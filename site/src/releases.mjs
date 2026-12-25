@@ -5,6 +5,11 @@
  */
 export const RELEASES = [
   {
+    v: '1.6.1', date: '2026-12-25',
+    en: { h: 'Shorter store summary', items: ['Same features as 1.6.0. Only the one-line description shown in the browser stores and in your extension list changes back.'] },
+    fr: { h: 'Résumé de boutique raccourci', items: ['Mêmes fonctions que la 1.6.0. Seule la ligne de description affichée dans les boutiques et la liste des extensions revient à l’ancienne.'] },
+  },
+  {
     v: '1.6.0', date: '2026-12-25',
     en: { h: 'Excel, PDF, media only, server emojis', items: ['Export to Excel (.xlsx): real dates, a frozen header row and filters.', 'Each exported HTML page has a “Print or save as PDF” button.', '“Media only” saves the pictures, videos, voice messages and files, without the message files.', 'You can add all of a server’s emojis and stickers to the .zip.'] },
     fr: { h: 'Excel, PDF, médias seuls, emojis du serveur', items: ['Export Excel (.xlsx) : de vraies dates, l’en-tête figé et des filtres.', 'Chaque page HTML exportée a un bouton « Imprimer ou enregistrer en PDF ».', '« Médias seuls » enregistre les images, vidéos, messages vocaux et fichiers, sans les fichiers de messages.', 'Tu peux ajouter au .zip tous les emojis et stickers d’un serveur.'] },

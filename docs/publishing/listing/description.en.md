@@ -65,7 +65,7 @@ That lowers the risk. It does not remove it, and no tool can promise that. Vespr
 
 *Does it save roles and permissions?* No. It saves messages and files, not the structure of a server.
 
-*Can it write a PDF?* Not directly. Open the HTML page and print it to PDF from the browser.
+*Can it write a PDF?* Yes. Open the HTML page and press “Print or save as PDF” at the top.
 
 *Is it free?* Yes, all of it, with no limit on messages. You can leave a donation if it helped. It unlocks nothing.
 

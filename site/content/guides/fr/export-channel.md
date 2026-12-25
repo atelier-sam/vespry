@@ -34,7 +34,7 @@ Tu peux fermer le panneau pendant ce temps, tant que l'onglet Discord reste ouve
 | Trier et compter dans un tableur | Excel / CSV |
 | Nourrir un script ou un outil d'IA | JSON |
 
-Tu peux en cocher plusieurs et tout avoir en un seul export. Vespry ne crée pas de PDF. S'il t'en faut un, ouvre la page HTML et imprime-la en PDF depuis le navigateur.
+Tu peux en cocher plusieurs et tout avoir en un seul export. Pour un PDF, ouvre la page HTML et appuie sur « Imprimer ou enregistrer en PDF » en haut. Si tu ne veux que les images et les fichiers, choisis « Médias seuls ».
 
 ## Combien de temps ça prend
 

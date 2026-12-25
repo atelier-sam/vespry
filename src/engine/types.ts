@@ -176,8 +176,10 @@ export interface RawComponent {
   /** ActionRow : enfants ; SelectMenu : options ; bouton/menu : ignoré. */
   components?: RawComponent[];
   label?: string;
+  /** Action de menu (26) : sous-titre. */
+  description?: string;
   url?: string;
-  /** 5 = lien externe, autres = bouton applicatif. */
+  /** Lien externe : 5 pour un bouton, 3 pour une action de menu. */
   style?: number;
   disabled?: boolean;
   placeholder?: string;
@@ -187,7 +189,15 @@ export interface RawComponent {
   /** Composants V2 : texte (10), média (11), galerie (12), fichier (13). */
   content?: string;
   media?: RawEmbedMedia;
-  items?: { media?: RawEmbedMedia; description?: string }[];
+  /** Galerie (12) : `media`. Bloc repliable (24) : `label`, `description`, `components`. */
+  items?: {
+    media?: RawEmbedMedia;
+    description?: string;
+    label?: string;
+    components?: RawComponent[];
+  }[];
+  /** Menu « … » (25) : groupes d'actions (26). */
+  groups?: { label?: string; components?: RawComponent[] }[];
   file?: RawEmbedMedia;
   name?: string;
   /** Section (9) : image ou bouton posé à côté du texte. */

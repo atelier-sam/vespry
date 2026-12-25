@@ -18,6 +18,7 @@ import type { RawComponent, RawMessage } from './types';
 export const ComponentType = {
   ActionRow: 1, Button: 2, Section: 9, TextDisplay: 10, Thumbnail: 11,
   MediaGallery: 12, File: 13, Separator: 14, Container: 17,
+  Collapsible: 24, OverflowMenu: 25, MenuActionItem: 26,
 } as const;
 
 /**
@@ -39,6 +40,24 @@ export function snapshotsOf(m: RawMessage): RawMessage[] {
   }));
 }
 
+/**
+ * Enfants d'un composant, dans l'ordre d'affichage. Les titres des blocs
+ * repliables et des groupes de menu ne sont pas des composants chez Discord :
+ * on les rend sous forme de textes (10) pour qu'aucun export ne les perde.
+ */
+function childrenOf(c: RawComponent): RawComponent[] {
+  const titles = (...values: (string | undefined)[]): RawComponent[] => values
+    .filter((v): v is string => Boolean(v))
+    .map((content) => ({ type: ComponentType.TextDisplay, content }));
+  return [
+    ...(c.components ?? []),
+    ...(c.accessory ? [c.accessory] : []),
+    ...(c.type === ComponentType.Collapsible ? c.items ?? [] : [])
+      .flatMap((i) => [...titles(i.label, i.description), ...(i.components ?? [])]),
+    ...(c.groups ?? []).flatMap((g) => [...titles(g.label), ...(g.components ?? [])]),
+  ];
+}
+
 /** Parcourt l'arbre des composants, accessoires de section compris. */
 export function walkComponents(
   components: RawComponent[] | undefined,
@@ -46,8 +65,7 @@ export function walkComponents(
 ): void {
   for (const c of components ?? []) {
     visit(c);
-    walkComponents(c.components, visit);
-    if (c.accessory) walkComponents([c.accessory], visit);
+    walkComponents(childrenOf(c), visit);
   }
 }
 

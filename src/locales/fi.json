@@ -316,7 +316,7 @@
   "idx.how_title": "Näin luet viennin",
   "idx.read_html": "`html/<kanava>.html` — luettava sivu Discord-tyyliin, avattavaksi selaimessa.",
   "idx.read_json": "`json/<kanava>.json` — yksi tiedosto kanavaa kohden, viestit aikajärjestyksessä. Jokaisessa viestissä on `id`, `timestamp`, `author`, `content`, `attachments`, `embeds`, `reactions`, `mentions`, `message_reference` (= vastaus alkuperäiseen viestiin). Ladatuilla medioilla on kenttä `localPath`.",
-  "idx.read_tabular": "`excel/`, `csv/` — taulukot. `txt/` — pelkkä teksti.",
+  "idx.read_tabular": "`excel/<kanava>.xlsx`, `csv/<kanava>.csv` — taulukko. `txt/<kanava>.txt` — pelkkä teksti.",
   "idx.read_media": "`media/` kuvat · `video/` videot · `audio/` ääni · `files/` muut tiedostot — lajiteltu kanavittain.",
   "idx.read_manifest": "`manifest.json` — tilastot.",
   "idx.read_schema": "Täydellinen muoto: [`docs/SCHEMA.md`]({url}).",

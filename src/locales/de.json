@@ -316,7 +316,7 @@
   "idx.how_title": "So liest du den Export",
   "idx.read_html": "`html/<Kanal>.html` — lesbare Seite im Discord-Stil, zum Öffnen im Browser.",
   "idx.read_json": "`json/<Kanal>.json` — eine Datei pro Kanal, Nachrichten in chronologischer Reihenfolge. Jede Nachricht enthält `id`, `timestamp`, `author`, `content`, `attachments`, `embeds`, `reactions`, `mentions`, `message_reference` (= Antwort auf eine ursprüngliche Nachricht). Heruntergeladene Medien tragen ein Feld `localPath`.",
-  "idx.read_tabular": "`excel/`, `csv/` — Tabellen. `txt/` — reiner Text.",
+  "idx.read_tabular": "`excel/<Kanal>.xlsx`, `csv/<Kanal>.csv` — Tabelle. `txt/<Kanal>.txt` — reiner Text.",
   "idx.read_media": "`media/` Bilder · `video/` Videos · `audio/` Audio · `files/` sonstige Dateien — nach Kanal sortiert.",
   "idx.read_manifest": "`manifest.json` — Statistiken.",
   "idx.read_schema": "Vollständiges Format: [`docs/SCHEMA.md`]({url}).",

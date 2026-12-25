@@ -316,7 +316,7 @@
   "idx.how_title": "Nasıl okunur",
   "idx.read_html": "`html/<kanal>.html` — Discord tarzında okunabilir sayfa, tarayıcıda aç.",
   "idx.read_json": "`json/<kanal>.json` — kanal başına bir dosya, mesajlar kronolojik sırada. Her mesajda `id`, `timestamp`, `author`, `content`, `attachments`, `embeds`, `reactions`, `mentions`, `message_reference` (= özgün bir mesaja yanıt) bulunur. İndirilen medyalarda `localPath` alanı bulunur.",
-  "idx.read_tabular": "`excel/`, `csv/` — tablolar. `txt/` — düz metin.",
+  "idx.read_tabular": "`excel/<kanal>.xlsx`, `csv/<kanal>.csv` — hesap tablosu. `txt/<kanal>.txt` — düz metin.",
   "idx.read_media": "`media/` görseller · `video/` videolar · `audio/` ses · `files/` diğer dosyalar — kanala göre düzenlenmiş.",
   "idx.read_manifest": "`manifest.json` — istatistikler.",
   "idx.read_schema": "Tam biçim: [`docs/SCHEMA.md`]({url}).",

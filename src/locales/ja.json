@@ -316,7 +316,7 @@
   "idx.how_title": "読み方",
   "idx.read_html": "`html/<チャンネル>.html` — Discord 風の読みやすいページ。ブラウザで開いてください。",
   "idx.read_json": "`json/<チャンネル>.json` — チャンネルごとに 1 ファイル、メッセージは時系列順。各メッセージには `id`、`timestamp`、`author`、`content`、`attachments`、`embeds`、`reactions`、`mentions`、`message_reference`（= 元のメッセージへの返信）があります。ダウンロードしたメディアには `localPath` フィールドが付きます。",
-  "idx.read_tabular": "`excel/`、`csv/` — 表計算。`txt/` — プレーンテキスト。",
+  "idx.read_tabular": "`excel/<チャンネル>.xlsx`, `csv/<チャンネル>.csv` — 表計算用。`txt/<チャンネル>.txt` — プレーンテキスト。",
   "idx.read_media": "`media/` 画像 · `video/` 動画 · `audio/` 音声 · `files/` その他のファイル — チャンネルごとに整理。",
   "idx.read_manifest": "`manifest.json` — 統計情報。",
   "idx.read_schema": "完全なフォーマット：[`docs/SCHEMA.md`]({url})。",

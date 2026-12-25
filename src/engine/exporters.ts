@@ -116,6 +116,7 @@ export const ENGLISH_LABELS: ExportLabels = {
   systemLabel: 'system',
   systemMessage: (type) => `system message (type ${type})`,
   exportedBy: 'exported with Vespry',
+  print: 'Print or save as PDF',
   poll: 'poll',
   pollVotes: (n) => `${n} votes`,
   mentions: { user: '@member', role: '@role', channel: '#channel' },

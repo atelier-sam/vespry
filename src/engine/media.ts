@@ -50,7 +50,7 @@ export function classifyExt(ext: string): AssetKind {
  * ils sont toujours récupérés (identité du message, indépendante du choix
  * de médias).
  */
-const SELECTION_KEY: Partial<Record<AssetKind, keyof MediaSelection>> = {
+const SELECTION_KEY: Partial<Record<AssetKind, Exclude<keyof MediaSelection, 'server'>>> = {
   image: 'images',
   video: 'videos',
   audio: 'audio',

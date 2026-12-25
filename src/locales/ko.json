@@ -316,7 +316,7 @@
   "idx.how_title": "읽는 방법",
   "idx.read_html": "`html/<채널>.html` — Discord 스타일로 읽기 쉬운 페이지. 브라우저에서 여세요.",
   "idx.read_json": "`json/<채널>.json` — 채널당 파일 하나, 메시지는 시간순. 각 메시지에는 `id`, `timestamp`, `author`, `content`, `attachments`, `embeds`, `reactions`, `mentions`, `message_reference`(= 원본 메시지에 대한 답장)가 있습니다. 다운로드한 미디어에는 `localPath` 필드가 있습니다.",
-  "idx.read_tabular": "`excel/`, `csv/` — 스프레드시트. `txt/` — 일반 텍스트.",
+  "idx.read_tabular": "`excel/<채널>.xlsx`, `csv/<채널>.csv` — 스프레드시트. `txt/<채널>.txt` — 일반 텍스트.",
   "idx.read_media": "`media/` 이미지 · `video/` 동영상 · `audio/` 오디오 · `files/` 기타 파일 — 채널별로 정리.",
   "idx.read_manifest": "`manifest.json` — 통계.",
   "idx.read_schema": "전체 형식: [`docs/SCHEMA.md`]({url}).",

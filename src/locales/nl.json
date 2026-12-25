@@ -316,7 +316,7 @@
   "idx.how_title": "Hoe te lezen",
   "idx.read_html": "`html/<kanaal>.html` — leesbare pagina in Discord-stijl, om in een browser te openen.",
   "idx.read_json": "`json/<kanaal>.json` — één bestand per kanaal, berichten in chronologische volgorde. Elk bericht heeft `id`, `timestamp`, `author`, `content`, `attachments`, `embeds`, `reactions`, `mentions`, `message_reference` (= antwoord op een oorspronkelijk bericht). Gedownloade media hebben een veld `localPath`.",
-  "idx.read_tabular": "`excel/`, `csv/` — spreadsheets. `txt/` — platte tekst.",
+  "idx.read_tabular": "`excel/<kanaal>.xlsx`, `csv/<kanaal>.csv` — spreadsheet. `txt/<kanaal>.txt` — platte tekst.",
   "idx.read_media": "`media/` afbeeldingen · `video/` video’s · `audio/` audio · `files/` overige bestanden — gesorteerd per kanaal.",
   "idx.read_manifest": "`manifest.json` — statistieken.",
   "idx.read_schema": "Volledig formaat: [`docs/SCHEMA.md`]({url}).",

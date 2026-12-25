@@ -316,7 +316,7 @@
   "idx.how_title": "Comment lire",
   "idx.read_html": "`html/<salon>.html` — page lisible façon Discord, à ouvrir dans un navigateur.",
   "idx.read_json": "`json/<salon>.json` — un fichier par salon, messages chronologiques. Chaque message : `id`, `timestamp`, `author`, `content`, `attachments`, `embeds`, `reactions`, `mentions`, `message_reference` (= réponse à un message d'origine). Les médias téléchargés portent un champ `localPath`.",
-  "idx.read_tabular": "`excel/`, `csv/` — tableurs. `txt/` — texte brut.",
+  "idx.read_tabular": "`excel/<salon>.xlsx`, `csv/<salon>.csv` — tableur. `txt/<salon>.txt` — texte brut.",
   "idx.read_media": "`media/` images · `video/` vidéos · `audio/` audio · `files/` autres fichiers — rangés par salon.",
   "idx.read_manifest": "`manifest.json` — statistiques.",
   "idx.read_schema": "Format complet : [`docs/SCHEMA.md`]({url}).",

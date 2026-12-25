@@ -316,7 +316,7 @@
   "idx.how_title": "कैसे पढ़ें",
   "idx.read_html": "`html/<चैनल>.html` — Discord जैसा पढ़ने योग्य पेज, जिसे ब्राउज़र में खोलें।",
   "idx.read_json": "`json/<चैनल>.json` — हर चैनल के लिए एक फ़ाइल, संदेश कालक्रम में। हर संदेश में `id`, `timestamp`, `author`, `content`, `attachments`, `embeds`, `reactions`, `mentions`, `message_reference` (= मूल संदेश का जवाब) होते हैं। डाउनलोड किए गए मीडिया में `localPath` फ़ील्ड होती है।",
-  "idx.read_tabular": "`excel/`, `csv/` — स्प्रेडशीट। `txt/` — सादा पाठ।",
+  "idx.read_tabular": "`excel/<चैनल>.xlsx`, `csv/<चैनल>.csv` — स्प्रेडशीट। `txt/<चैनल>.txt` — सादा टेक्स्ट।",
   "idx.read_media": "`media/` चित्र · `video/` वीडियो · `audio/` ऑडियो · `files/` अन्य फ़ाइलें — चैनल के अनुसार व्यवस्थित।",
   "idx.read_manifest": "`manifest.json` — आँकड़े।",
   "idx.read_schema": "पूरा फ़ॉर्मैट: [`docs/SCHEMA.md`]({url})।",

@@ -316,7 +316,7 @@
   "idx.how_title": "如何阅读",
   "idx.read_html": "`html/<频道>.html` — Discord 风格的易读页面，请在浏览器中打开。",
   "idx.read_json": "`json/<频道>.json` — 每个频道一个文件，消息按时间顺序排列。每条消息包含 `id`、`timestamp`、`author`、`content`、`attachments`、`embeds`、`reactions`、`mentions`、`message_reference`（= 对原消息的回复）。已下载的媒体带有 `localPath` 字段。",
-  "idx.read_tabular": "`excel/`、`csv/` — 表格。`txt/` — 纯文本。",
+  "idx.read_tabular": "`excel/<频道>.xlsx`, `csv/<频道>.csv` — 电子表格。`txt/<频道>.txt` — 纯文本。",
   "idx.read_media": "`media/` 图片 · `video/` 视频 · `audio/` 音频 · `files/` 其他文件 — 按频道整理。",
   "idx.read_manifest": "`manifest.json` — 统计信息。",
   "idx.read_schema": "完整格式：[`docs/SCHEMA.md`]({url})。",

@@ -316,7 +316,7 @@
   "idx.how_title": "Jak czytać",
   "idx.read_html": "`html/<kanał>.html` — czytelna strona w stylu Discorda, do otwarcia w przeglądarce.",
   "idx.read_json": "`json/<kanał>.json` — jeden plik na kanał, wiadomości w kolejności chronologicznej. Każda wiadomość zawiera `id`, `timestamp`, `author`, `content`, `attachments`, `embeds`, `reactions`, `mentions`, `message_reference` (= odpowiedź na wiadomość źródłową). Pobrane multimedia mają pole `localPath`.",
-  "idx.read_tabular": "`excel/`, `csv/` — arkusze. `txt/` — zwykły tekst.",
+  "idx.read_tabular": "`excel/<kanał>.xlsx`, `csv/<kanał>.csv` — arkusz kalkulacyjny. `txt/<kanał>.txt` — zwykły tekst.",
   "idx.read_media": "`media/` obrazy · `video/` wideo · `audio/` audio · `files/` inne pliki — uporządkowane według kanałów.",
   "idx.read_manifest": "`manifest.json` — statystyki.",
   "idx.read_schema": "Pełny format: [`docs/SCHEMA.md`]({url}).",

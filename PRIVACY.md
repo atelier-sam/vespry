@@ -1,6 +1,6 @@
 # Politique de confidentialité — Vespry
 
-**Dernière mise à jour : 15 décembre 2026** (version 1.2.0).
+**Dernière mise à jour : 25 décembre 2026** (version 1.5.0).
 English version: [PRIVACY.en.md](PRIVACY.en.md).
 
 Vespry est une extension de navigateur (Chrome, Edge, Firefox) qui exporte
@@ -31,6 +31,7 @@ d'analyse, aucun cookie posé par Vespry.
 |---|---|---|---|---|
 | Jeton de session Discord | Lu dans la page Discord que tu as ouverte | `chrome.storage.local` (ton profil de navigateur, lisible par Vespry seul) | Détecter que tu t'es reconnecté. Les requêtes, elles, sont émises par le client Discord de ton onglet, avec sa propre session (cf. Sorties réseau, 1). | Jusqu'à « Réinitialiser Vespry » ou la désinstallation |
 | Messages exportés | API Discord, par ton onglet | IndexedDB (ton navigateur), puis le `.zip` téléchargé | Reprendre un export interrompu, puis fabriquer l'archive | Jusqu'à la suppression de l'export dans l'historique, « Réinitialiser Vespry » ou la désinstallation |
+| Liste d'un ménage (identifiants des messages trouvés, extraits de texte d'un aperçu, filtres, nouveau texte d'une réécriture) | API Discord, par ton onglet, et ta saisie | IndexedDB (ton navigateur) | Te montrer la liste avant d'agir, et reprendre après une coupure | Jusqu'à l'abandon du ménage, « Réinitialiser Vespry » ou la désinstallation |
 | Médias (images, vidéos, audio, fichiers) | CDN Discord (liens signés) | IndexedDB, puis le `.zip` | Inclure les médias dans l'archive | Idem |
 | Mot de passe de l'archive (optionnel) | Saisi par toi | IndexedDB, **pendant l'export seulement** | Pouvoir reprendre l'export après une coupure et chiffrer l'archive à la fin | **Effacé dès l'archive chiffrée fabriquée.** Une archive chiffrée n'est ensuite jamais refaite en clair : il faut relancer l'export |
 | Préférences (thème, mode Avancé, rythme, modèle de nom de fichier, planning, choix de télémétrie) | Tes réglages | `chrome.storage.local` | Les retrouver d'une session à l'autre | Jusqu'à « Réinitialiser Vespry » ou la désinstallation |
@@ -55,6 +56,10 @@ mêmes en-têtes que quand tu navigues. L'extension n'appelle jamais l'API
 Discord directement (un test du code l'interdit). Les médias sont ensuite
 téléchargés depuis le CDN Discord (`cdn.discordapp.com`,
 `media.discordapp.net`) par leurs liens signés, sans jeton.
+
+Vespry ne fait que lire, sauf dans deux cas que tu déclenches toi-même et
+confirmes en tapant un mot : le ménage et la suppression d'une sélection. Il
+supprime ou réécrit alors tes propres messages, ou retire tes réactions.
 
 Vespry ne transmet ton jeton à aucun serveur.
 

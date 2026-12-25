@@ -1337,7 +1337,11 @@
 .v-clean-copy { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; margin-bottom: 14px; }
 .v-clean-copy input { margin-top: 4px; accent-color: var(--accent); }
 .v-clean-copy small { display: block; color: var(--muted); font-size: 13px; }
-.v-clean-progress { width: 100%; height: 8px; accent-color: var(--accent); }
+/* Dessinée à la main : avec `accent-color`, le fond non rempli reste blanc en thème sombre. */
+.v-clean-progress { display: block; width: 100%; height: 8px; appearance: none; border: 0; border-radius: 4px; overflow: hidden; background: var(--border); }
+.v-clean-progress::-webkit-progress-bar { background: var(--border); }
+.v-clean-progress::-webkit-progress-value { background: var(--accent); }
+.v-clean-progress::-moz-progress-bar { background: var(--accent); }
 .v-clean-filters { margin: 0 0 14px; padding-left: 18px; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .v-clean-done { font-weight: 700; }
 .v-clean-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }

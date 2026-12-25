@@ -3,6 +3,26 @@
 Versionnage sémantique (semver). La version affichée dans le header de
 l'overlay et le popup vient de `package.json`.
 
+## [1.5.0] — 2026-12-25 — faire le ménage dans TES messages
+
+### Ajouté
+- **Onglet « Ménage »** : supprimer, réécrire tes messages, ou retirer tes réactions, sur un
+  serveur entier, des salons choisis ou des conversations privées. Filtres par date, mot,
+  pièce jointe, lien ; les épinglés sont gardés par défaut.
+- La liste trouvée est montrée avant tout geste ; rien ne change sans le mot tapé. Pause,
+  reprise et recherche abandonnable.
+- **Copie d'abord** : les salons concernés sont exportés en .zip, et le ménage ne démarre
+  qu'une fois ce fichier enregistré en entier.
+
+### Corrigé
+- **« Supprimer la sélection »**, dans l'aperçu, pouvait effacer les messages d'une autre
+  personne quand le compte en avait le droit (modération), épinglés compris. Seuls tes
+  messages sont désormais retenus ; les autres et les épinglés sont annoncés comme écartés.
+  Cette suppression passe par le même moteur que le ménage.
+
+### Tests
+- Le ménage et la suppression d'une sélection, dans de vrais Chromium et Firefox.
+
 ## [1.4.0] — 2026-12-23 — la sauvegarde automatique reprend ton export
 
 ### Ajouté

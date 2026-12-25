@@ -32,13 +32,18 @@ export async function localDiscord(dir) {
 
   let active;
   const server = createServer({ key: await readFile(key), cert: await readFile(cert) }, async (req, res) => {
-    const { cdn, handle, beforeMedia, errors } = active;
+    const { cdn, handle, beforeMedia, errors, override } = active;
     const host = req.headers.host;
     const url = new URL(req.url, `https://${host}`);
     try {
       assert.ok(hosts.includes(host));
-      assert.equal(req.method, 'GET');
-      if (cdnHosts.includes(host)) {
+      // Seule la substitution d'un test (le ménage) peut recevoir autre chose qu'une lecture.
+      const answer = cdnHosts.includes(host) ? undefined : override?.(url, req.method);
+      if (!answer) assert.equal(req.method, 'GET');
+      if (answer) {
+        assert.equal(req.headers.authorization, token);
+        res.writeHead(answer.status ?? 200, { 'Content-Type': 'application/json' }).end(JSON.stringify(answer.json));
+      } else if (cdnHosts.includes(host)) {
         assert.equal(req.headers.authorization, undefined);
         cdn.push(url.pathname);
         await beforeMedia?.(url.pathname);
@@ -60,10 +65,10 @@ export async function localDiscord(dir) {
   server.listen(443, '127.0.0.1');
   await once(server, 'listening');
   return {
-    fixture({ beforeMedia, ...options } = {}) {
+    fixture({ beforeMedia, override, ...options } = {}) {
       const api = [], cdn = [], unexpected = [], errors = [];
       const handle = discordApi({ ...options, api, unexpected });
-      active = { api, cdn, unexpected, handle, beforeMedia, errors };
+      active = { api, cdn, unexpected, handle, beforeMedia, override, errors };
       return active;
     },
     async close() {

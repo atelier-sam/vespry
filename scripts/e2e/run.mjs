@@ -36,5 +36,5 @@ for (const file of mainScripts) {
 }
 
 run(process.execPath, ['--test', '--test-concurrency=3',
-  'scripts/e2e/formats.test.mjs', 'scripts/e2e/recovery.test.mjs',
+  'scripts/e2e/formats.test.mjs', 'scripts/e2e/recovery.test.mjs', 'scripts/e2e/cleanup.test.mjs',
   'scripts/e2e/benchmark.mjs', 'scripts/e2e/reproduction.mjs']);

@@ -65,7 +65,7 @@ Bu riski azaltır, ortadan kaldırmaz ve hiçbir araç bunu garanti edemez. Vesp
 
 *Rolleri ve izinleri kaydeder mi?* Hayır. Mesajları ve dosyaları kaydeder, sunucunun yapısını değil.
 
-*PDF üretebilir mi?* Doğrudan hayır. HTML sayfasını aç ve tarayıcıdan PDF olarak yazdır.
+*PDF üretebilir mi?* Evet. HTML sayfasını aç ve üstteki “Yazdır veya PDF olarak kaydet” düğmesine bas.
 
 *Ücretsiz mi?* Evet, tamamı ve mesaj sınırı olmadan. İşine yaradıysa bağış bırakabilirsin. Hiçbir şeyin kilidini açmaz.
 

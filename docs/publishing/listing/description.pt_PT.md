@@ -65,7 +65,7 @@ Isto diminui o risco. Não o elimina, e nenhuma ferramenta pode prometer isso. O
 
 *Guarda cargos e permissões?* Não. Guarda mensagens e ficheiros, não a estrutura de um servidor.
 
-*Consegue criar um PDF?* Não diretamente. Abre a página HTML e imprime-a em PDF a partir do navegador.
+*Consegue criar um PDF?* Sim. Abre a página HTML e carrega em «Imprimir ou salvar como PDF» no topo.
 
 *É gratuito?* Sim, tudo, sem limite de mensagens. Podes deixar um donativo se te foi útil. Não desbloqueia nada.
 

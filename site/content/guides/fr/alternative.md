@@ -42,7 +42,7 @@ Si tu veux partir du paquet de données que Discord t'envoie : Discrub l'ouvre, 
 
 Deux extensions bien placées dans la boutique Chrome se disent gratuites et s'arrêtent vite :
 
-- **DiscordSuite** exporte 300 messages gratuits, en tout et pour toujours. Ensuite, c'est 4,99 $ par mois ou 24,99 $ par an. Elle crée des PDF et des fichiers Excel, ce que Vespry ne fait pas.
+- **DiscordSuite** exporte 300 messages gratuits, en tout et pour toujours. Ensuite, c'est 4,99 $ par mois ou 24,99 $ par an. Elle crée des PDF directement, là où Vespry passe par la fenêtre d'impression du navigateur.
 - **DiscordKit** exporte 200 messages gratuits par tâche. Ensuite, c'est 8,99 $ par mois ou 47,99 $ par an.
 
 Vespry n'a ni limite ni version payante. [Les dons](@support) le financent.

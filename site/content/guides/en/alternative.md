@@ -42,7 +42,7 @@ If you want to work from the data package that Discord sends you: Discrub opens 
 
 Two extensions near the top of the Chrome store say "free" and stop early:
 
-- **DiscordSuite** exports 300 messages for free, in total and for good. Then it costs $4.99 a month or $24.99 a year. It writes PDF and Excel files, which Vespry does not.
+- **DiscordSuite** exports 300 messages for free, in total and for good. Then it costs $4.99 a month or $24.99 a year. It writes PDF files directly, where Vespry goes through your browser's print window.
 - **DiscordKit** exports 200 messages per task for free. Then it costs $8.99 a month or $47.99 a year.
 
 Vespry has no limit and no paid plan. [Donations](@support) pay for it.

@@ -65,7 +65,7 @@ Questo abbassa il rischio. Non lo elimina, e nessuno strumento può prometterlo.
 
 *Salva ruoli e permessi?* No. Salva messaggi e file, non la struttura di un server.
 
-*Può creare un PDF?* Non direttamente. Apri la pagina HTML e stampala in PDF dal browser.
+*Può creare un PDF?* Sì. Apri la pagina HTML e premi «Stampa o salva in PDF» in alto.
 
 *È gratis?* Sì, tutto, senza limiti di messaggi. Puoi lasciare una donazione se ti è stato utile. Non sblocca niente.
 

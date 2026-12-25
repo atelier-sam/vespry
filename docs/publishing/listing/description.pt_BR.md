@@ -65,7 +65,7 @@ Isso reduz o risco. Não o elimina, e nenhuma ferramenta pode prometer isso. O V
 
 *Salva cargos e permissões?* Não. Salva mensagens e arquivos, não a estrutura de um servidor.
 
-*Cria PDF?* Não diretamente. Abra a página HTML e imprima em PDF pelo navegador.
+*Cria PDF?* Sim. Abra a página HTML e clique em “Imprimir ou salvar como PDF” no topo.
 
 *É grátis?* Sim, tudo, sem limite de mensagens. Você pode deixar uma doação se ajudou. Isso não libera nada.
 

@@ -3,6 +3,6 @@
     "message": "Vespry: Discord-keskustelujen vienti"
   },
   "extDescription": {
-    "message": "Vie ja tallenna Discord-viestit, yksityisviestit ja palvelimet: HTML, Excel, JSON, CSV tai TXT. Paikallisesti, kestää kaatumisen."
+    "message": "Vie ja tallenna Discord-viestit, yksityisviestit ja palvelimet: HTML, JSON, CSV tai TXT. Paikallisesti, jatkuu kaatumisen jälkeen."
   }
 }

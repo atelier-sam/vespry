@@ -65,7 +65,7 @@ Das senkt das Risiko. Es beseitigt es nicht, und das kann kein Tool versprechen.
 
 *Speichert es Rollen und Berechtigungen?* Nein. Es speichert Nachrichten und Dateien, nicht die Struktur eines Servers.
 
-*Kann es ein PDF erzeugen?* Nicht direkt. Öffne die HTML-Seite und drucke sie im Browser als PDF.
+*Kann es ein PDF erzeugen?* Ja. Öffne die HTML-Seite und klicke oben auf „Drucken oder als PDF speichern“.
 
 *Ist es kostenlos?* Ja, komplett und ohne Limit bei den Nachrichten. Du kannst etwas spenden, wenn es dir geholfen hat. Das schaltet nichts frei.
 

@@ -148,6 +148,8 @@ export function serverStickerAsset(id: string, name: string, formatType: number)
 export function collectAssets(
   message: RawMessage,
   sel: MediaSelection,
+  /** « Médias seuls » : ni visages, ni emojis, ni icônes d'embed. Seulement ce qui a été posté. */
+  postedOnly = false,
 ): AssetDescriptor[] {
   const out = new Map<string, AssetDescriptor>();
   const add = (d: AssetDescriptor): void => {
@@ -182,7 +184,7 @@ export function collectAssets(
       add({ assetId: id, url: embed.audio.url, kind: 'audio', filename: `embed_${id}.${ext || 'mp3'}` });
     }
     // Icônes d'embed : auteur + pied de page (présentes sur les embeds de bots).
-    for (const icon of [embed.author?.icon_url, embed.footer?.icon_url]) {
+    for (const icon of postedOnly ? [] : [embed.author?.icon_url, embed.footer?.icon_url]) {
       if (!icon) continue;
       const ext = extOf(icon);
       const id = hashUrl(icon);
@@ -209,6 +211,8 @@ export function collectAssets(
       filename: `sticker_${sticker.id}.${ext}`,
     });
   }
+
+  if (postedOnly) return [...out.values()];
 
   // Emojis custom du contenu : `<:nom:id>` (statique) / `<a:nom:id>` (animé).
   for (const m of message.content.matchAll(CUSTOM_EMOJI_RE)) {

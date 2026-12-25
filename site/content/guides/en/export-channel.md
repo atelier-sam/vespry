@@ -5,7 +5,7 @@ group: 0
 nav: Export a channel
 navline: The whole history, step by step
 title: How to export Discord chat history
-desc: Save a Discord channel with its replies, images and voice messages to a file on your computer, in HTML, JSON, CSV or TXT, step by step.
+desc: Save a Discord channel with its replies, images and voice messages to a file on your computer, in HTML, PDF, Excel, JSON, CSV or TXT, step by step.
 seo: How to Export Discord Chat History, Step by Step
 updated: 2026-12-15
 published: 2026-12-15
@@ -31,10 +31,10 @@ You can leave the panel while it works, as long as the Discord tab stays open. I
 |---|---|
 | Read it later, with the pictures | HTML |
 | Search it or keep it as plain text | TXT |
-| Sort and count in a spreadsheet | CSV |
+| Sort and count in a spreadsheet | Excel / CSV |
 | Feed a script or an AI tool | JSON |
 
-You can tick several and get them all from a single export. Vespry does not write PDF files. If you need one, open the HTML page and print it to PDF from the browser.
+You can tick several and get them all from a single export. For a PDF, open the HTML page and press "Print or save as PDF" at the top. If you only want the pictures and files, pick "Media only".
 
 ## How long it takes
 

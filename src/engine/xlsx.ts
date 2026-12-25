@@ -124,7 +124,7 @@ export async function toXlsx(
     + '</Types>');
   await add('_rels/.rels', `${XML}<Relationships xmlns="${NS_PKG_REL}">`
     + `<Relationship Id="rId1" Type="${NS_REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
-  await add('xl/workbook.xml', `${XML}<workbook xmlns="${NS_MAIN}" xmlns:r="${NS_REL}"><sheets>`
+  await add('xl/workbook.xml', `${XML}<workbook xmlns="${NS_MAIN}" xmlns:r="${NS_REL}"><bookViews><workbookView/></bookViews><sheets>`
     + ids.map((n) => `<sheet name="Messages${n > 1 ? ` ${n}` : ''}" sheetId="${n}" r:id="rId${n}"/>`).join('')
     + '</sheets></workbook>');
   await add('xl/_rels/workbook.xml.rels', `${XML}<Relationships xmlns="${NS_PKG_REL}">`

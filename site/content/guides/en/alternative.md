@@ -22,7 +22,7 @@ I make Vespry. This comparison was checked on 15 December 2026, and the rows abo
 | Resumes after a crash | Yes | No | Yes |
 | New messages only | Automatic | By hand, with a date | By hand, with a date |
 | Scheduled backups | Built in | With cron or Task Scheduler | No |
-| Formats | HTML, JSON, CSV, TXT | HTML, JSON, CSV, TXT | HTML, JSON, CSV, TXT |
+| Formats | HTML, PDF, Excel, JSON, CSV, TXT | HTML, JSON, CSV, TXT | HTML, JSON, CSV, TXT |
 | Encrypted .zip | Yes | No | No |
 | Preview before export | Yes | No | Yes |
 | Deletes and edits your messages in bulk | Yes, by date, word, attachment or link | No | Yes |

@@ -5,7 +5,7 @@ group: 0
 nav: Exporter un salon
 navline: Tout l’historique, pas à pas
 title: Comment exporter une conversation Discord
-desc: Enregistre un salon Discord avec ses réponses, ses images et ses messages vocaux dans un fichier sur ton ordinateur, en HTML, JSON, CSV ou TXT.
+desc: Enregistre un salon Discord avec ses réponses, ses images et ses messages vocaux dans un fichier sur ton ordinateur, en HTML, PDF, Excel, JSON, CSV ou TXT.
 seo: Exporter une conversation Discord, pas à pas
 updated: 2026-12-15
 published: 2026-12-15
@@ -31,7 +31,7 @@ Tu peux fermer le panneau pendant ce temps, tant que l'onglet Discord reste ouve
 |---|---|
 | Relire plus tard, avec les images | HTML |
 | Chercher dedans, garder du texte simple | TXT |
-| Trier et compter dans un tableur | CSV |
+| Trier et compter dans un tableur | Excel / CSV |
 | Nourrir un script ou un outil d'IA | JSON |
 
 Tu peux en cocher plusieurs et tout avoir en un seul export. Vespry ne crée pas de PDF. S'il t'en faut un, ouvre la page HTML et imprime-la en PDF depuis le navigateur.

@@ -3,6 +3,6 @@
     "message": "Vespry: eksport czatu Discord"
   },
   "extDescription": {
-    "message": "Eksportuj i zapisuj wiadomości, DM-y i serwery Discord do HTML, JSON, CSV lub TXT. Lokalnie, z wznawianiem po awarii."
+    "message": "Eksportuj i zapisuj wiadomości, DM-y i serwery Discord do HTML, PDF, Excel, JSON, CSV lub TXT. Lokalnie, z wznawianiem po awarii."
   }
 }

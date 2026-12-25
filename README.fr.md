@@ -129,7 +129,8 @@ attend s'il n'y en a pas.
 <td width="50%" valign="top">
 
 ### 🎨 Quatre formats
-JSON, HTML (façon Discord), CSV, TXT, plusieurs à la fois en une passe.
+JSON, HTML (façon Discord, imprimable en PDF), CSV, Excel, TXT, plusieurs à la fois en une passe,
+ou les médias seuls. Les emojis et stickers du serveur peuvent être ajoutés.
 Avatars, emojis, vidéos et audio rangés en local.
 
 </td>
@@ -224,7 +225,7 @@ pourcentage sur l'icône. Un export interrompu reprend.
 | Rythme intégré, arrêt au premier refus de Discord | ✅ | attend puis relance | partiel | ❌ |
 | Export incrémental (nouveaux messages seulement) | ✅ automatique | manuel (`--after`) | manuel (plage de dates) | ✅ |
 | Plusieurs formats en un export | ✅ | ❌ | ❌ | — |
-| Formats | JSON, HTML, CSV, TXT | JSON, HTML, CSV, TXT | JSON, HTML, CSV, TXT | SQLite + visionneuse HTML |
+| Formats | JSON, HTML, PDF, CSV, Excel, TXT | JSON, HTML, CSV, TXT | JSON, HTML, CSV, TXT | SQLite + visionneuse HTML |
 | Découpage des gros salons | ✅ | ✅ | ✅ | — |
 | Filtres ET / OU / NON | ✅ | ✅ en syntaxe texte | OU seulement | — |
 | Filtres `has:` (image, vidéo, sticker…) | ✅ | ✅ sans sticker | ✅ | — |

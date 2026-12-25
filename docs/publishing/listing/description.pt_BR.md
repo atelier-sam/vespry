@@ -16,6 +16,7 @@ Não precisa criar conta nem copiar token. Um tour rápido mostra tudo na primei
 - Páginas HTML montadas como a conversa original, que abrem offline em qualquer navegador, imagens incluídas
 - JSON com formato documentado, para scripts e ferramentas de IA
 - CSV para planilhas e TXT para leitura simples
+- Planilhas do Excel, PDF com um clique a partir da página HTML, exportação só da mídia e todos os emojis e figurinhas de um servidor
 - Vários formatos em uma só exportação, com a mídia organizada em pastas
 
 **Feito para exportações longas**

@@ -23,7 +23,7 @@ Ensuite, [exporter un salon](@export-channel) se passe comme dans les autres nav
 
 ## Ce qu'il enregistre
 
-Des serveurs entiers, des salons, des fils, des forums, des messages privés et des groupes, avec leurs images, leurs vidéos, leurs messages vocaux et leurs fichiers. Tu choisis entre HTML, JSON, CSV et TXT, ou tu en prends plusieurs à la fois.
+Des serveurs entiers, des salons, des fils, des forums, des messages privés et des groupes, avec leurs images, leurs vidéos, leurs messages vocaux et leurs fichiers. Tu choisis entre HTML, Excel, JSON, CSV et TXT, ou tu en prends plusieurs à la fois.
 
 Si Firefox se ferme ou se met à jour en plein export, Vespry [repart du dernier paquet enregistré](@resume).
 

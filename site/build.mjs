@@ -368,7 +368,7 @@ await writeFile(join(dist, `${INDEXNOW_KEY}.txt`), INDEXNOW_KEY);
 // Résumé pour les assistants (llmstxt.org) : les faits, les limites et l'adresse de chaque page. Google dit ne pas le lire.
 await writeFile(join(dist, 'llms.txt'), `# Vespry
 
-> Vespry is a free, open-source (MIT) browser extension for Chrome and Firefox that exports Discord servers, channels, threads, forums, direct messages and group chats to HTML, JSON, CSV or TXT. The file is a .zip saved on the user's own computer.
+> Vespry is a free, open-source (MIT) browser extension for Chrome and Firefox that exports Discord servers, channels, threads, forums, direct messages and group chats to HTML, PDF (printed from the HTML page), Excel, JSON, CSV or TXT, or saves the media files only. The file is a .zip saved on the user's own computer.
 
 - Price: free, no message limit, no paid plan, no account. Donations are optional.
 - Current version: ${stores.version} (${RELEASES[0].date}). Interface in 15 languages.

@@ -3,6 +3,6 @@
     "message": "Vespry: Discord-Chat exportieren & sichern"
   },
   "extDescription": {
-    "message": "Discord-Nachrichten, DMs und Server als HTML, JSON, CSV oder TXT sichern. Lokal gespeichert, setzt nach einem Absturz fort."
+    "message": "Discord-Nachrichten, DMs und Server als HTML, Excel, JSON, CSV oder TXT sichern. Lokal gespeichert, setzt nach einem Absturz fort."
   }
 }

@@ -16,6 +16,7 @@ No hay que crear ninguna cuenta ni copiar ningún token. Un breve recorrido te l
 - Páginas HTML con el aspecto del chat original, que se abren sin conexión en cualquier navegador, imágenes incluidas
 - JSON con un formato documentado, para scripts y herramientas de IA
 - CSV para hojas de cálculo y TXT para una lectura sencilla
+- Libros de Excel, PDF en un clic desde la página HTML, exportación solo de multimedia y todos los emojis y stickers de un servidor
 - Varios formatos en una sola exportación, con los archivos multimedia ordenados en carpetas
 
 **Pensado para exportaciones largas**

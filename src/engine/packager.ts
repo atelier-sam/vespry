@@ -457,7 +457,9 @@ export async function packageRun(
   let assetsFailed = 0;
 
   const assetNames = new ZipNameAllocator();
-  for (const asset of assets) {
+  // La collection du serveur passe après : un sticker posté reste rangé avec son salon.
+  const serverLast = [...assets].sort((a, b) => Number(a.channelId === SERVER_ASSETS) - Number(b.channelId === SERVER_ASSETS));
+  for (const asset of serverLast) {
     if (asset.status === 'failed') assetsFailed += 1;
     if (asset.status !== 'done' || !asset.blob) continue;
     // Même URL déjà rangée (média cité deux fois) : un seul fichier suffit.
@@ -629,7 +631,7 @@ export async function packageRun(
   await writeText('manifest.json', JSON.stringify(manifest, null, 2));
   await writeText(
     'INDEX.md',
-    buildIndex(run.guildName, stats, totalMessages, assetsDownloaded),
+    buildIndex(run.guildName, stats, totalMessages, assetsDownloaded, formats.length > 0),
   );
 
   await writer.close();
@@ -882,6 +884,7 @@ function buildIndex(
   stats: ChannelStat[],
   totalMessages: number,
   assets: number,
+  hasTextFiles: boolean,
 ): string {
   const lines = [
     `# ${t('idx.title', { guild })}`,
@@ -892,12 +895,15 @@ function buildIndex(
     '',
     `## ${t('idx.how_title')}`,
     '',
-    `- ${t('idx.read_html')}`,
-    `- ${t('idx.read_json')}`,
-    `- ${t('idx.read_tabular')}`,
+    // « Médias seuls » : pas de fichiers de messages à expliquer.
+    ...(hasTextFiles ? [
+      `- ${t('idx.read_html')}`,
+      `- ${t('idx.read_json')}`,
+      `- ${t('idx.read_tabular')}`,
+    ] : []),
     `- ${t('idx.read_media')}`,
     `- ${t('idx.read_manifest')}`,
-    `- ${t('idx.read_schema', { url: JSON_SCHEMA_URL })}`,
+    ...(hasTextFiles ? [`- ${t('idx.read_schema', { url: JSON_SCHEMA_URL })}`] : []),
     '',
     `## ${t('idx.channels_title')}`,
     '',

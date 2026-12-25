@@ -16,6 +16,7 @@ Non devi creare nessun account né copiare nessun token. Un breve tour ti mostra
 - Pagine HTML impaginate come la chat originale, che si aprono offline in qualsiasi browser, immagini comprese
 - JSON con un formato documentato, per script e strumenti di IA
 - CSV per i fogli di calcolo e TXT per una lettura semplice
+- Cartelle di lavoro Excel, PDF con un clic dalla pagina HTML, esportazione dei soli contenuti multimediali e tutte le emoji e gli sticker di un server
 - Più formati in un solo export, con i media ordinati in cartelle
 
 **Pensato per export lunghi**

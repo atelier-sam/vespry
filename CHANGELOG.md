@@ -3,6 +3,15 @@
 Versionnage sémantique (semver). La version affichée dans le header de
 l'overlay et le popup vient de `package.json`.
 
+## [1.6.0] — 2026-12-25 — Excel, PDF, médias seuls, collection du serveur
+
+### Ajouté
+- **Excel (.xlsx)** : les colonnes du CSV, avec de vraies dates, l'en-tête figé et les filtres.
+- **PDF** : un bouton « Imprimer ou enregistrer en PDF » en haut de chaque page HTML exportée.
+- **Médias seuls** : les fichiers postés, sans fichiers de messages, avatars ni emojis.
+- **Emojis et stickers du serveur** : toute la collection, à cocher (les stickers animés
+  vectoriels sont enregistrés en `.json`).
+
 ## [1.5.0] — 2026-12-25 — faire le ménage dans TES messages
 
 ### Ajouté

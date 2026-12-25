@@ -16,6 +16,7 @@ Tu n'as ni compte à créer, ni jeton à copier. Une courte visite te montre tou
 - Des pages HTML présentées comme la discussion d'origine, qui s'ouvrent hors ligne dans n'importe quel navigateur, images comprises
 - Du JSON au format documenté, pour les scripts et les outils d'IA
 - Du CSV pour un tableur et du TXT pour une lecture simple
+- Des classeurs Excel, le PDF en un clic depuis la page HTML, l'export des médias seuls, et tous les emojis et stickers d'un serveur
 - Plusieurs formats en un seul export, avec les médias rangés dans des dossiers
 
 **Pensé pour les longs exports**

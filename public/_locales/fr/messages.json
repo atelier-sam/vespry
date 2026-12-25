@@ -3,6 +3,6 @@
     "message": "Vespry : exporter une conversation Discord"
   },
   "extDescription": {
-    "message": "Exporte et sauvegarde tes messages, MP et serveurs Discord en HTML, JSON, CSV ou TXT. En local, avec reprise après un plantage."
+    "message": "Exporte et sauvegarde tes messages, MP et serveurs Discord en HTML, Excel, JSON, CSV ou TXT. En local, reprise après plantage."
   }
 }

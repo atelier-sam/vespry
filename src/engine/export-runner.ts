@@ -624,9 +624,7 @@ export class ExportRunner {
 
     const assets = new Map<string, AssetDescriptor>();
     for (const message of messages) {
-      for (const asset of collectAssets(message, run.options.media)) {
-        // « Médias seuls » : ni visages ni emojis, seulement ce qui a été posté.
-        if (isMediaOnly(run.options.formats) && (asset.kind === 'avatar' || asset.kind === 'emoji')) continue;
+      for (const asset of collectAssets(message, run.options.media, isMediaOnly(run.options.formats))) {
         assets.set(asset.assetId, asset);
       }
     }

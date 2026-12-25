@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DiscordApi } from './discord-api';
+import { DiscordApi, SendCancelled } from './discord-api';
 import { DiscordApiError, isStopError } from './types';
 import { TransportError } from './transport';
 import { FakeTransport, instantPacer, ok, status } from './test-fakes';
@@ -72,7 +72,8 @@ describe('DiscordApi — émission', () => {
       },
     };
     const api = new DiscordApi({ transport: slow, pacer: instantPacer() });
-    await Promise.all([api.getMessages('1'), api.getMessages('2'), api.deleteMessage('3', '4')]);
+    api.bindUser('42');
+    await Promise.all([api.getMessages('1'), api.getMessages('2'), api.deleteOwnMessage('3', '4')]);
     expect(maxInFlight).toBe(1);
   });
 });
@@ -155,21 +156,54 @@ describe('DiscordApi — politique d\'erreurs', () => {
   });
 });
 
-describe('DiscordApi — deleteMessage', () => {
-  it('DELETE sur le bon chemin, 204 accepté', async () => {
-    const t = new FakeTransport([status(204)]);
-    await apiWith(t).deleteMessage('11', '22');
-    expect(t.calls).toEqual([{ method: 'DELETE', path: '/channels/11/messages/22' }]);
+describe('DiscordApi — ménage', () => {
+  const bound = (t: FakeTransport): DiscordApi => {
+    const api = apiWith(t);
+    api.bindUser('42');
+    return api;
+  };
+
+  it('sans compte lié, aucune écriture ne part', async () => {
+    const t = new FakeTransport([], status(204));
+    const api = apiWith(t);
+    await expect(api.deleteOwnMessage('11', '22')).rejects.toMatchObject({ kind: 'auth' });
+    await expect(api.editOwnMessage('11', '22', 'x')).rejects.toMatchObject({ kind: 'auth' });
+    await expect(api.removeOwnReaction('11', '22', { id: null, name: '👍' })).rejects.toMatchObject({ kind: 'auth' });
+    expect(t.calls).toEqual([]);
   });
 
-  it('404 = succès idempotent (relais expiré alors que le DELETE était parti)', async () => {
-    const t = new FakeTransport([status(404, { message: 'Unknown Message' })]);
-    await expect(apiWith(t).deleteMessage('11', '22')).resolves.toBeUndefined();
+  it('DELETE sur le bon chemin, 204 accepté ; un 404 remonte', async () => {
+    const t = new FakeTransport([status(204), status(404, { code: 10008 })]);
+    const api = bound(t);
+    await api.deleteOwnMessage('11', '22');
+    expect(t.calls).toEqual([{ method: 'DELETE', path: '/channels/11/messages/22', asUser: '42' }]);
+    await expect(api.deleteOwnMessage('11', '22')).rejects.toMatchObject({ kind: 'not_found', code: 10008 });
   });
 
   it('403 Missing Permissions → forbidden', async () => {
-    const t = new FakeTransport([status(403, { code: 50013 })]);
-    await expect(apiWith(t).deleteMessage('11', '22')).rejects.toMatchObject({ kind: 'forbidden', status: 403 });
+    await expect(bound(new FakeTransport([status(403, { code: 50013 })])).deleteOwnMessage('11', '22'))
+      .rejects.toMatchObject({ kind: 'forbidden', status: 403 });
+  });
+
+  it('`beforeSend` faux au moment d\'émettre : rien ne part', async () => {
+    const t = new FakeTransport([], status(204));
+    await expect(bound(t).deleteOwnMessage('11', '22', undefined, () => false)).rejects.toBeInstanceOf(SendCancelled);
+    expect(t.calls).toEqual([]);
+  });
+
+  it('refus propre à un message (fil archivé) : forbidden avec son code, pas d\'arrêt', async () => {
+    const api = bound(new FakeTransport([status(400, { code: 50083 })]));
+    await expect(api.deleteOwnMessage('11', '22')).rejects.toMatchObject({ kind: 'forbidden', code: 50083 });
+    expect(api.haltedBy).toBeNull();
+  });
+
+  it('le même code sur une lecture reste un refus du compte', async () => {
+    await expect(bound(new FakeTransport([status(403, { code: 50083 })])).getGuilds()).rejects.toMatchObject({ kind: 'refused' });
+  });
+
+  it('recherche illisible : erreur, jamais « aucun résultat »', async () => {
+    await expect(bound(new FakeTransport([ok({})])).searchOwnMessages({ authorId: '42', guildId: '1' }))
+      .rejects.toMatchObject({ kind: 'unknown' });
   });
 });
 
@@ -200,9 +234,10 @@ describe('DiscordApi — verrou d\'arrêt', () => {
   it('après un refus, plus aucune requête ne part, quelle que soit la route', async () => {
     const t = new FakeTransport([status(403, { code: 0 })], () => ok([]));
     const api = apiWith(t);
+    api.bindUser('42');
     await expect(api.getMessages('1')).rejects.toMatchObject({ kind: 'refused' });
     await expect(api.getGuilds()).rejects.toMatchObject({ kind: 'refused' });
-    await expect(api.deleteMessage('1', '2')).rejects.toMatchObject({ kind: 'refused' });
+    await expect(api.deleteOwnMessage('1', '2')).rejects.toMatchObject({ kind: 'refused' });
     // Un appelant qui « tolère » l'échec (pré-comptage) ne relance pas non plus.
     await expect(api.searchMessageCount('9', '1')).rejects.toMatchObject({ kind: 'refused' });
     expect(t.calls).toHaveLength(1);
@@ -212,7 +247,8 @@ describe('DiscordApi — verrou d\'arrêt', () => {
   it('une requête déjà en file derrière le refus ne part pas', async () => {
     const t = new FakeTransport([status(401, {})], () => ok([]));
     const api = apiWith(t);
-    const [a, b] = await Promise.allSettled([api.getMessages('1'), api.deleteMessage('1', '2')]);
+    api.bindUser('42');
+    const [a, b] = await Promise.allSettled([api.getMessages('1'), api.deleteOwnMessage('1', '2')]);
     expect(a).toMatchObject({ status: 'rejected', reason: { kind: 'auth' } });
     expect(b).toMatchObject({ status: 'rejected', reason: { kind: 'auth' } });
     expect(t.calls).toHaveLength(1);
@@ -258,7 +294,7 @@ describe('DiscordApi — compte lié (Codex H5)', () => {
     const t = new FakeTransport([new TransportError('wrong-account', 'x')], () => ok([]));
     const api = apiWith(t);
     api.bindUser('42');
-    await expect(api.deleteMessage('1', '2')).rejects.toMatchObject({ kind: 'auth' });
+    await expect(api.deleteOwnMessage('1', '2')).rejects.toMatchObject({ kind: 'auth' });
     expect(api.haltedBy?.kind).toBe('auth');
   });
 });

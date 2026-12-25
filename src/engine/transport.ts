@@ -15,19 +15,27 @@
  * source, importée par les deux.
  */
 
-/** Verbes autorisés : lecture de l'historique et suppression de ses messages. */
-export type TransportMethod = 'GET' | 'DELETE';
+/** Verbes autorisés : lecture de l'historique, suppression et réécriture de ses messages. */
+export type TransportMethod = 'GET' | 'DELETE' | 'PATCH';
+
+/** Seul corps qui puisse partir : le nouveau texte d'un message (`PATCH`). */
+export interface EditBody {
+  content: string;
+}
 
 /** Requête REST, chemin SANS préfixe de version (`/channels/…`). */
 export interface TransportRequest {
   method: TransportMethod;
   /** Chemin + query string, ex. `/channels/1/messages?limit=100`. */
   path: string;
+  /** Obligatoire avec `PATCH`, interdit avec tout autre verbe. */
+  body?: EditBody;
   /**
    * Compte attendu (id utilisateur). La page refuse d'émettre si sa session
    * est celle d'un autre compte : un export ou une purge ne change jamais de
    * compte en cours de route (relecture Codex H5, 06/11/2026). Absent pour
    * la toute première requête (`/users/@me`), qui sert à le connaître.
+   * Obligatoire pour toute écriture (`DELETE`, `PATCH`).
    */
   asUser?: string;
 }
@@ -80,6 +88,12 @@ export interface DiscordTransport {
 }
 
 const SNOWFLAKE = '\\d{1,25}';
+// Segment emoji = sortie d'`encodeURIComponent` (cf. `emojiSegment`) :
+// caractères non réservés ou `%XX`, jamais de point (les noms d'emoji
+// custom sont alphanumériques). L'ancien `[^/?#]+` laissait passer `\`
+// et `%2e%2e`, que l'analyseur d'URL normalise en remontée de chemin
+// (relecture Codex H2, 06/11/2026).
+const EMOJI = "(?:[A-Za-z0-9_\\-!~*'()]|%[0-9A-Fa-f]{2})+";
 
 /**
  * Liste blanche des routes. Toute requête hors liste est refusée AVANT
@@ -98,28 +112,44 @@ const ALLOWED: ReadonlyArray<{ method: TransportMethod; pattern: RegExp }> = [
   // Recherche de fils du client. Jamais `/guilds/{id}/threads/active` ni
   // `threads/archived/*` : le client ne les appelle pas (cf. discord-api).
   { method: 'GET', pattern: new RegExp(`^/channels/${SNOWFLAKE}/threads/search$`) },
-  {
-    method: 'GET',
-    // Segment emoji = sortie d'`encodeURIComponent` (cf. `getReactions`) :
-    // caractères non réservés ou `%XX`, jamais de point (les noms d'emoji
-    // custom sont alphanumériques). L'ancien `[^/?#]+` laissait passer `\`
-    // et `%2e%2e`, que l'analyseur d'URL normalise en remontée de chemin
-    // (relecture Codex H2, 06/11/2026).
-    pattern: new RegExp(`^/channels/${SNOWFLAKE}/messages/${SNOWFLAKE}/reactions/(?:[A-Za-z0-9_\\-!~*'()]|%[0-9A-Fa-f]{2})+$`),
-  },
+  { method: 'GET', pattern: new RegExp(`^/channels/${SNOWFLAKE}/messages/${SNOWFLAKE}/reactions/${EMOJI}$`) },
   { method: 'DELETE', pattern: new RegExp(`^/channels/${SNOWFLAKE}/messages/${SNOWFLAKE}$`) },
+  { method: 'PATCH', pattern: new RegExp(`^/channels/${SNOWFLAKE}/messages/${SNOWFLAKE}$`) },
+  // `@me` seulement : jamais la réaction d'un autre, même pour un modérateur.
+  { method: 'DELETE', pattern: new RegExp(`^/channels/${SNOWFLAKE}/messages/${SNOWFLAKE}/reactions/${EMOJI}/@me$`) },
 ];
 
-/** Vrai si la requête est autorisée (méthode + chemin hors query string). */
+/** Longueur maximale d'un message Discord. */
+export const MAX_CONTENT_LENGTH = 2000;
+
+/**
+ * Corps d'un `PATCH` : `{ content }` et RIEN d'autre. Un champ de plus
+ * (`flags`, `attachments`, `allowed_mentions`…) ferait autre chose que
+ * remplacer le texte.
+ */
+export function isEditBody(v: unknown): v is EditBody {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+  const keys = Object.keys(v);
+  if (keys.length !== 1 || keys[0] !== 'content') return false;
+  const { content } = v as { content: unknown };
+  return typeof content === 'string' && content.trim().length > 0 && content.length <= MAX_CONTENT_LENGTH;
+}
+
+/** Vrai si la requête est autorisée (méthode + chemin hors query string + corps + compte). */
 export function isAllowedRequest(
-  req: { method?: unknown; path?: unknown; asUser?: unknown },
+  req: { method?: unknown; path?: unknown; asUser?: unknown; body?: unknown },
 ): req is TransportRequest {
-  if (req.method !== 'GET' && req.method !== 'DELETE') return false;
+  if (req.method !== 'GET' && req.method !== 'DELETE' && req.method !== 'PATCH') return false;
+  // Une écriture sans compte attendu pourrait partir sous un autre compte.
+  if (req.method !== 'GET' && req.asUser === undefined) return false;
+  if (req.method === 'PATCH' ? !isEditBody(req.body) : req.body !== undefined) return false;
   if (req.asUser !== undefined && (typeof req.asUser !== 'string' || !/^\d{1,25}$/.test(req.asUser))) {
     return false;
   }
   if (typeof req.path !== 'string' || req.path.length > 2048) return false;
   if (!req.path.startsWith('/')) return false;
+  // Aucune écriture n'a besoin de paramètres.
+  if (req.method !== 'GET' && req.path.includes('?')) return false;
   const pathOnly = req.path.split('?')[0] ?? '';
   // Pas de remontée de répertoire ni de double slash : le chemin doit rester
   // une route API, jamais une URL arbitraire.

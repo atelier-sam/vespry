@@ -21,11 +21,14 @@
  */
 import { recordEvent } from '../diagnostics';
 import type { Pacer, RequestKind } from './pacer';
-import { TransportError, type DiscordTransport, type TransportResponse } from './transport';
+import {
+  TransportError, type DiscordTransport, type TransportMethod, type TransportRequest, type TransportResponse,
+} from './transport';
 import {
   DiscordApiError,
   isLatchingStop,
   isStopError,
+  type MessageSearchResponse,
   type RawChannel,
   type RawEmoji,
   type RawGuild,
@@ -46,6 +49,45 @@ const MAX_RETRY_AFTER_SEC = 60;
 const RETRY_JITTER: readonly [number, number] = [2_000, 5_000];
 /** Codes Discord « accès manquant » : salon inaccessible, pas un refus du compte. */
 const MISSING_ACCESS_CODES: ReadonlySet<number> = new Set([50001, 50013]);
+/**
+ * Refus propres à UN message, sur une écriture : Discord parle du message ou
+ * de son salon, pas du compte. Tout autre code de 403 reste un arrêt net.
+ * 50003/50024 type de salon, 50005 message d'un autre, 50021 message système,
+ * 50083 fil archivé, 160005 fil verrouillé, 200000/240000 texte bloqué par une
+ * modération automatique.
+ */
+const WRITE_REFUSAL_CODES: ReadonlySet<number> = new Set([
+  50003, 50005, 50021, 50024, 50083, 160005, 200000, 240000,
+]);
+/** Code du 202 « index de recherche pas encore prêt ». */
+const INDEX_NOT_READY = 110000;
+
+/** Recherche de SES messages dans un serveur (`guildId`) ou une conversation privée. */
+export interface OwnMessageSearch {
+  authorId: Snowflake;
+  /** `null` : recherche dans la conversation privée `channelId`. */
+  guildId: Snowflake | null;
+  channelId?: Snowflake;
+  content?: string;
+  has?: 'file' | 'link';
+  /** Messages strictement plus anciens / plus récents que cet id. */
+  maxId?: Snowflake;
+  minId?: Snowflake;
+  offset?: number;
+}
+
+export type OwnMessagePage =
+  /** `hits` : résultats de cette page. `partial` : index encore en construction. */
+  | { ready: true; messages: RawMessage[]; hits: number; threads: RawChannel[]; total: number; partial: boolean }
+  /** Index pas prêt : rien à lire avant `retryAfterSec`. */
+  | { ready: false; retryAfterSec: number };
+
+/** L'appelant a renoncé au moment d'émettre (`beforeSend`) : rien n'est parti. */
+export class SendCancelled extends Error {
+  constructor() {
+    super('envoi annulé avant émission');
+  }
+}
 
 export interface DiscordApiOptions {
   transport: DiscordTransport;
@@ -60,6 +102,12 @@ function bodyCode(body: unknown): number | null {
     return typeof c === 'number' ? c : null;
   }
   return null;
+}
+
+/** Segment d'URL d'un emoji : `name` (unicode) ou `name:id` (custom) ; null s'il n'est pas adressable. */
+function emojiSegment(emoji: RawEmoji): string | null {
+  if (!emoji.name) return null;
+  return encodeURIComponent(emoji.id ? `${emoji.name}:${emoji.id}` : emoji.name);
 }
 
 function isCaptcha(body: unknown): boolean {
@@ -117,6 +165,11 @@ export class DiscordApi {
     this.boundUser = userId;
   }
 
+  /** Compte auquel ce client est lié, ou null avant `bindUser`. */
+  get userId(): string | null {
+    return this.boundUser;
+  }
+
   /** Raison du verrou d'arrêt en cours, ou null. */
   get haltedBy(): DiscordApiError | null {
     return this.halt;
@@ -132,17 +185,18 @@ export class DiscordApi {
     return new DiscordApiError(h.kind, h.status, `Arrêt en cours (${h.kind}) : ${h.message}`);
   }
 
-  /**
-   * `tolerate404` — résout avec `null` au lieu de lever `not_found` (DELETE
-   * d'un message déjà supprimé = succès idempotent).
-   */
+  /** `beforeSend` : dernier contrôle, joué au moment d'émettre, après les attentes du Pacer. */
   private async request<T>(
     path: string,
-    opts: { method?: 'GET' | 'DELETE'; kind: RequestKind; tolerate404?: boolean; signal?: AbortSignal | undefined },
+    opts: {
+      method?: TransportMethod; kind: RequestKind;
+      signal?: AbortSignal | undefined; content?: string; beforeSend?: (() => boolean) | undefined;
+    },
   ): Promise<T | null> {
-    const { method = 'GET', kind, tolerate404 = false } = opts;
+    const { method = 'GET', kind, content } = opts;
+    const req: TransportRequest = { method, path, ...(content !== undefined && { body: { content } }) };
     try {
-      return await this.requestOnce<T>(path, method, kind, tolerate404, opts.signal);
+      return await this.requestOnce<T>(req, kind, opts.signal, opts.beforeSend);
     } catch (e) {
       if (isLatchingStop(e) && !this.halt) {
         this.halt = e;
@@ -154,12 +208,12 @@ export class DiscordApi {
   }
 
   private async requestOnce<T>(
-    path: string,
-    method: 'GET' | 'DELETE',
+    req: TransportRequest,
     kind: RequestKind,
-    tolerate404: boolean,
     signal?: AbortSignal,
+    beforeSend?: () => boolean,
   ): Promise<T | null> {
+    const { method, path } = req;
     let consecutive429 = 0;
     for (;;) {
       if (this.halt) throw this.haltError();
@@ -171,12 +225,11 @@ export class DiscordApi {
           // Vérifié au moment d'émettre, pas seulement à l'entrée : une
           // requête déjà en file derrière celle qui a été refusée ne part pas.
           if (this.halt) throw this.haltError();
-          return this.transport.send(
-            this.boundUser ? { method, path, asUser: this.boundUser } : { method, path },
-          );
+          if (beforeSend && !beforeSend()) throw new SendCancelled();
+          return this.transport.send(this.boundUser ? { ...req, asUser: this.boundUser } : req);
         });
       } catch (e) {
-        if (e instanceof DiscordApiError) throw e;
+        if (e instanceof DiscordApiError || e instanceof SendCancelled) throw e;
         // Après remise au transport, un arrêt reste prioritaire même si
         // l'utilisateur a entre-temps supprimé l'export.
         if (e instanceof TransportError) throw fromTransport(e, path);
@@ -208,18 +261,20 @@ export class DiscordApi {
       if (status === 401) {
         throw new DiscordApiError('auth', 401, 'Session Discord expirée ou invalide');
       }
+      const code = bodyCode(body);
+      if (method !== 'GET' && (status === 400 || status === 403) && code !== null && WRITE_REFUSAL_CODES.has(code)) {
+        throw new DiscordApiError('forbidden', status, `Discord refuse ce message (code ${code})`, code);
+      }
       if (status === 403) {
-        const code = bodyCode(body);
         if (code !== null && MISSING_ACCESS_CODES.has(code)) {
-          throw new DiscordApiError('forbidden', 403, `Accès refusé : ${path}`);
+          throw new DiscordApiError('forbidden', 403, `Accès refusé : ${path}`, code);
         }
-        throw new DiscordApiError('refused', 403, `Discord a refusé la requête (code ${code ?? '?'}) : ${path}`);
+        throw new DiscordApiError('refused', 403, `Discord a refusé la requête (code ${code ?? '?'}) : ${path}`, code);
       }
       if (status === 404) {
-        if (tolerate404) return null;
-        throw new DiscordApiError('not_found', 404, `Ressource introuvable : ${path}`);
+        throw new DiscordApiError('not_found', 404, `Ressource introuvable : ${path}`, code);
       }
-      throw new DiscordApiError('unknown', status, `Erreur HTTP ${status} sur ${path}`);
+      throw new DiscordApiError('unknown', status, `Erreur HTTP ${status} sur ${path}`, code);
     }
   }
 
@@ -393,18 +448,8 @@ export class DiscordApi {
     messageId: Snowflake,
     emoji: RawEmoji,
   ): Promise<RawUser[]> {
-    // Emoji custom : `name:id`. Emoji unicode : `name` seul. Sans l'un ni
-    // l'autre, l'emoji n'est pas adressable — on renvoie une liste vide.
-    let emojiKey: string;
-    if (emoji.id) {
-      if (!emoji.name) return [];
-      emojiKey = `${emoji.name}:${emoji.id}`;
-    } else if (emoji.name) {
-      emojiKey = emoji.name;
-    } else {
-      return [];
-    }
-    const emojiParam = encodeURIComponent(emojiKey);
+    const emojiParam = emojiSegment(emoji);
+    if (emojiParam === null) return [];
     const basePath = `/channels/${channelId}/messages/${messageId}/reactions/${emojiParam}`;
 
     const byId = new Map<Snowflake, RawUser>();
@@ -428,46 +473,76 @@ export class DiscordApi {
     return [...byId.values()];
   }
 
+  // --- Ménage : ses propres messages, un par un (cf. `cleanup-runner.ts`) ---
+
   /**
-   * Supprime un message Discord (`DELETE /channels/{}/messages/{}`).
-   *
-   * Discord renvoie un 204 No Content en cas de succès. La méthode résout
-   * sans valeur — appel impératif uniquement.
-   *
-   * Gestion d'erreurs :
-   * - **204** → succès, on résout.
-   * - **404** → le message n'existe plus (déjà supprimé par l'utilisateur,
-   *   par un modérateur, par Vespry lui-même dans une exécution précédente).
-   *   On considère ça comme un **succès idempotent** : l'effet désiré est
-   *   atteint. On log un avertissement console, on ne lève pas.
-   * - **403** → permission refusée (ce n'est pas notre message et on n'est
-   *   pas modérateur du salon). Lève `DiscordApiError('forbidden')` —
-   *   l'appelant peut décider d'ignorer ou de remonter à l'utilisateur.
-   * - **401** → session expirée. Lève `DiscordApiError('auth')`.
-   * - **429** → politique commune de `request()` (attente courte ou arrêt).
-   *
-   * On ne supporte PAS `bulk-delete` (POST /messages/bulk-delete) :
-   * l'API exige des messages de moins de 14 jours, 2 à 100 par lot — trop
-   * spécifique pour gagner. On supprime un par un, au rythme du `Pacer`
-   * (type `delete` : 3-6 s en mode discret).
+   * Une page de ses propres messages (25 au plus, du plus récent au plus
+   * ancien). Un seul paramètre par nom : le pont range les paramètres dans un
+   * objet, une clé répétée (`has=…&has=…`) y perdrait une valeur. Les filtres
+   * en trop sont appliqués par l'appelant, qui revérifie tout de toute façon.
    */
-  async deleteMessage(
-    channelId: Snowflake,
-    messageId: Snowflake,
+  async searchOwnMessages(q: OwnMessageSearch, signal?: AbortSignal): Promise<OwnMessagePage> {
+    const params = [`author_id=${q.authorId}`];
+    if (q.guildId !== null && q.channelId) params.push(`channel_id=${q.channelId}`);
+    if (q.maxId) params.push(`max_id=${q.maxId}`);
+    if (q.minId) params.push(`min_id=${q.minId}`);
+    if (q.content) params.push(`content=${encodeURIComponent(q.content)}`);
+    if (q.has) params.push(`has=${q.has}`);
+    // `include_nsfw` : sans lui, les salons à accès restreint manqueraient sans rien dire.
+    params.push('include_nsfw=true', 'sort_by=timestamp', 'sort_order=desc', `offset=${q.offset ?? 0}`);
+    const base = q.guildId === null ? `/channels/${q.channelId}` : `/guilds/${q.guildId}`;
+    const res = await this.get<MessageSearchResponse>(`${base}/messages/search?${params.join('&')}`, 'search', signal);
+    if (res.code === INDEX_NOT_READY || (!Array.isArray(res.messages) && typeof res.retry_after === 'number')) {
+      return { ready: false, retryAfterSec: res.retry_after ?? 0 };
+    }
+    if (!Array.isArray(res.messages) || typeof res.total_results !== 'number') {
+      throw new DiscordApiError('unknown', 200, 'Réponse de recherche illisible');
+    }
+    return {
+      ready: true,
+      messages: res.messages.flat(),
+      hits: res.messages.length,
+      threads: res.threads ?? [],
+      total: res.total_results,
+      partial: res.doing_deep_historical_index === true,
+    };
+  }
+
+  /** Repousse TOUTE requête d'au moins `sec` secondes (index de recherche pas prêt). */
+  holdFor(sec: number): void {
+    this.pacer.blockFor(sec * 1000 + this.pacer.pick(RETRY_JITTER));
+  }
+
+  /**
+   * Écriture sur un de ses messages. Un 404 remonte (`not_found`) : le ménage
+   * compte à part ce qui avait déjà disparu. `beforeSend` faux au moment
+   * d'émettre : rien ne part, `SendCancelled` est levée.
+   */
+  private async write(
+    path: string, method: 'DELETE' | 'PATCH', signal?: AbortSignal, beforeSend?: () => boolean, content?: string,
   ): Promise<void> {
-    const path = `/channels/${channelId}/messages/${messageId}`;
-    const result = await this.request<null>(path, {
-      method: 'DELETE',
-      kind: 'delete',
-      // 404 = idempotence : un message déjà supprimé est un succès (y compris
-      // quand un relais a expiré alors que le DELETE était déjà parti).
-      tolerate404: true,
-    });
-    // `result === null` est le seul cas attendu (204 ou 404 toléré).
-    // On le signale uniquement quand c'est un 404 — pas moyen de le savoir
-    // ici sans changer la signature de `request()`. On log au niveau
-    // appelant si besoin (la PurgeQueue saura distinguer).
-    void result;
+    if (this.boundUser === null) throw new DiscordApiError('auth', 0, 'Écriture sans compte lié');
+    await this.request(path, { method, kind: 'delete', signal, beforeSend, ...(content !== undefined && { content }) });
+  }
+
+  deleteOwnMessage(
+    channelId: Snowflake, messageId: Snowflake, signal?: AbortSignal, beforeSend?: () => boolean,
+  ): Promise<void> {
+    return this.write(`/channels/${channelId}/messages/${messageId}`, 'DELETE', signal, beforeSend);
+  }
+
+  editOwnMessage(
+    channelId: Snowflake, messageId: Snowflake, content: string, signal?: AbortSignal, beforeSend?: () => boolean,
+  ): Promise<void> {
+    return this.write(`/channels/${channelId}/messages/${messageId}`, 'PATCH', signal, beforeSend, content);
+  }
+
+  async removeOwnReaction(
+    channelId: Snowflake, messageId: Snowflake, emoji: RawEmoji, signal?: AbortSignal, beforeSend?: () => boolean,
+  ): Promise<void> {
+    const segment = emojiSegment(emoji);
+    if (segment === null) throw new DiscordApiError('not_found', 0, 'Emoji sans nom, réaction inaccessible');
+    await this.write(`/channels/${channelId}/messages/${messageId}/reactions/${segment}/@me`, 'DELETE', signal, beforeSend);
   }
 
   /**

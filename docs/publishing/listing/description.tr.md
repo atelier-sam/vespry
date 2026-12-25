@@ -32,6 +32,14 @@ Hesap oluşturman ya da jeton kopyalaman gerekmez. İlk seferde kısa bir tur sa
 - Önizlemede mesajları tek tek işaretle
 - .zip dosyasına AES-256 parolası koy
 
+**Kendi mesajlarını toplu sil**
+
+- Bir sunucuda, seçtiğin kanallarda veya özel mesajlarında mesajlarını sil ya da yeniden yaz, tepkilerini kaldır
+- Tarih, kelime, ek veya bağlantıya göre süz; sabitlenenler varsayılan olarak korunur
+- Önizlemeyi (en fazla 20 mesaj) ve toplamı görüp onay kelimesini yazmadan hiçbir şey değişmez
+- İstersen önce bir .zip kopyası: bir mesaj veya ek eksikse hiçbir şey silinmez. Emojiler, çıkartmalar ve küçük resimler eksik olabilir
+- Bilerek yavaş. Discord'un en yakından izlediği şey toplu silmedir
+
 **Vespry bu izinleri neden istiyor**
 
 {{permissions}}

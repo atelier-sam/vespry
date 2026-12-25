@@ -18,7 +18,7 @@ describe('isAllowedRequest — liste blanche des routes', () => {
   it('accepte les routes de lecture et la suppression d’un message', () => {
     expect(isAllowedRequest({ method: 'GET', path: '/users/@me' })).toBe(true);
     expect(isAllowedRequest({ method: 'GET', path: '/channels/1/messages?limit=100&before=9' })).toBe(true);
-    expect(isAllowedRequest({ method: 'DELETE', path: '/channels/1/messages/2' })).toBe(true);
+    expect(isAllowedRequest({ method: 'DELETE', path: '/channels/1/messages/2', asUser: '42' })).toBe(true);
   });
 
   it('accepte les emoji tels que getReactions les encode (unicode et custom)', () => {
@@ -51,7 +51,53 @@ describe('isAllowedRequest — liste blanche des routes', () => {
     expect(isAllowedRequest({ method: 'GET', path: '/users/@me/billing/payment-sources' })).toBe(false);
     expect(isAllowedRequest({ method: 'GET', path: 'https://evil.example/' })).toBe(false);
     expect(isAllowedRequest({ method: 'GET', path: '//evil.example/channels/1' })).toBe(false);
-    expect(isAllowedRequest({ method: 'DELETE', path: '/channels/1/messages' })).toBe(false);
+    expect(isAllowedRequest({ method: 'DELETE', path: '/channels/1/messages', asUser: '42' })).toBe(false);
+  });
+});
+
+describe('isAllowedRequest — écritures (ménage)', () => {
+  const edit = { method: 'PATCH', path: '/channels/1/messages/2', asUser: '42' };
+
+  it('PATCH : exactement { content }, 1 à 2000 caractères', () => {
+    expect(isAllowedRequest({ ...edit, body: { content: 'x' } })).toBe(true);
+    expect(isAllowedRequest({ ...edit, body: { content: 'x'.repeat(2000) } })).toBe(true);
+    for (const body of [
+      undefined, null, 'x', [], ['x'], {}, { content: '' }, { content: '  \n' }, { content: 5 },
+      { content: 'x'.repeat(2001) }, { content: 'x', flags: 4 }, { content: 'x', attachments: [] }, { flags: 4 },
+    ]) {
+      expect(isAllowedRequest({ ...edit, body }), JSON.stringify(body)).toBe(false);
+    }
+  });
+
+  it('PATCH : un message, aucune autre route', () => {
+    const body = { content: 'x' };
+    for (const path of ['/channels/1', '/users/@me', '/guilds/1', '/channels/1/messages', '/channels/1/messages/2/reactions/a/@me']) {
+      expect(isAllowedRequest({ ...edit, path, body }), path).toBe(false);
+    }
+  });
+
+  it('aucun paramètre sur une écriture', () => {
+    expect(isAllowedRequest({ ...edit, path: `${edit.path}?a=1`, body: { content: 'x' } })).toBe(false);
+    expect(isAllowedRequest({ method: 'DELETE', path: '/channels/1/messages/2?a=1', asUser: '42' })).toBe(false);
+  });
+
+  it('un corps est refusé avec GET et DELETE', () => {
+    const body = { content: 'x' };
+    expect(isAllowedRequest({ method: 'GET', path: '/users/@me', body })).toBe(false);
+    expect(isAllowedRequest({ method: 'DELETE', path: '/channels/1/messages/2', asUser: '42', body })).toBe(false);
+  });
+
+  it('aucune écriture sans compte attendu', () => {
+    expect(isAllowedRequest({ method: 'DELETE', path: '/channels/1/messages/2' })).toBe(false);
+    expect(isAllowedRequest({ method: 'PATCH', path: '/channels/1/messages/2', body: { content: 'x' } })).toBe(false);
+    expect(isAllowedRequest({ method: 'DELETE', path: `${R}a/@me` })).toBe(false);
+  });
+
+  it('réaction : la sienne (@me), jamais celle d\'un autre ni toutes', () => {
+    const del = (path: string): boolean => isAllowedRequest({ method: 'DELETE', path, asUser: '42' });
+    for (const key of ['👍', 'party_blob:123456789012345678', '❤️']) expect(del(`${R}${encodeURIComponent(key)}/@me`), key).toBe(true);
+    for (const tail of ['a/42', 'a', '', 'a/@me/x', '%2e%2e/@me', '../@me', 'a%2fb/@me']) expect(del(`${R}${tail}`), tail).toBe(false);
+    expect(isAllowedRequest({ method: 'GET', path: `${R}a/@me` })).toBe(false);
   });
 });
 

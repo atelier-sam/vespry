@@ -1,6 +1,6 @@
 # Privacy policy — Vespry
 
-**Last updated: 15 December 2026** (version 1.2.0).
+**Last updated: 25 December 2026** (version 1.5.0).
 Version française : [PRIVACY.md](PRIVACY.md) (the French version prevails in
 case of discrepancy).
 
@@ -31,6 +31,7 @@ Vespry.
 |---|---|---|---|---|
 | Discord session token | Read from the Discord page you opened | `chrome.storage.local` (your browser profile, readable by Vespry only) | Detect that you signed back in. The requests themselves are sent by the Discord client in your tab, with its own session (see Network, 1). | Until "Reset Vespry" or uninstall |
 | Exported messages | Discord API, through your tab | IndexedDB (your browser), then the downloaded `.zip` | Resume an interrupted export, then build the archive | Until you delete the export from the history, "Reset Vespry" or uninstall |
+| Cleanup list (ids of the messages found, text excerpts for the preview, filters, new text of a rewrite) | Discord API, through your tab, and what you type | IndexedDB (your browser) | Show you the list before acting, and resume after an interruption | Until you discard the cleanup, "Reset Vespry" or uninstall |
 | Media (images, videos, audio, files) | Discord CDN (signed links) | IndexedDB, then the `.zip` | Include media in the archive | Same |
 | Archive password (optional) | Typed by you | IndexedDB, **during the export only** | Resume the export after an interruption and encrypt the archive at the end | **Erased as soon as the encrypted archive is built.** An encrypted archive is then never rebuilt unencrypted: run the export again |
 | Preferences (theme, Advanced mode, pace, file name template, schedule, telemetry choice) | Your settings | `chrome.storage.local` | Keep them between sessions | Until "Reset Vespry" or uninstall |
@@ -54,6 +55,10 @@ browse. The extension never calls the Discord API directly (a code test
 forbids it). Media are then downloaded from the Discord CDN
 (`cdn.discordapp.com`, `media.discordapp.net`) through their signed links,
 without any token.
+
+Vespry only reads, except in two cases you start yourself and confirm by
+typing a word: cleanup, and deleting a selection. It then deletes or rewrites
+your own messages, or removes your reactions.
 
 Vespry never sends your token to any server.
 

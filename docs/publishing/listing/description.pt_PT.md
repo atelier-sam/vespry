@@ -32,6 +32,14 @@ Não tens de criar nenhuma conta nem copiar nenhum token. Uma visita guiada curt
 - Marca mensagens uma a uma na pré-visualização
 - Põe uma palavra-passe AES-256 no .zip
 
+**Apaga as tuas mensagens em massa**
+
+- Apaga ou reescreve mensagens e remove as tuas reações num servidor, em canais escolhidos ou nas mensagens diretas
+- Filtra por data, palavra, anexo ou ligação; as afixadas são mantidas por predefinição
+- Nada muda antes de veres uma pré-visualização (no máximo 20 mensagens) e o total, e escreveres a palavra de confirmação
+- Se quiseres, primeiro uma cópia .zip: se faltar uma mensagem ou um anexo, nada é apagado. Emojis, autocolantes e miniaturas podem faltar
+- Lento de propósito. Apagar em massa é o que o Discord mais vigia
+
 **Porque é que o Vespry pede estas permissões**
 
 {{permissions}}

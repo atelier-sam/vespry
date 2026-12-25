@@ -20,11 +20,12 @@
  *
  * Chaque requête est revérifiée contre la liste blanche (`transport.ts`)
  * avant émission : ce module n'émet rien d'autre que de la lecture
- * d'historique et la suppression de ses propres messages.
+ * d'historique, et la suppression ou la réécriture de ses propres messages.
  */
 import {
   isAllowedRequest,
   userIdFromToken,
+  type EditBody,
   type RestRelayReply,
   type TransportRequest,
   type TransportResponse,
@@ -65,10 +66,12 @@ const dbg = window as unknown as RestDebug;
 interface ClientRest {
   get(opts: ClientRestOptions): Promise<unknown>;
   del(opts: ClientRestOptions): Promise<unknown>;
+  patch(opts: ClientRestOptions): Promise<unknown>;
 }
 interface ClientRestOptions {
   url: string;
   query?: Record<string, string>;
+  body?: EditBody;
   oldFormErrors?: boolean;
 }
 
@@ -216,6 +219,13 @@ function splitPath(path: string): { url: string; query: Record<string, string> }
   return { url, query };
 }
 
+/** Corps RECONSTRUIT à partir du seul champ validé : rien d'autre ne peut partir. */
+function editBody(req: TransportRequest): EditBody | null {
+  return req.method === 'PATCH' && req.body ? { content: req.body.content } : null;
+}
+
+const CLIENT_VERB = { GET: 'get', DELETE: 'del', PATCH: 'patch' } as const;
+
 function retryAfterFrom(body: unknown): number | undefined {
   if (body && typeof body === 'object' && 'retry_after' in body) {
     const n = (body as { retry_after: unknown }).retry_after;
@@ -257,9 +267,10 @@ async function sendViaClient(
   rest: ClientRest,
   req: TransportRequest,
 ): Promise<TransportResponse | 'indeterminate'> {
-  const opts: ClientRestOptions = { ...splitPath(req.path), oldFormErrors: true };
+  const body = editBody(req);
+  const opts: ClientRestOptions = { ...splitPath(req.path), ...(body && { body }), oldFormErrors: true };
   try {
-    const res = await (req.method === 'GET' ? rest.get(opts) : rest.del(opts));
+    const res = await rest[CLIENT_VERB[req.method]](opts);
     // Le module résout TOUJOURS un objet `{ ok, status, body, … }` (lu dans
     // son code le 06/11/2026), DELETE compris. Autre chose = ce n'était pas
     // lui : surtout pas un « 204 vide », qui ferait passer une lecture ratée
@@ -351,11 +362,14 @@ async function sendViaFetch(
   // Contrôle sur l'en-tête qui part réellement, sans attente avant l'envoi.
   const refused = accountRefusal(req, headers.authorization);
   if (refused) return refused;
+  const edit = editBody(req);
+  if (edit) headers['content-type'] = 'application/json';
   let res: Response;
   try {
     res = await nativeFetch.call(window, `/api/v9${req.path}`, {
       method: req.method,
       headers,
+      ...(edit && { body: JSON.stringify(edit) }),
       credentials: 'include',
     });
   } catch (e) {

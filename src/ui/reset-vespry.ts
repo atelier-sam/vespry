@@ -3,6 +3,7 @@
  *
  * Purge tout ce que Vespry stocke localement :
  *   - IndexedDB `vespry` (checkpoints, runs, channels, messages, assets)
+ *   - IndexedDB `vespry-cleanup` (ménages ; celui en cours s'arrête aussitôt)
  *   - `chrome.storage.local` (préférences, planning, tuto, jeton capté,
  *     historique d'exports, etc.)
  *
@@ -15,7 +16,9 @@
  * Renvoie un détail textuel des actions effectuées, utile pour un toast.
  */
 
-const DB_NAME = 'vespry';
+import { CLEANUP_DB_NAME } from '../engine/cleanup-types';
+
+const DB_NAMES = ['vespry', CLEANUP_DB_NAME];
 const BLOCKED_TIMEOUT_MS = 6000;
 
 export interface ResetResult {
@@ -43,8 +46,8 @@ export async function resetAllVespryData(): Promise<ResetResult> {
   // honnête « historique en cours d'effacement, recharge l'onglet
   // Discord pour finaliser ». Cf. audit Codex 2026-05-22 #2.
   try {
-    await new Promise<void>((resolve, reject) => {
-      const req = indexedDB.deleteDatabase(DB_NAME);
+    await Promise.all(DB_NAMES.map((name) => new Promise<void>((resolve, reject) => {
+      const req = indexedDB.deleteDatabase(name);
       const timer = setTimeout(() => {
         blocked = true;
         resolve();
@@ -56,7 +59,7 @@ export async function resetAllVespryData(): Promise<ResetResult> {
         // si l'autre connexion se ferme. Le timeout ci-dessus tranche.
         blocked = true;
       };
-    });
+    })));
     messages.push(blocked
       ? 'historique : effacement en cours (recharge Discord pour finaliser)'
       : 'historique d\'exports purgé');

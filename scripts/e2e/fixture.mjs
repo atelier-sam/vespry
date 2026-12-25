@@ -29,6 +29,46 @@ export async function eventually(fn, label, timeout = 15_000) {
 }
 
 /**
+ * Salon à nettoyer : 24 messages du compte, rendus par la recherche, et cinq plus récents dans
+ * l'historique dont un d'une autre personne (n° 29) et un épinglé (n° 28). `deleted` reçoit les numéros
+ * effacés, dans l'ordre. `handle` rend `undefined` pour les routes que le faux Discord commun sert déjà.
+ */
+export function cleanupWorld() {
+  const base = 310000000000000100n;
+  const make = (n, author, extra = {}) => ({
+    id: String(base + BigInt(n)), channel_id: channel.id, guild_id: guild.id, type: 0,
+    timestamp: new Date(Date.UTC(2026, 9, n, 18, 30)).toISOString(), author: { ...author, avatar: null },
+    content: `Message ${n}`, attachments: [], embeds: [], mentions: [], mention_roles: [], pinned: false, ...extra,
+  });
+  const mine = Array.from({ length: 24 }, (_, i) => make(24 - i, user, { hit: true }));
+  const other = { id: '1100000000000000099', username: 'Camille' };
+  const recent = [make(30, user), make(29, other), make(28, user, { pinned: true }), make(27, user), make(26, user)];
+  const deleted = [];
+  const left = (list) => list.filter((m) => !deleted.includes(Number(BigInt(m.id) - base)));
+  return {
+    deleted,
+    firstDeleteAt: null,
+    handle(url, method) {
+      const path = url.pathname.replace(/^\/api\/v\d+/, '');
+      if (path.endsWith('/messages/search')) {
+        const hits = left(mine);
+        const offset = Number(url.searchParams.get('offset') ?? 0);
+        return { json: { total_results: hits.length, messages: hits.slice(offset, offset + 25).map((m) => [m]) } };
+      }
+      const route = /^\/channels\/\d+\/messages(?:\/(\d+))?$/.exec(path);
+      if (!route) return undefined;
+      if (method === 'DELETE') {
+        this.firstDeleteAt ??= Date.now();
+        deleted.push(Number(BigInt(route[1]) - base));
+        return { status: 204 };
+      }
+      const before = url.searchParams.get('before');
+      return { json: left([...recent, ...mine]).filter((m) => !before || BigInt(m.id) < BigInt(before)).slice(0, 100) };
+    },
+  };
+}
+
+/**
  * Serveur Discord qui change pendant le test (sauvegarde automatique) : `fresh` reçoit des messages postés maintenant,
  * `channels` remplace la liste des salons, `gone` fait disparaître le serveur.
  */

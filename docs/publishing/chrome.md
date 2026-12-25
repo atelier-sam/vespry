@@ -59,9 +59,9 @@ Le CWS exige une déclaration explicite (« Privacy practices »). Cocher :
 - **Authentication information** — le jeton de session Discord est lu dans
   la page et gardé localement, pour détecter une reconnexion ; les requêtes
   partent du client Discord de l'onglet. Jamais transmis à un serveur.
-- **Personal communications** — les messages exportés sont des
-  communications personnelles. Restent en local sur l'ordinateur de
-  l'utilisateur.
+- **Personal communications** — les messages exportés, et la liste d'un
+  ménage, sont des communications personnelles. Restent en local sur
+  l'ordinateur de l'utilisateur.
 
 Ne **pas** cocher :
 
@@ -103,12 +103,13 @@ Ajouter selon disponibilité : `purge-modal.png`, `schedule.png`,
 Texte à coller dans le champ « Single purpose / Permissions / Notes » :
 
 ```
-Vespry est un outil d'export d'historique Discord à usage personnel.
+Vespry is a personal tool to export and clean up one's own Discord history.
 
-PURPOSE: Allow Discord users to export their own message history
-(servers, DMs) to local files (JSON, HTML, CSV, TXT) — same as
-Discord's official "Request Data" feature, but immediate, structured,
-and locally controlled.
+PURPOSE: Let Discord users manage their own message history: export it
+(servers, DMs) to local files (JSON, HTML, CSV, TXT), and delete or
+rewrite THEIR OWN messages or remove their reactions. Messages written by
+other people are never edited or deleted. Nothing is changed before the
+user sees the list and types a confirmation word.
 
 DATA HANDLING: 100% local. Requests to Discord are made from the
 user's own open discord.com tab, through the Discord web client, at a

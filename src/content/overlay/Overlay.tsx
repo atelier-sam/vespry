@@ -56,6 +56,7 @@ import { snapshotsOf } from '../../engine/message-parts';
 import type { EnqueueExtras, QueueItemView } from '../../messaging';
 import type { RemoteController } from '../../ui/remote-controller';
 import { BackupView, HourSelect, Segmented, defaultHourUtc, useSchedule } from './BackupView';
+import { CleanupPanes } from './CleanupPanes';
 import { saveSchedule, type ScheduleFrequency, type ScheduledExport } from '../../engine/scheduler';
 import { SettingsGroup } from './SettingsGroup';
 import { useWindowSize } from './window-size';
@@ -252,10 +253,10 @@ async function downloadWithTemplate(
       guildName: item.guildName,
       now: new Date(),
     });
-    controller.downloadZip(item.runId, filename);
+    void controller.downloadZip(item.runId, filename);
   } catch {
     // Storage indisponible — on délègue au comportement par défaut.
-    controller.downloadZip(item.runId);
+    void controller.downloadZip(item.runId);
   }
 }
 
@@ -278,7 +279,7 @@ export function Overlay({
   /** Sélection manuelle de messages, par salon (salonId → ids de messages). */
   const [manualSel, setManualSel] = useState<Map<string, Set<string>>>(new Map());
   /**
-   * Modale de purge ouverte (Phase 2). Pointe sur le salon dont la sélection
+   * Fenêtre de suppression des messages cochés. Pointe sur le salon dont la sélection
    * manuelle est en cours de validation. `null` = modale fermée.
    */
   const [purgeTarget, setPurgeTarget] = useState<RawChannel | null>(null);
@@ -342,7 +343,7 @@ export function Overlay({
    * juste après comme `manualSel` / `selected`.
    */
   const [zipPassword, setZipPassword] = useState('');
-  const [view, setView] = useState<'export' | 'backup' | 'credits'>('export');
+  const [view, setView] = useState<'export' | 'cleanup' | 'backup' | 'credits'>('export');
   const [theme, setTheme] = useState<ThemePref>('dark');
   const [credits, setCredits] = useState<Credits | null>(null);
   const [donorFeed, setDonorFeed] = useState<DonorFeed | null>(null);
@@ -817,7 +818,7 @@ export function Overlay({
       <div class="v-top">
         <span class="v-logo"><OwlMark class="v-mark" />Vespry</span>
         <nav class="v-tabs">
-          {(['export', 'backup'] as const).map((v) => (
+          {(['export', 'cleanup', 'backup'] as const).map((v) => (
             <button
               key={v}
               type="button"
@@ -957,6 +958,17 @@ export function Overlay({
           </div>
         </div>
 
+        {view === 'cleanup' ? (
+          <CleanupPanes
+            controller={controller}
+            guild={activeGuild}
+            isDm={activeGuild?.id === DM_ZONE}
+            channels={groups.flatMap((g) => g.channels)}
+            selected={selected}
+            totalChannels={totalChannels}
+          />
+        ) : (
+        <>
         {/* aperçu des messages — façon Discord */}
         <div class="v-chat">
           <div class="v-chat-hd">
@@ -1310,6 +1322,8 @@ export function Overlay({
             </button>
           </div>
         </div>
+        </>
+        )}
       </div>
 
       <ExportQueue controller={controller} />
@@ -1376,10 +1390,11 @@ export function Overlay({
           guild={activeGuild}
           channel={purgeTarget}
           messageIds={[...(manualSel.get(purgeTarget.id) ?? new Set<string>())]}
+          isDm={activeGuild.id === DM_ZONE}
           onClose={() => setPurgeTarget(null)}
           onConfirmed={() => {
             // Vide la sélection manuelle pour le salon ciblé — éviter de
-            // re-cibler des messages que la purge va supprimer.
+            // re-cibler des messages qui vont être supprimés.
             const next = new Map(manualSel);
             next.delete(purgeTarget.id);
             setManualSel(next);

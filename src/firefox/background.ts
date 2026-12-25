@@ -44,6 +44,7 @@ import { loadCredits } from '../credits';
 import { createCheckout, fetchDonorFeed } from '../donors';
 import { GET_PACE_KIND, PACE_STORAGE_KEY, readPace } from '../engine/pace-setting';
 import { RelayTransport } from '../engine/relay-transport';
+import { download } from '../background/download';
 import { chromeTabApi, relayRestToTab } from '../background/tab-relay';
 import { DISCORD_TAB_READY } from '../content/rest-bridge-protocol';
 import { maybeSendSchemaReport } from '../engine/schema-report';
@@ -89,9 +90,7 @@ const controller = new VespryController({
   requestPace: () => readPace(chrome.storage.local),
   // Le contrôleur vit ici : il télécharge lui-même (un message envoyé à
   // soi-même n'est jamais remis).
-  download: async (url, filename) => {
-    await chrome.downloads.download({ url, filename });
-  },
+  download: (url, filename, untilSaved) => download(chrome.downloads, url, filename, untilSaved),
   reportSchema: async (fields) => {
     await maybeSendSchemaReport((await loadCredits()).donorApiUrl, fields);
   },
@@ -190,15 +189,14 @@ async function exec(command: VespryCommand): Promise<CommandResponse> {
       // Phase 4 — propagation du mot de passe AES (cf. offscreen.ts).
       if (command.zipPassword) extras.zipPassword = command.zipPassword;
       if (command.backup) extras.backup = command.backup;
-      await controller.enqueue(command.guild, command.channels, command.media, extras);
-      return { ok: true, state: controller.toState() };
+      const runId = await controller.enqueue(command.guild, command.channels, command.media, extras);
+      return { ok: true, runId, state: controller.toState() };
     }
     case 'resume':
       controller.resume(command.runId);
       return { ok: true };
     case 'download':
-      await controller.downloadZip(command.runId, command.filename);
-      return { ok: true };
+      return { ok: await controller.downloadZip(command.runId, command.filename) };
     case 'preview':
       return {
         ok: true,
@@ -211,17 +209,12 @@ async function exec(command: VespryCommand): Promise<CommandResponse> {
       const credits = await loadCredits();
       return { ok: true, donors: await fetchDonorFeed(credits.donorApiUrl) };
     }
-    case 'purge': {
-      // Phase 2 — suppression de messages. Le moteur de purge tourne dans
-      // CE contexte (event page), juste à côté du moteur d'export.
-      const purgeRunId = await controller.purgeMessages(
-        command.guild,
-        command.channelId,
-        command.channelName,
-        command.messageIds,
-      );
-      return { ok: true, purgeRunId, state: controller.toState() };
-    }
+    case 'cleanup-plan':
+    case 'cleanup-start':
+    case 'cleanup-pause':
+    case 'cleanup-resume':
+    case 'cleanup-delete':
+      return { ...await controller.cleanup.exec(command), state: controller.toState() };
     case 'discord-tab-ready':
       await controller.onDiscordTabReady();
       return { ok: true };
@@ -368,8 +361,10 @@ chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) =
     return true;
   }
   if (isDoDownload(message)) {
-    void chrome.downloads.download({ url: message.url, filename: message.filename });
-    return false;
+    download(chrome.downloads, message.url, message.filename, message.untilSaved)
+      .then(() => sendResponse({ ok: true }))
+      .catch((e: unknown) => sendResponse({ ok: false, error: String(e) }));
+    return true;
   }
   if (isGetToken(message)) {
     // Le contrôleur tourne dans CE contexte — il pourrait lire le jeton

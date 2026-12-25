@@ -27,7 +27,9 @@ import { recordEvent } from '../../diagnostics';
 import { t } from '../../ui/i18n';
 import { normalizeZipFilename } from '../../ui/zip-filename';
 import { ESTIMATE_FROM_CHANNELS } from './launch-guards';
-import { formatClock, formatMegabytes } from '../../ui/locale-format';
+import { formatMegabytes } from '../../ui/locale-format';
+import { CleanupDesk } from './cleanup-desk';
+import { journal, pushLog, stopText } from './journal';
 import {
   type ExportRun,
   ALL_MEDIA,
@@ -46,12 +48,10 @@ import {
   type RawGuild,
   type RawMessage,
   type RawUser,
-  type Snowflake,
   type StopKind,
 } from '../../engine/types';
-import type { EnqueueExtras, ExportWait, PurgeItemView, VespryState } from '../../messaging';
+import type { DoDownloadMessage, EnqueueExtras, ExportWait, VespryState } from '../../messaging';
 
-const MAX_LOG = 250;
 const ZERO_KINDS: Record<AssetKind, number> = {
   image: 0, video: 0, audio: 0, file: 0, emoji: 0, avatar: 0,
 };
@@ -94,42 +94,12 @@ export interface QueueItem {
    * reconstruite au démarrage : le repli du masqueur prend alors le relais.
    */
   channelNames?: string[];
+  /** Cf. `QueueItemView.attachmentsFailed`. */
+  attachmentsFailed?: number;
   zip: Blob | null;
   /** Paquet chiffré impossible à refaire (cf. `QueueItemView.zipUnavailable`). */
   zipUnavailable?: boolean;
   /** Raison d'un arrêt net, lue dans le checkpoint (cf. `ExportRun.stopReason`). */
-  stopReason?: StopKind;
-}
-
-/**
- * Statut d'une opération de purge (Phase 2). `failed` est réservé aux
- * erreurs fatales bloquantes (auth perdue) — les 403 / 404 ne stoppent pas
- * la file, ils incrémentent simplement les compteurs.
- */
-export type PurgeStatus = 'in_progress' | 'completed' | 'partial' | 'failed';
-
-/**
- * Une tâche de purge dans la file. Parallèle à `QueueItem` — la suppression
- * n'a rien à voir avec un export, on les juxtapose dans deux files distinctes.
- */
-export interface PurgeItem {
-  /** Id local (`purge_<ts>_<rand>`), indépendant de Discord. */
-  runId: string;
-  guildName: string;
-  channelId: Snowflake;
-  channelName: string;
-  status: PurgeStatus;
-  /** Nombre total de messages à traiter (taille de la sélection). */
-  total: number;
-  /** Messages traités avec succès (204) ou déjà absents (404 = idempotent). */
-  done: number;
-  /** Messages refusés (403) ou en erreur récupérable — traités quand même. */
-  failed: number;
-  /** Lignes de la mini-console (plafonné à MAX_LOG). */
-  log: string[];
-  /** Ids restants à supprimer — consommé par le drain, non broadcastée. */
-  pending: Snowflake[];
-  /** Raison d'un arrêt net ; `no-tab`/`no-client` → reprise à l'ouverture d'un onglet. */
   stopReason?: StopKind;
 }
 
@@ -148,8 +118,11 @@ export interface ControllerDeps {
    * worker (l'offscreen n'a pas `chrome.downloads`). L'event page Firefox,
    * qui héberge le contrôleur, appelle `chrome.downloads` elle-même : un
    * message qu'elle s'enverrait ne lui serait jamais remis.
+   *
+   * `untilSaved` : ne rend la main qu'une fois le fichier entier sur le disque.
+   * Tout échec doit lever : un ménage peut attendre cette copie pour effacer.
    */
-  download?: (url: string, filename: string) => Promise<void>;
+  download?: (url: string, filename: string, untilSaved: boolean) => Promise<void>;
   /**
    * Transmet les champs Discord inconnus au rapport de schéma (opt-in).
    * Défaut : au service worker, qui lit l'opt-in dans `chrome.storage` (absent
@@ -165,8 +138,11 @@ async function reportSchemaViaWorker(fields: string[]): Promise<void> {
 }
 
 /** Téléchargement par le service worker (hôte Chrome : document offscreen). */
-async function downloadViaWorker(url: string, filename: string): Promise<void> {
-  await chrome.runtime.sendMessage({ kind: 'do-download', url, filename });
+export async function downloadViaWorker(url: string, filename: string, untilSaved: boolean): Promise<void> {
+  const msg: DoDownloadMessage = { kind: 'do-download', url, filename, untilSaved };
+  const r = await chrome.runtime.sendMessage(msg) as { ok?: unknown; error?: unknown } | undefined;
+  // Le service worker répond `{ ok: false }` au lieu de rejeter ; pas de réponse = pas de preuve.
+  if (r?.ok !== true) throw new Error(typeof r?.error === 'string' ? r.error : 'téléchargement sans réponse');
 }
 
 /**
@@ -183,32 +159,6 @@ const KIND_LABEL_KEY: Record<AssetKind, string> = {
   emoji: 'log.kind_emoji',
   avatar: 'log.kind_avatar',
 };
-
-/** Heure du journal, dans le format de la langue de l'interface (24 h). */
-function clock(): string {
-  return formatClock(new Date());
-}
-
-type LogParams = Record<string, string | number>;
-
-/**
- * UNIQUE porte d'entrée du journal d'export visible : horodate et traduit.
- * Toute ligne passe par une clé `log.*` (ou une clé existante réutilisée) ;
- * `log-i18n.test.ts` refuse qu'un texte en dur ou un `clock()` hors d'ici
- * réapparaisse (le journal était écrit en français pour les 15 langues).
- *
- * Le journal est aussi recopié dans le rapport de bug (`diagnostics.ts`), qui
- * masque les noms de salon : `#{channel}` doit rester suivi de « … », « · »,
- * « — » ou de la fin de ligne dans chaque langue (testé).
- */
-function journal(key: string, params?: LogParams): string {
-  return `${clock()}  ${t(key, params)}`;
-}
-
-/** Raison d'un arrêt net, dans la langue de l'interface (clés `stop.*`). */
-function stopText(kind: StopKind): string {
-  return t(`stop.${kind}`);
-}
 
 const sleep = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
@@ -386,12 +336,6 @@ function formatLog(e: RunnerLogEvent): string {
 /** Plafond des noms de salon retenus pour masquer un rapport de bug. */
 const MAX_CHANNEL_NAMES = 2000;
 
-/** Ajoute une ligne à un log plafonné (mute la dernière ligne si dépassement). */
-function pushLog(log: string[], line: string): void {
-  log.push(line);
-  if (log.length > MAX_LOG) log.splice(0, log.length - MAX_LOG);
-}
-
 /** Plannings d'avant la reprise des réglages : ce qu'ils faisaient. */
 const DEFAULT_BACKUP: BackupOptions = {
   media: ALL_MEDIA, formats: [...DEFAULT_FORMATS], includeThreads: false, partitionSize: 0, zones: [], zoneMode: 'any',
@@ -411,14 +355,14 @@ function problemOf(kind: DiscordErrorKind | null): FireOutcome {
 export class VespryController {
   readonly store = new CheckpointStore();
   /**
-   * Régulateur UNIQUE : export, pré-vol, aperçu et purge passent tous par
+   * Régulateur UNIQUE : export, pré-vol, aperçu et ménage passent tous par
    * lui, donc une seule requête Discord en vol à la fois (PLAN F2).
    */
   readonly pacer: Pacer;
   private readonly transport: DiscordTransport;
   private readonly readToken: () => Promise<string | null>;
   private readonly readPace: () => Promise<PaceMode | null>;
-  private readonly startDownload: (url: string, filename: string) => Promise<void>;
+  private readonly startDownload: (url: string, filename: string, untilSaved: boolean) => Promise<void>;
   private readonly sendSchemaReport: (fields: string[]) => Promise<void>;
   /** Non nul seulement quand la session a été vérifiée (users/@me a répondu). */
   api: DiscordApi | null = null;
@@ -437,20 +381,14 @@ export class VespryController {
   currentUser: RawUser | null = null;
   guilds: RawGuild[] = [];
   queue: QueueItem[] = [];
-  /**
-   * File des opérations de purge (Phase 2 — suppression de messages).
-   * Indépendante de la file d'export : on peut purger un salon pendant
-   * qu'un export tourne ailleurs.
-   */
-  purgeQueue: PurgeItem[] = [];
+  /** Ménages : supprimer, réécrire, retirer ses réactions en masse (cf. `docs/MENAGE.md`). */
+  readonly cleanup: CleanupDesk;
   /** `no-token` si la session Discord n'a pas été captée. */
   error: string | null = null;
   ready = false;
 
   private draining = false;
   private activeRun: { id: string; controller: AbortController } | null = null;
-  /** Vrai tant qu'une purge est en cours (singleton de file). */
-  private purging = false;
   /** Vrai tant qu'un `watchForToken` tourne — empêche les doublons. */
   private watching = false;
   private readonly listeners = new Set<() => void>();
@@ -466,6 +404,18 @@ export class VespryController {
     this.readPace = deps.requestPace ?? requestPace;
     this.startDownload = deps.download ?? downloadViaWorker;
     this.sendSchemaReport = deps.reportSchema ?? reportSchemaViaWorker;
+    this.cleanup = new CleanupDesk({
+      pacer: this.pacer,
+      session: () => this.api,
+      exporting: () => this.activeRun !== null,
+      clearHalt: () => this.clearHalt(),
+      wake: () => { void this.drain(); },
+      notify: () => this.notify(),
+      withThreads: (api, channels, signal) => collectGuildThreads({
+        getMessages: (id, before) => api.getMessages(id, before, signal),
+        searchArchivedThreads: (id, offset) => api.searchArchivedThreads(id, offset, signal),
+      }, channels),
+    });
   }
 
   subscribe(cb: () => void): () => void {
@@ -500,6 +450,8 @@ export class VespryController {
       this.notify();
       return;
     }
+
+    await this.cleanup.init();
 
     const pace = await this.readPace();
     if (pace) this.pacer.setMode(pace);
@@ -623,7 +575,7 @@ export class VespryController {
 
   /**
    * Un onglet Discord vient d'ouvrir son canal REST : charge la session si
-   * besoin, puis reprend ce qui attendait un onglet (runs et purges arrêtés
+   * besoin, puis reprend ce qui attendait un onglet (exports et ménages arrêtés
    * sur `no-tab` / `no-client`). Les arrêts sur refus de Discord ne sont
    * jamais repris ici.
    */
@@ -644,17 +596,9 @@ export class VespryController {
         pushLog(item.log, journal('log.tab_reopened'));
       }
     }
-    for (const p of this.purgeQueue) {
-      if (p.status === 'failed' && p.pending.length > 0
-        && (p.stopReason === 'no-tab' || p.stopReason === 'no-client')) {
-        p.status = 'in_progress';
-        delete p.stopReason;
-        pushLog(p.log, journal('log.tab_reopened'));
-      }
-    }
+    await this.cleanup.onTabReady();
     this.notify();
     void this.drain();
-    void this.drainPurge();
   }
 
   /** Change le rythme (réglage « Rythme »). Effet dès la requête suivante. */
@@ -848,7 +792,7 @@ export class VespryController {
     media: MediaSelection,
     extras: EnqueueExtras,
     triggeredBy: 'user' | 'schedule' = 'user',
-  ): Promise<void> {
+  ): Promise<string> {
     const { incremental, backup, ...rest } = extras;
     const options: ExportOptions = { media, ...rest };
     // Export incrémental : le moteur pose un plancher par salon au démarrage (`coverage.ts`). Ici, seulement le
@@ -874,6 +818,7 @@ export class VespryController {
       : {});
     const initialLog: string[] = [];
     if (incrementalNote) initialLog.push(incrementalNote());
+    if (this.cleanup.busy) pushLog(initialLog, journal('log.export_waits'));
     this.queue.push({
       runId,
       guildId: guild.id,
@@ -895,194 +840,7 @@ export class VespryController {
     });
     this.notify();
     void this.drain();
-  }
-
-  /**
-   * Phase 2 — purge de messages dans un salon.
-   *
-   * Garde-fous côté UI (cf. tâche #6) : la modale de confirmation a déjà
-   * exigé une frappe explicite de l'utilisateur. Côté contrôleur on fait
-   * confiance à `messageIds` — c'est la sélection cochée dans l'aperçu.
-   *
-   * Crée une `PurgeItem` dans `purgeQueue` et lance le drain. Le moteur
-   * traite la file en série, ~5/s (cf. `PURGE_DELAY_MS`), avec back-off
-   * 429 hérité de `DiscordApi.deleteMessage`. On poursuit sur 403 / 404
-   * et on stoppe net sur 401 (session morte).
-   *
-   * Renvoie l'id local de la purge (utile à l'overlay pour cibler l'item
-   * dans la console).
-   */
-  async purgeMessages(
-    guild: RawGuild,
-    channelId: Snowflake,
-    channelName: string,
-    messageIds: Snowflake[],
-  ): Promise<string> {
-    const runId = `purge_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    const item: PurgeItem = {
-      runId,
-      guildName: guild.name,
-      channelId,
-      channelName,
-      status: 'in_progress',
-      total: messageIds.length,
-      done: 0,
-      failed: 0,
-      log: [],
-      pending: [...messageIds],
-    };
-
-    if (messageIds.length === 0) {
-      // Cas dégénéré : rien à supprimer. On marque completed et on notifie.
-      // L'UI affichera « 0/0 supprimés » — légitime si la sélection vide.
-      item.status = 'completed';
-      pushLog(item.log, journal('log.purge_empty'));
-      this.purgeQueue.push(item);
-      this.notify();
-      return runId;
-    }
-
-    if (!this.api) {
-      item.status = 'failed';
-      pushLog(item.log, journal('log.purge_no_session'));
-      this.purgeQueue.push(item);
-      this.notify();
-      return runId;
-    }
-
-    pushLog(
-      item.log,
-      journal('log.purge_start', { count: messageIds.length, channel: channelName }),
-    );
-    this.purgeQueue.push(item);
-    this.notify();
-    void this.drainPurge();
     return runId;
-  }
-
-  /**
-   * Traite la file de purge en série. Tolérant aux appels concurrents
-   * (`this.purging`) — l'overlay peut lancer plusieurs purges, on les
-   * enchaîne sans retour.
-   */
-  private async drainPurge(): Promise<void> {
-    if (this.purging) return;
-    this.purging = true;
-    try {
-      for (;;) {
-        const item = this.purgeQueue.find((p) => p.status === 'in_progress');
-        if (!item) break;
-        await this.runPurgeItem(item);
-      }
-    } finally {
-      this.purging = false;
-    }
-  }
-
-  /** Traite tous les ids restants d'une `PurgeItem`. */
-  private async runPurgeItem(item: PurgeItem): Promise<void> {
-    if (!this.api) {
-      item.status = 'failed';
-      pushLog(item.log, journal('log.purge_session_lost'));
-      this.notify();
-      return;
-    }
-
-    // Bornes pour logguer la progression sans saturer la console — un
-    // tick toutes les ~10 % d'avancement, et toujours sur le dernier.
-    const logEvery = Math.max(1, Math.floor(item.total / 10));
-
-    while (item.pending.length > 0) {
-      const messageId = item.pending.shift();
-      if (messageId === undefined) break;
-
-      try {
-        await this.api.deleteMessage(item.channelId, messageId);
-        // `DiscordApi.deleteMessage` résout sur 204 ET sur 404 (idempotent
-        // côté tâche #4). On agrège les deux dans `done` — l'utilisateur
-        // voit « X / Y supprimés » sans distinction utile.
-        item.done += 1;
-      } catch (e) {
-        if (isStopError(e)) {
-          // Arrêt net : le message n'a pas été traité, on le remet en tête.
-          item.pending.unshift(messageId);
-          item.stopReason = e.kind as StopKind;
-          item.status = 'failed';
-          pushLog(item.log, journal('log.stopped', { reason: stopText(e.kind as StopKind) }));
-          this.notify();
-          return;
-        }
-        if (e instanceof DiscordApiError) {
-          if (e.kind === 'auth') {
-            // Session morte — la suite est sans espoir. On stoppe la file
-            // proprement avec un message clair, l'utilisateur reconnecte
-            // Discord et relance la purge (les ids restants sont déjà sortis
-            // de `pending`, donc le redémarrage repart de zéro côté UI ;
-            // pour la v1 c'est acceptable, on documentera dans #6).
-            pushLog(item.log, journal('log.purge_session_expired'));
-            item.status = 'failed';
-            this.notify();
-            return;
-          }
-          if (e.kind === 'forbidden') {
-            item.failed += 1;
-            pushLog(item.log, journal('log.purge_forbidden', { id: messageId }));
-          } else {
-            item.failed += 1;
-            pushLog(
-              item.log,
-              journal('log.purge_message_failed', { id: messageId, error: e.message }),
-            );
-          }
-        } else {
-          // Erreur inattendue (réseau, parsing) — on incrémente et on
-          // continue, l'utilisateur saura en lisant le log.
-          item.failed += 1;
-          pushLog(
-            item.log,
-            journal('log.purge_message_failed', {
-              id: messageId,
-              error: e instanceof Error ? e.message : String(e),
-            }),
-          );
-        }
-      }
-
-      const processed = item.done + item.failed;
-      if (processed % logEvery === 0 || item.pending.length === 0) {
-        pushLog(
-          item.log,
-          journal('log.purge_progress', {
-            processed,
-            total: item.total,
-            done: item.done,
-            failed: item.failed,
-          }),
-        );
-      }
-      this.notify();
-
-      // Throttle inter-DELETE. On le saute sur le dernier message
-      // (200 ms perçues en moins à la fin).
-      // Le délai entre deux suppressions est appliqué par le Pacer (type
-      // `delete`, 3-6 s en rythme discret) : plus de cadence fixe ici.
-    }
-
-    // Bilan final.
-    item.status = item.failed > 0 ? 'partial' : 'completed';
-    pushLog(
-      item.log,
-      journal(item.failed > 0 ? 'log.purge_finished_errors' : 'log.purge_finished', {
-        done: item.done,
-        failed: item.failed,
-      }),
-    );
-
-    // Notification système (toast natif). Le service worker écoute déjà
-    // les broadcasts d'état et peut afficher un toast en transition de
-    // status (`in_progress` → `completed`/`partial`) — pas besoin d'un
-    // message ad-hoc pour ce premier shipping.
-    this.notify();
   }
 
   /**
@@ -1145,13 +903,16 @@ export class VespryController {
    * `filenameOverride` est calculé côté UI à partir du template utilisateur
    * (Phase 3 — templates de zip). Sans override on retombe sur le défaut
    * historique `vespry-${safe(guildName)}.zip`.
+   *
+   * Vrai seulement quand le fichier entier est sur le disque : un ménage
+   * attend cette réponse avant d'effacer quoi que ce soit.
    */
-  async downloadZip(runId: string, filenameOverride?: string): Promise<void> {
+  async downloadZip(runId: string, filenameOverride?: string): Promise<boolean> {
     const item = this.queue.find((q) => q.runId === runId);
-    if (item) await this.saveZip(item, filenameOverride);
+    return item ? this.saveZip(item, filenameOverride, true) : false;
   }
 
-  private async saveZip(item: QueueItem, filenameOverride?: string): Promise<boolean> {
+  private async saveZip(item: QueueItem, filenameOverride: string | undefined, untilSaved: boolean): Promise<boolean> {
     const zip = await this.ensureZip(item);
     if (!zip) return false;
     let started = true;
@@ -1159,13 +920,13 @@ export class VespryController {
     const filename = normalizeZipFilename(filenameOverride
       ?? `vespry-${item.guildName.replace(/[^\w-]/gu, '_')}`);
     try {
-      await this.startDownload(url, filename);
+      await this.startDownload(url, filename, untilSaved);
     } catch (e) {
       started = false;
       pushLog(item.log, journal('log.download_failed', { error: String(e) }));
       this.notify();
     }
-    // Le service worker a lancé le téléchargement, qui a résolu l'URL : on la
+    // Le téléchargement est lancé (ou fini) et a résolu l'URL : on la
     // libère plus tard (sinon chaque clic gardait une copie du zip en mémoire
     // jusqu'à la fermeture de l'offscreen).
     setTimeout(() => URL.revokeObjectURL(url), BLOB_URL_TTL_MS);
@@ -1242,39 +1003,37 @@ export class VespryController {
         reactions: q.reactions,
         log: q.log,
         ...(q.channelNames ? { channelNames: q.channelNames } : {}),
+        ...(q.attachmentsFailed !== undefined && { attachmentsFailed: q.attachmentsFailed }),
         zipReady: q.zip !== null,
         zipPacking: this.packing.has(q.runId),
         zipUnavailable: q.zipUnavailable === true,
         ...(q.status === 'paused' && q.stopReason ? { stopReason: q.stopReason } : {}),
       })),
-      purgeQueue: this.purgeQueue.map((p): PurgeItemView => ({
-        runId: p.runId,
-        guildName: p.guildName,
-        channelId: p.channelId,
-        channelName: p.channelName,
-        status: p.status,
-        total: p.total,
-        done: p.done,
-        failed: p.failed,
-        // On exclut `pending` du broadcast — c'est de la donnée interne
-        // (potentiellement des milliers d'ids) sans valeur pour l'UI.
-        log: p.log,
-        ...(p.stopReason ? { stopReason: p.stopReason } : {}),
-      })),
+      cleanups: this.cleanup.views(),
       pace: this.pacer.currentMode,
       halt: this.halt,
     };
   }
 
-  /** Traite la file séquentiellement — une tâche active à la fois. */
+  /**
+   * Traite la file séquentiellement — une tâche active à la fois. Exports et
+   * ménages partagent cette boucle : c'est ce qui les empêche de tourner en
+   * même temps contre Discord, sauvegarde planifiée comprise. Les exports
+   * passent d'abord : mieux vaut sauvegarder avant d'effacer.
+   */
   private async drain(): Promise<void> {
     if (this.draining || !this.api) return;
     this.draining = true;
     try {
       for (;;) {
         const item = this.queue.find((q) => q.status === 'in_progress');
-        if (!item) break;
-        await this.runItem(item);
+        if (item) {
+          await this.runItem(item);
+          continue;
+        }
+        const job = this.cleanup.next();
+        if (!job) break;
+        await this.cleanup.run(job);
       }
     } finally {
       this.draining = false;
@@ -1361,6 +1120,14 @@ export class VespryController {
       this.activeRun = null;
     }
     if (signal.aborted) return;
+    if (status === 'completed' || status === 'partial') {
+      let lost = 0;
+      // Pièce jointe = id Discord ; les autres médias (emoji, avatar, aperçu de lien) ont une clé fabriquée.
+      await this.store.forEachAsset(item.runId, (a) => {
+        if (a.status !== 'done' && /^\d{15,}$/.test(a.assetId)) lost += 1;
+      });
+      item.attachmentsFailed = lost;
+    }
     item.status = status;
     item.waiting = null;
     item.etaMs = null;
@@ -1391,11 +1158,14 @@ export class VespryController {
     this.notify();
   }
 
-  /** Enregistre le .zip d'une sauvegarde sans attendre un clic. Rien de neuf : pas de fichier vide. */
+  /**
+   * Enregistre le .zip d'une sauvegarde sans attendre un clic. Rien de neuf : pas de fichier vide.
+   * Sans attendre la fin : une fenêtre « Enregistrer sous » laissée ouverte bloquerait toute la file.
+   */
   private async saveBackup(item: QueueItem): Promise<void> {
     const saveAs = (await this.store.getRun(item.runId))?.saveAs;
     if (!saveAs) return;
-    if (item.messages > 0 && !(await this.saveZip(item, saveAs))) return; // le bouton reste, et le prochain démarrage réessaie
+    if (item.messages > 0 && !(await this.saveZip(item, saveAs, false))) return; // le bouton reste, et le prochain démarrage réessaie
     await this.store.patchRun(item.runId, { saveAs: undefined });
   }
 

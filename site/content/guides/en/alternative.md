@@ -7,13 +7,13 @@ navline: Vespry, DiscordChatExporter, Discrub
 title: A DiscordChatExporter alternative that needs no token
 desc: Vespry, DiscordChatExporter, Discrub and the paid extensions compared in December 2026, with what each one does better and the limits of the free plans.
 seo: DiscordChatExporter Alternatives Compared
-updated: 2026-12-15
+updated: 2026-12-24
 published: 2026-12-15
 next: [ban, export-channel, resume]
 ---
 DiscordChatExporter is a good program and it is still the reference. People look for something else for two reasons: you have to copy your account token into it, and an export that stops has to start again. Vespry is an extension, so it works in the tab where you are already signed in, and it resumes.
 
-I make Vespry. This comparison was checked on 15 December 2026 from each project's documentation and code.
+I make Vespry. This comparison was checked on 15 December 2026, and the rows about messages and reactions on 24 December 2026, from each project's documentation and code.
 
 | | Vespry | DiscordChatExporter | Discrub |
 |---|---|---|---|
@@ -25,6 +25,8 @@ I make Vespry. This comparison was checked on 15 December 2026 from each project
 | Formats | HTML, JSON, CSV, TXT | HTML, JSON, CSV, TXT | HTML, JSON, CSV, TXT |
 | Encrypted .zip | Yes | No | No |
 | Preview before export | Yes | No | Yes |
+| Deletes and edits your messages in bulk | Yes, by date, word, attachment or link | No | Yes |
+| Removes your reactions in bulk | Yes | No | Yes |
 | Licence | MIT | MIT | Code visible, all rights reserved |
 | Price | Free | Free | Free, with cosmetic extras |
 
@@ -34,7 +36,7 @@ If you want a command line, a server with no browser, or a bot account. Exportin
 
 ## When to choose Discrub
 
-If your aim is to clean up as well as export. It edits and deletes messages in bulk, removes reactions, and opens the data package that Discord sends you.
+If you want to work from the data package that Discord sends you: Discrub opens it, Vespry does not. Both clean up your messages and reactions. Vespry can first save a .zip copy of the channels, and it deletes nothing if a message or an attachment is missing from it.
 
 ## The paid extensions
 

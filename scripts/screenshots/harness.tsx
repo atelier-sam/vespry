@@ -245,7 +245,7 @@ const FakeController = {
   halt: null,
   guilds: GUILDS,
   queue: QUEUE,
-  purgeQueue: [] as unknown[],
+  cleanups: [] as unknown[],
   pace: 'discreet' as 'discreet' | 'normal',
   async setPace(mode: 'discreet' | 'normal'): Promise<boolean> {
     FakeController.pace = mode;
@@ -274,8 +274,7 @@ const FakeController = {
   async getDonors(): Promise<DonorFeed | null> { return DONORS; },
   async startCheckout(): Promise<string | null> { return null; },
   resume: noop,
-  downloadZip: noop,
-  async purge(): Promise<string | null> { return null; },
+  async downloadZip(): Promise<boolean> { return true; },
   destroy: noop,
 };
 

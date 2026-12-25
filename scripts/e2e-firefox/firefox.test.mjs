@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import test, { after, before } from 'node:test';
 import { extractHtml, formattedFiles, inspectMessages, inspectZip } from '../e2e/archive.mjs';
-import { channel, discord, eventually, formats, guild, movingWorld } from '../e2e/fixture.mjs';
+import { channel, cleanupWorld, discord, eventually, formats, guild, movingWorld } from '../e2e/fixture.mjs';
 import { localDiscord } from './discord.mjs';
 import { results, session, startDriver } from './driver.mjs';
 
@@ -110,7 +110,31 @@ async function setup(t, options) {
   };
 }
 
-test('Export HTML : ZIP enregistré et images décodées par Firefox', { timeout: 36_000 }, async (t) => {
+test('Ménage : le .zip est enregistré par Firefox avant la première suppression', { timeout: 58_000 }, async (t) => {
+  const world = cleanupWorld();
+  const f = await setup(t, { override: (url, method) => world.handle(url, method) });
+  await f.newTab();
+  await f.openDiscord();
+  await f.press('*', 'Cleanup');
+  await f.press('.v-cbx', undefined, await f.element('.v-crow', channel.name));
+  await f.press('button', 'Find my messages');
+  await (await eventually(() => f.find('.v-side-foot .v-btn-danger'), 'liste trouvée', 30_000).then(f.click));
+  assert.equal(world.deleted.length, 0);
+  const input = await f.element('.v-modal-confirm-input');
+  await f.call(`/element/${input['element-6066-11e4-a52e-4f735466cecf']}/value`, { text: 'DELETE' });
+  await f.press('.v-modal-body .v-btn-danger');
+  await eventually(() => world.deleted.length >= 1, 'première suppression', 30_000);
+  await f.switchTo(f.control);
+  const [zip] = await f.reply(async () => chrome.downloads.search({}));
+  assert.equal(zip?.state, 'complete');
+  // Firefox ne renseigne pas `endTime` : la dernière écriture du fichier en tient lieu.
+  assert.ok((await stat(zip.filename)).mtimeMs <= world.firstDeleteAt, 'zip écrit avant la première suppression');
+  // La copie s'ouvre et contient les messages qu'on est en train d'effacer.
+  const files = await inspectZip({ filename: basename(zip.filename), item: zip, bytes: await readFile(zip.filename) });
+  assert.ok([...files.keys()].some((name) => name.startsWith('html/')));
+});
+
+test('Export HTML : ZIP enregistré et images décodées par Firefox',{ timeout: 36_000 }, async (t) => {
   const f = await setup(t);
   await f.newTab();
   await f.openDiscord();

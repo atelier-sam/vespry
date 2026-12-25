@@ -61,15 +61,14 @@ async function handle(command: VespryCommand): Promise<CommandResponse> {
       // copié dans ExportRun.options le temps du run uniquement).
       if (command.zipPassword) extras.zipPassword = command.zipPassword;
       if (command.backup) extras.backup = command.backup;
-      await controller.enqueue(command.guild, command.channels, command.media, extras);
-      return { ok: true, state: controller.toState() };
+      const runId = await controller.enqueue(command.guild, command.channels, command.media, extras);
+      return { ok: true, runId, state: controller.toState() };
     }
     case 'resume':
       controller.resume(command.runId);
       return { ok: true };
     case 'download':
-      await controller.downloadZip(command.runId, command.filename);
-      return { ok: true };
+      return { ok: await controller.downloadZip(command.runId, command.filename) };
     case 'preview':
       return {
         ok: true,
@@ -100,18 +99,12 @@ async function handle(command: VespryCommand): Promise<CommandResponse> {
       if (outcome === 'queued') return { ok: true, missing, state: controller.toState() };
       return { ok: false, error: outcome };
     }
-    case 'purge': {
-      // Phase 2 — suppression de messages. Le moteur de purge tourne ICI
-      // (offscreen), à côté du moteur d'export. Renvoie l'id local de la
-      // purge pour que l'overlay puisse suivre la progression via toState().
-      const purgeRunId = await controller.purgeMessages(
-        command.guild,
-        command.channelId,
-        command.channelName,
-        command.messageIds,
-      );
-      return { ok: true, purgeRunId, state: controller.toState() };
-    }
+    case 'cleanup-plan':
+    case 'cleanup-start':
+    case 'cleanup-pause':
+    case 'cleanup-resume':
+    case 'cleanup-delete':
+      return { ...await controller.cleanup.exec(command), state: controller.toState() };
     case 'discord-tab-ready':
       await controller.onDiscordTabReady();
       return { ok: true };

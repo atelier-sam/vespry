@@ -80,7 +80,9 @@ describe('blocs repliables et menus d’actions', () => {
         type: 1,
         components: [{
           type: 25,
-          groups: [{ label: 'Outils', components: [{ type: 26, style: 3, label: 'Ouvrir', url: 'https://ex.org/a' }] }],
+          groups: [{ label: 'Outils', components: [{
+            type: 26, style: 3, label: 'Ouvrir', description: 'le dossier', url: 'https://ex.org/a',
+          }] }],
         }],
       },
     ],
@@ -94,7 +96,9 @@ describe('blocs repliables et menus d’actions', () => {
     expect(html).toContain('href="https://ex.org/a"');
     const txt = toTxt(ctx, [bot]);
     for (const text of ['Journal <1>', 'détail', 'ligne cachée', 'Outils', 'Ouvrir']) expect(txt).toContain(text);
-    expect(toCsv(ctx, [bot])).toContain('ligne cachée');
+    for (const out of [txt, toCsv(ctx, [bot])]) {
+      for (const text of ['ligne cachée', 'Ouvrir · le dossier → https://ex.org/a']) expect(out).toContain(text);
+    }
     expect(collectAssets(bot, ALL).map((d) => d.url)).toContain('https://cdn/fold.png');
   });
 });

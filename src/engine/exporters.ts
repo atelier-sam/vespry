@@ -302,7 +302,9 @@ function txtBody(m: RawMessage, ctx: ExportContext): string[] {
   for (const text of componentTexts(m.components)) out.push(...humanize(text, L.mentions).split('\n'));
   for (const url of componentMediaUrls(m.components)) out.push(`  [${L.attachment} → ${mediaOrCdn(url, ctx.urlToPath)}]`);
   for (const c of actionComponents(m.components)) {
-    if (c.type === ComponentType.Button || c.type === ComponentType.MenuActionItem) {
+    if (c.type === ComponentType.MenuActionItem) {
+      out.push(`  [bouton: ${menuActionText(c)}]`);
+    } else if (c.type === ComponentType.Button) {
       out.push(`  [bouton: ${(c.emoji?.name ? c.emoji.name + ' ' : '') + (c.label ?? '')}]`);
     } else {
       out.push(`  [menu: ${c.placeholder ?? ''}]`);
@@ -340,8 +342,12 @@ function messageFileUrls(m: RawMessage): string[] {
 
 /** Tout le texte d'un message : le sien, ses composants, ce qu'il transfère. */
 function messageText(m: RawMessage, L: ExportLabels): string {
-  const own = (x: RawMessage): string => [x.content, ...componentTexts(x.components)]
-    .filter((s) => s.trim()).map((s) => humanize(s, L.mentions, x)).join('\n');
+  const own = (x: RawMessage): string => [
+    x.content,
+    ...componentTexts(x.components),
+    ...actionComponents(x.components)
+      .filter((c) => c.type === ComponentType.MenuActionItem).map(menuActionText),
+  ].filter((s) => s.trim()).map((s) => humanize(s, L.mentions, x)).join('\n');
   return [own(m), ...snapshotsOf(m).map((x) => `↗ ${L.forwarded} : ${own(x)}`)]
     .filter(Boolean).join('\n');
 }
@@ -603,6 +609,12 @@ function renderPoll(poll: RawPoll, labels: ExportLabels): string {
     `<div class="poll"><div class="poll-title">[${esc(labels.poll)}]</div>`
     + `<div class="poll-question">${q}</div><ul class="poll-answers">${items}</ul></div>`
   );
+}
+
+/** Une action de menu en texte : libellé, sous-titre et adresse éventuelle. */
+function menuActionText(c: RawComponent): string {
+  const name = [c.emoji?.name, c.label].filter(Boolean).join(' ');
+  return [name, c.description].filter(Boolean).join(' · ') + (c.url ? ` → ${c.url}` : '');
 }
 
 /** Boutons, listes et actions de menu d'un message, à tous les niveaux. */

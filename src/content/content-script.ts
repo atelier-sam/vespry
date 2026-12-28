@@ -21,6 +21,7 @@ import { owlSvgString } from '../ui/owl';
 import { toggleOverlay } from './overlay/mount';
 import { openTutorial, isTutorialOpen, closeTutorial } from './overlay/mount-tutorial';
 import { shouldShowTutorial } from './overlay/Tutorial';
+import { whenOnAppPage } from './onboarding-gate';
 
 installGlobalHandlers('content-script');
 
@@ -184,9 +185,11 @@ setInterval(() => {
 async function maybeShowOnboarding(): Promise<void> {
   const should = await shouldShowTutorial();
   if (!should) return;
-  // Petit délai pour que le bouton lanceur soit bien rendu (rAF + 200 ms).
-  requestAnimationFrame(() => {
-    setTimeout(() => { void openTutorial(0); }, 200);
+  whenOnAppPage(() => {
+    // Petit délai pour que le bouton lanceur soit bien rendu (rAF + 200 ms).
+    requestAnimationFrame(() => {
+      setTimeout(() => { void openTutorial(0); }, 200);
+    });
   });
 }
 void maybeShowOnboarding();

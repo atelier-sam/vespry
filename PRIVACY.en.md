@@ -117,14 +117,23 @@ request, no Discord data. If it fails, nothing is shown.
 
 ### 6. Report a problem (only if you click)
 
-"Report a problem" opens a **public** GitHub issue form in your browser,
-pre-filled. Nothing is sent until you click "Submit" in GitHub yourself. The
-report contains the Vespry version, your browser, your language and the
-task's technical log; before opening the form, Vespry **masks** server and
-channel names, Discord identifiers, links and e-mail addresses. It never
-contains your token or the content of your messages. The same masked report is
-also copied to your clipboard, in case it is too long for the form. Read it
-before sending.
+"Report a problem" lets you choose **Discord** or **GitHub**. Vespry sends
+nothing in either case: the report is copied to your clipboard, then you either
+paste it yourself in the problems forum of the Vespry Discord server, or a
+**public** GitHub issue form opens, pre-filled, and you click "Submit". The
+report contains the Vespry version, your browser, your language and the task's
+technical log; Vespry first **masks** server and channel names, Discord
+identifiers, links and e-mail addresses. It never contains your token or the
+content of your messages. Read it before sending. A topic in the Discord forum
+becomes a ticket in our private tracker so we can fix it.
+
+### 7. Uninstalling
+
+When you uninstall Vespry, your browser opens a page on
+`vespry.atelier-sam.fr` with one optional question. If you click no answer,
+nothing is stored beyond the visit itself (see the website section below). If
+you answer, only your pick from the list, the Vespry version, the page language
+and the date are kept: no IP address, no identifier, no free text.
 
 ## Your rights (GDPR)
 
@@ -145,7 +154,7 @@ The website (not the extension) counts visits with Umami, hosted by
 L'Atelier de Sam (`analytics.atelier-sam.fr`): page views, referrer, country,
 browser type, and clicks on the install buttons or a completed donation (the
 event only, never the amount or the name), as aggregate numbers. No cookie, no IP address kept, nothing sold
-or shared. The extension itself sends nothing.
+or shared. The extension itself sends none of this.
 
 ## Cookies
 

@@ -190,6 +190,25 @@ describe('buildReport', () => {
 });
 
 describe('reportProblem', () => {
+  it('Discord : le rapport copié est masqué et tient dans un message, sans ouvrir d\'onglet', async () => {
+    const writeText = vi.fn(async (_t: string) => {});
+    const open = vi.fn(() => null);
+    vi.stubGlobal('window', { open });
+    vi.stubGlobal('navigator', { language: 'en', userAgent: 'test', clipboard: { writeText } });
+    expect(await reportProblem('Export failed', bigLog(250, 200), ['Studio Kitsune'], [], 'discord')).toBe('discord');
+    const copied = String(writeText.mock.calls[0]?.[0]);
+    expect(copied.length).toBeLessThanOrEqual(1900);
+    expect(copied).toContain('Export failed');
+    expect(copied).not.toContain('Studio Kitsune');
+    expect(open).not.toHaveBeenCalled();
+  });
+  it('Discord : copie refusée, on le dit', async () => {
+    const open = vi.fn(() => null);
+    vi.stubGlobal('window', { open });
+    vi.stubGlobal('navigator', { language: 'en', userAgent: 'test', clipboard: { writeText: async () => { throw new Error('refusé'); } } });
+    expect(await reportProblem('Export failed', [], [], [], 'discord')).toBe('discord-failed');
+    expect(open).not.toHaveBeenCalled();
+  });
   it('le ticket ouvert ne porte ni le nom du serveur ni ceux des salons', async () => {
     const open = vi.fn(() => null);
     vi.stubGlobal('window', { open });

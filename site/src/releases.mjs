@@ -5,6 +5,11 @@
  */
 export const RELEASES = [
   {
+    v: '1.6.2', date: '2026-12-28',
+    en: { h: 'Report a problem on Discord', items: ['“Report a problem” now offers Discord as well as GitHub: the report, with names masked, is copied and you paste it in the problems forum.', 'A link to the Vespry Discord server is in the extension.', 'After uninstalling, a page asks one optional question. There are still no usage statistics.'] },
+    fr: { h: 'Signaler un problème sur Discord', items: ['« Signaler un problème » propose Discord en plus de GitHub : le rapport, noms masqués, est copié et tu le colles dans le forum des problèmes.', 'L’extension contient un lien vers le Discord de Vespry.', 'Après une désinstallation, une page pose une seule question facultative. Toujours aucune statistique d’usage.'] },
+  },
+  {
     v: '1.6.1', date: '2026-12-25',
     en: { h: 'Shorter store summary', items: ['Same features as 1.6.0. Only the one-line description shown in the browser stores and in your extension list changes back.'] },
     fr: { h: 'Résumé de boutique raccourci', items: ['Mêmes fonctions que la 1.6.0. Seule la ligne de description affichée dans les boutiques et la liste des extensions revient à l’ancienne.'] },

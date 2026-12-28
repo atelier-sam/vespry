@@ -272,14 +272,18 @@ export interface Trim {
   unknowns: number;
   /** Le rapport complet est dans le presse-papier : la notice dit de le coller. */
   copied: boolean;
+  /** Destiné à un message Discord, pas à une URL : change seulement la ligne de notice. */
+  message?: boolean;
 }
 
 const NO_TRIM: Trim = { log: 0, errors: 0, unknowns: 0, copied: false };
 
 /** Lignes retirées par le début (les plus anciennes), remplacées par une ligne qui le dit. */
-function withoutOldest(lines: readonly string[], dropped: number, what: string, copied: boolean): string[] {
+function withoutOldest(lines: readonly string[], dropped: number, what: string, { copied, message }: Trim): string[] {
   if (dropped <= 0) return [...lines];
-  const where = copied
+  const where = message
+    ? 'shortened to fit one Discord message'
+    : copied
     ? 'the full report is in your clipboard: paste it here in place of this one'
     : 'report too long for a link';
   return [`… ${dropped} earlier ${what} removed (${where}) …`, ...lines.slice(dropped)];
@@ -299,11 +303,11 @@ export function renderReport(r: RedactedReport, trim: Trim = NO_TRIM): string {
     '',
     '### Log',
     '```',
-    ...(r.log.length > 0 ? withoutOldest(r.log, trim.log, 'log lines', trim.copied) : ['(no task log)']),
+    ...(r.log.length > 0 ? withoutOldest(r.log, trim.log, 'log lines', trim) : ['(no task log)']),
     '```',
   ];
   if (r.errors.length > 0) {
-    lines.push('', '### Captured errors', '```', ...withoutOldest(r.errors, trim.errors, 'error lines', trim.copied), '```');
+    lines.push('', '### Captured errors', '```', ...withoutOldest(r.errors, trim.errors, 'error lines', trim), '```');
   }
   // Champs Discord inconnus : signal qu'une évolution de l'API a peut-être eu
   // lieu et que Vespry pourrait avoir besoin d'une mise à jour.
@@ -313,7 +317,7 @@ export function renderReport(r: RedactedReport, trim: Trim = NO_TRIM): string {
       '### Unknown Discord fields',
       'Vespry does not render these fields but keeps them in the exported JSON. Discord probably changed its API:',
       '```',
-      ...withoutOldest(r.unknowns, trim.unknowns, 'fields', trim.copied),
+      ...withoutOldest(r.unknowns, trim.unknowns, 'fields', trim),
       '```',
     );
   }
@@ -402,12 +406,24 @@ export function buildIssueUrl(
     truncated,
   });
 
-  let t: Trim = { ...NO_TRIM, copied };
-  if (fits(t)) return done({ ...t, copied: false }, false);
+  const start: Trim = { ...NO_TRIM, copied };
+  if (fits(start)) return done({ ...start, copied: false }, false);
+  const { trim, fitted } = shrink(report, start, fits);
+  if (fitted) return done(trim, true);
+  // Dernier recours : couper le texte brut (budget plus petit que l'en-tête du rapport).
+  const bare = renderReport(report, trim);
+  const chars = Array.from(bare).length;
+  const keep = smallest(chars, (d) => head.length + encodeURIComponent(cut(bare, chars - d)).length <= maxLength);
+  return { url: head + encodeURIComponent(cut(bare, chars - (keep ?? chars))), truncated: true };
+}
+
+/** Retire les lignes les plus anciennes, section par section, jusqu'à ce que `fits` accepte. */
+function shrink(report: RedactedReport, start: Trim, fits: (t: Trim) => boolean): { trim: Trim; fitted: boolean } {
+  let t = start;
   const L = report.log.length;
   const E = report.errors.length;
   const U = report.unknowns.length;
-  const steps: Array<[keyof Omit<Trim, 'copied'>, number]> = [
+  const steps: Array<['log' | 'errors' | 'unknowns', number]> = [
     ['log', Math.max(0, L - LOG_FLOOR)],
     ['errors', Math.max(0, E - ERRORS_FLOOR)],
     ['log', L],
@@ -418,17 +434,29 @@ export function buildIssueUrl(
     const from = t[key];
     if (upTo <= from) continue;
     const k = smallest(upTo - from, (d) => fits({ ...t, [key]: from + d }));
-    if (k !== null) return done({ ...t, [key]: from + k }, true);
+    if (k !== null) return { trim: { ...t, [key]: from + k }, fitted: true };
     t = { ...t, [key]: upTo };
   }
-  // Dernier recours : couper le texte brut (budget plus petit que l'en-tête du rapport).
-  const bare = renderReport(report, t);
-  const chars = Array.from(bare).length;
-  const keep = smallest(chars, (d) => head.length + encodeURIComponent(cut(bare, chars - d)).length <= maxLength);
-  return { url: head + encodeURIComponent(cut(bare, chars - (keep ?? chars))), truncated: true };
+  return { trim: t, fitted: false };
 }
 
-export type ReportOutcome = 'issue' | 'issue-truncated' | 'clipboard';
+/**
+ * Un message Discord s'arrête à 2 000 caractères ; au-delà le collage devient un fichier joint, que le robot
+ * qui ouvre les tickets ne lit pas. 1 900 laisse une ligne à la personne pour dire ce qui s'est passé.
+ */
+export const DISCORD_REPORT_MAX = 1900;
+
+export function buildDiscordReport(report: RedactedReport, max = DISCORD_REPORT_MAX): string {
+  const fits = (t: Trim): boolean => renderReport(report, t).length <= max;
+  if (fits(NO_TRIM)) return renderReport(report);
+  const { trim } = shrink(report, { ...NO_TRIM, message: true }, fits);
+  const text = renderReport(report, trim);
+  return text.length <= max ? text : cut(text, max);
+}
+
+export type ReportOutcome = 'issue' | 'issue-truncated' | 'clipboard' | 'discord' | 'discord-failed';
+/** Où la personne veut signaler : GitHub demande un compte, Discord est celui qu'elle a déjà. */
+export type ReportTarget = 'github' | 'discord';
 
 /**
  * Copie bornée à 1 s : `window.open` doit partir pendant l'activation
@@ -466,11 +494,18 @@ export async function reportProblem(
   names: readonly string[] = [],
   /** Noms exacts des salons de la tâche (cf. `ReportRedactor`). */
   channelNames: readonly string[] = [],
+  target: ReportTarget = 'github',
 ): Promise<ReportOutcome> {
   let full = '';
   try {
     const redactor = new ReportRedactor(names, channelNames);
     const report = collectReport(summary, extraLines, redactor);
+    if (target === 'discord') {
+      const ok = await copy(buildDiscordReport(report));
+      // On n'ouvre PAS Discord ici : le nouvel onglet fermerait la fenêtre de l'icône avant qu'on ait lu
+      // qu'il reste à coller. L'appelant affiche la consigne et un lien à cliquer.
+      return ok ? 'discord' : 'discord-failed';
+    }
     full = renderReport(report);
     const copied = await copy(full);
     if (!GITHUB_REPO) return 'clipboard';

@@ -8,7 +8,7 @@ main = "./worker.mjs"
 [assets]
 directory = "./dist"
 binding = "ASSETS"
-run_worker_first = ["/video/*"]
+run_worker_first = ["/video/*", "/api/uninstall"]
 not_found_handling = "404-page"
 # Jamais "force-trailing-slash" : `croquis.html` de l'export d'exemple deviendrait `croquis/`, et ses images
 # relatives (`../avatars/…`) partiraient un dossier trop bas. Les dossiers gardent leur barre finale ici aussi.
@@ -17,3 +17,8 @@ html_handling = "auto-trailing-slash"
 [[routes]]
 pattern = "vespry.atelier-sam.fr"
 custom_domain = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "vespry-site"
+database_id = "ac8c4dfe-7924-4f1e-bc9a-09887f93f97e"

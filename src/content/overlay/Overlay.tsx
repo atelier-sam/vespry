@@ -80,8 +80,8 @@ import {
   humanize, renderInlineHtml, stripMarks,
   type MentionLabels, type ResolvedMentions,
 } from '../../ui/markdown';
-import { getVersion } from '../../version';
-import { reportProblem, type ReportOutcome } from '../../diagnostics';
+import { DISCORD_INVITE, getVersion } from '../../version';
+import { ReportLink } from '../../ui/ReportLink';
 import {
   isSchemaReportEnabled, setSchemaReportEnabled,
 } from '../../engine/schema-report';
@@ -2215,6 +2215,7 @@ function DonorWall({
 
       <div class="v-wall-aside">
         <span class="v-wall-ver">v{getVersion()}</span>
+        <a class="v-link v-community" href={DISCORD_INVITE} target="_blank" rel="noopener noreferrer" title={t('community.title')}>Discord</a>
         <ReportLink summary="Problem reported from Vespry" log={[]} label={t('report.problem')} />
         {line && <span class="v-wall-next">{line}</span>}
         <button
@@ -2804,44 +2805,6 @@ function TaskCard({
         </div>
       )}
     </div>
-  );
-}
-
-/** Lien « Signaler un problème » — ouvre une issue GitHub pré-remplie. */
-function ReportLink({
-  summary,
-  log,
-  label,
-  names = [],
-  channelNames = [],
-}: {
-  summary: string;
-  log: string[];
-  label: string;
-  /** Noms à masquer dans le rapport public (nom du serveur). */
-  names?: readonly string[];
-  /** Noms exacts des salons de la tâche, masqués en entier. */
-  channelNames?: readonly string[];
-}): JSX.Element {
-  const [done, setDone] = useState<'' | ReportOutcome>('');
-  function go(e: MouseEvent): void {
-    e.stopPropagation();
-    void reportProblem(summary, log, names, channelNames).then((r) => {
-      setDone(r);
-      // Rapport raccourci : laisser le temps de lire qu'il est dans le presse-papier.
-      setTimeout(() => setDone(''), r === 'issue-truncated' ? 8000 : 3000);
-    });
-  }
-  return (
-    <span class="v-link" onClick={go}>
-      {done === 'clipboard'
-        ? t('report.copied')
-        : done === 'issue'
-          ? t('report.opened')
-          : done === 'issue-truncated'
-            ? t('report.truncated')
-            : label}
-    </span>
   );
 }
 

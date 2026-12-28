@@ -4,6 +4,7 @@
  * Pourquoi un choix : GitHub demande un compte que la plupart des personnes n'ont pas, alors que toutes ont un
  * compte Discord. Le rapport (noms masqués) est le même des deux côtés, raccourci pour tenir dans un message.
  */
+import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { reportProblem, type ReportOutcome, type ReportTarget } from '../diagnostics';
 import { DISCORD_INVITE } from '../version';

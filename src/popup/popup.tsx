@@ -13,7 +13,7 @@ import { progressPct } from '../messaging';
 import { t } from '../ui/i18n';
 import { ReportLink } from '../ui/ReportLink';
 import { formatRelativeFuture, formatRelativePast } from '../ui/relative-time';
-import { reportProblem, proposeImprovement } from '../diagnostics';
+import { proposeImprovement } from '../diagnostics';
 import { resetAllVespryData } from '../ui/reset-vespry';
 import { checkForUpdate, DISCORD_INVITE, getVersion } from '../version';
 import { getThemePref, resolveTheme } from '../ui/theme-pref';

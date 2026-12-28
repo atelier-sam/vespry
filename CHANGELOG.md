@@ -3,6 +3,16 @@
 Versionnage sémantique (semver). La version affichée dans le header de
 l'overlay et le popup vient de `package.json`.
 
+## [Non publié]
+
+### Corrigé
+- Les noms de fichiers gardent les accents et les autres écritures : le salon « général » ne
+  devient plus `g_n_ral`, un salon en japonais n'est plus une suite de `_`.
+- CSV : un message commençant par `=`, `+`, `-` ou `@` n'est plus lu comme une formule par
+  Excel ou LibreOffice.
+- Les images d'aperçu de liens sont enregistrées dans l'archive (elles restaient des liens).
+- La visite guidée ne s'ouvre plus sur l'écran de connexion de Discord.
+
 ## [1.6.2] — 2026-12-28 — signaler par Discord
 
 ### Ajouté

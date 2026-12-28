@@ -724,7 +724,7 @@ export class ExportRunner {
   private async downloadAsset(
     runId: string,
     channelId: Snowflake,
-    asset: { assetId: string; url: string; kind: StoredAsset['kind']; filename: string },
+    asset: AssetDescriptor,
   ): Promise<boolean> {
     const pending: StoredAsset = {
       runId,
@@ -742,7 +742,7 @@ export class ExportRunner {
     if (!this.assetResults.has(asset.assetId)) await this.store.putAsset(pending);
 
     let cdnRefusal: 403 | 404 | undefined;
-    const blob = await this.api.downloadAsset(asset.url, {
+    const blob = await this.api.downloadAsset(asset.source ?? asset.url, {
       ...(signal && { signal }),
       onPermanentFailure: (status) => { cdnRefusal = status; },
     });

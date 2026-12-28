@@ -72,6 +72,13 @@ describe('toCsv', () => {
     expect(out).toContain('"a,b ""c""\nd"');
   });
 
+  it('empêche un tableur de lire un message comme une formule', () => {
+    for (const content of ['=1+1', '+A1', '-A1', '@SUM(1)', '\t=1']) {
+      expect(toCsv(ctx, [msg({ content })])).toContain(`'${content}`);
+    }
+    expect(toCsv(ctx, [msg({ content: '-12,5' })])).not.toContain("'-12,5");
+  });
+
   it('liste les pièces jointes via leur chemin local', () => {
     const out = toCsv(ctx, [msg({
       attachments: [{ id: 'a', filename: 'x.png', size: 1, url: 'https://cdn/x.png', proxy_url: '' }],

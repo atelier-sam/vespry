@@ -318,10 +318,18 @@ function txtBody(m: RawMessage, ctx: ExportContext): string[] {
 
 // ─────────────────────────────── CSV ───────────────────────────────
 
-/** Échappe une valeur CSV (RFC 4180 : guillemets doublés si besoin). */
+/**
+ * Échappe une valeur CSV (RFC 4180 : guillemets doublés si besoin).
+ *
+ * Excel et LibreOffice exécutent une cellule qui commence par `= + - @`, une
+ * tabulation ou un retour chariot, et ce texte vient d'autres personnes : une
+ * apostrophe le garde en texte. Un nombre seul reste tel quel. Le contenu
+ * exact reste dans le JSON.
+ */
 function csvCell(value: string): string {
-  if (/[",\n\r]/.test(value)) return `"${value.replace(/"/g, '""')}"`;
-  return value;
+  const safe = /^[=+\-@\t\r]/.test(value) && !/^[+-]?\d+([.,]\d+)?$/.test(value) ? `'${value}` : value;
+  if (/[",\n\r]/.test(safe)) return `"${safe.replace(/"/g, '""')}"`;
+  return safe;
 }
 
 /**

@@ -172,6 +172,10 @@ One line per message, comma-separated, CRLF line endings, header:
 ChannelID,Channel,ChannelType,AuthorID,Author,Date,Edited,Content,Attachments,Reactions
 ```
 
+A cell starting with `=`, `+`, `-`, `@`, a tab or a carriage return (other than
+a plain number) is prefixed with `'`, so that spreadsheet software reads it as
+text rather than as a formula. The JSON keeps the exact content.
+
 `Date` is the ISO 8601 timestamp, `Edited` is `yes` or empty, `Content` has
 mentions turned into readable names and includes forwarded text. `Attachments`
 lists every file of the message (attachments, stickers, link preview images,

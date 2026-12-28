@@ -7,7 +7,7 @@ l'overlay et le popup vient de `package.json`.
 
 ### Ajouté
 - « Signaler un problème » propose Discord ou GitHub. Pour Discord, le rapport (noms masqués) est
-  copié, raccourci pour tenir dans un message, et le serveur s'ouvre : plus besoin de compte GitHub.
+  copié, raccourci pour tenir dans un message, puis un lien ouvre le serveur : plus besoin de compte GitHub.
 - Lien vers le Discord de Vespry dans l'extension (bandeau de l'export et fenêtre de l'icône).
 - À la désinstallation, une page pose une seule question facultative. Aucune statistique d'usage.
 

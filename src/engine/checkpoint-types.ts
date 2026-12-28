@@ -333,6 +333,8 @@ export interface StoredAsset {
   assetId: string;
   channelId: Snowflake;
   url: string;
+  /** Adresse de lecture quand elle diffère de `url` (relais de Discord), gardée pour les reprises. */
+  source?: string;
   kind: AssetKind;
   filename: string;
   status: AssetStatus;

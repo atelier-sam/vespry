@@ -188,7 +188,10 @@ async function maybeShowOnboarding(): Promise<void> {
   whenOnAppPage(() => {
     // Petit délai pour que le bouton lanceur soit bien rendu (rAF + 200 ms).
     requestAnimationFrame(() => {
-      setTimeout(() => { void openTutorial(0); }, 200);
+      // Relu ici : la visite a pu être terminée dans un autre onglet pendant l'attente.
+      setTimeout(() => {
+        void shouldShowTutorial().then((still) => { if (still) void openTutorial(0); });
+      }, 200);
     });
   });
 }

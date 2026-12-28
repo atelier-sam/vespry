@@ -122,7 +122,13 @@ function partitionMessages(messages: RawMessage[], size: number): RawMessage[][]
  */
 function safeName(s: string): string {
   const cleaned = s.replace(/[^\p{L}\p{M}\p{N}_\-. ]/gu, '_').trim().replace(/\s+/g, ' ');
-  return cleaned ? sanitizeFilename(Array.from(cleaned).slice(0, 100).join('')) : 'x';
+  if (!cleaned) return 'x';
+  // La coupe porte sur le nom, jamais sur l'extension : sans elle le système ne sait plus ouvrir le fichier.
+  const ext = /\.[A-Za-z0-9]{1,10}$/.exec(cleaned)?.[0] ?? '';
+  const base = Array.from(cleaned.slice(0, cleaned.length - ext.length)).slice(0, 100);
+  const encoder = new TextEncoder();
+  while (encoder.encode(base.join('') + ext).byteLength > 200) base.pop();
+  return sanitizeFilename(base.join('') + ext);
 }
 
 /**

@@ -77,6 +77,9 @@ describe('toCsv', () => {
       expect(toCsv(ctx, [msg({ content })])).toContain(`'${content}`);
     }
     expect(toCsv(ctx, [msg({ content: '-12,5' })])).not.toContain("'-12,5");
+    expect(toCsv(ctx, [msg({ content: 'a;=1+1' })])).toContain("a;'=1+1");
+    expect(toCsv(ctx, [msg({ content: 'a\n@SUM(1)' })])).toContain("a\n'@SUM(1)");
+    expect(toCsv(ctx, [msg({ content: 'liste\n- puce' })])).toContain('liste\n- puce');
   });
 
   it('liste les pièces jointes via leur chemin local', () => {

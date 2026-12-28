@@ -731,6 +731,7 @@ export class ExportRunner {
       assetId: asset.assetId,
       channelId,
       url: asset.url,
+      ...(asset.source && { source: asset.source }),
       kind: asset.kind,
       filename: asset.filename,
       status: 'pending',

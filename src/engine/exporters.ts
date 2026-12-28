@@ -325,9 +325,14 @@ function txtBody(m: RawMessage, ctx: ExportContext): string[] {
  * tabulation ou un retour chariot, et ce texte vient d'autres personnes : une
  * apostrophe le garde en texte. Un nombre seul reste tel quel. Le contenu
  * exact reste dans le JSON.
+ *
+ * Un Excel français découpe sur `;` et non sur la virgule : le texte qui suit
+ * un `;`, une tabulation ou un saut de ligne peut y ouvrir sa propre cellule.
+ * « - puce » reste intact, les listes sont courantes sur Discord.
  */
 function csvCell(value: string): string {
-  const safe = /^[=+\-@\t\r]/.test(value) && !/^[+-]?\d+([.,]\d+)?$/.test(value) ? `'${value}` : value;
+  const inner = value.replace(/([;\t\r\n])(?=[=@]|[+\-](?!\s))/g, "$1'");
+  const safe = /^[=+\-@\t\r]/.test(inner) && !/^[+-]?\d+([.,]\d+)?$/.test(inner) ? `'${inner}` : inner;
   if (/[",\n\r]/.test(safe)) return `"${safe.replace(/"/g, '""')}"`;
   return safe;
 }

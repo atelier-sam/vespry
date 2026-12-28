@@ -17,7 +17,7 @@
  * l'overlay (`OwlMark`).
  */
 import { Component, type ComponentChildren } from 'preact';
-import { recordEvent, reportProblem } from '../diagnostics';
+import { recordEvent, reportProblem, type ReportTarget } from '../diagnostics';
 
 interface ErrorBoundaryProps {
   /** Étiquette du contexte courant — apparaît dans `recordEvent`. */
@@ -60,9 +60,9 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     );
   }
 
-  /** Bouton primaire : ouvre l'issue GitHub pré-remplie avec le résumé. */
-  private handleReport = (): void => {
-    void reportProblem(this.state.summary);
+  /** Ouvre l'issue GitHub pré-remplie, ou Discord avec le rapport copié. */
+  private report = (target: ReportTarget): void => {
+    void reportProblem(this.state.summary, [], [], [], target);
   };
 
   /** Bouton secondaire : retente le rendu après un fix éventuel côté state. */
@@ -103,26 +103,29 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           Oups, Vespry a rencontré un souci.
         </h2>
         <p style={{ margin: '0 0 14px', fontSize: '13px', color: '#9991b3' }}>
-          L'erreur a été enregistrée. Tu peux la signaler pour qu'on la corrige.
+          L'erreur a été enregistrée. Signale-la : sur Discord, le rapport est copié, il reste à le coller.
         </p>
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            onClick={this.handleReport}
-            style={{
-              appearance: 'none',
-              border: 'none',
-              borderRadius: '8px',
-              background: '#6c5ce0',
-              color: '#fff',
-              fontWeight: 600,
-              padding: '9px 14px',
-              cursor: 'pointer',
-              fontSize: '13px',
-            }}
-          >
-            Signaler ce problème
-          </button>
+          {(['discord', 'github'] as const).map((target) => (
+            <button
+              key={target}
+              type="button"
+              onClick={() => this.report(target)}
+              style={{
+                appearance: 'none',
+                border: 'none',
+                borderRadius: '8px',
+                background: '#6c5ce0',
+                color: '#fff',
+                fontWeight: 600,
+                padding: '9px 14px',
+                cursor: 'pointer',
+                fontSize: '13px',
+              }}
+            >
+              {target === 'discord' ? 'Signaler sur Discord' : 'Signaler sur GitHub'}
+            </button>
+          ))}
           <button
             type="button"
             onClick={this.handleRetry}

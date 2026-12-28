@@ -123,15 +123,25 @@ En cas d'échec, rien ne s'affiche.
 
 ### 6. Signaler un problème (seulement si tu cliques)
 
-« Signaler un problème » ouvre dans ton navigateur un formulaire de ticket
-GitHub **public**, pré-rempli. Rien n'est envoyé tant que tu ne cliques pas
-toi-même sur « Submit » dans GitHub. Le rapport contient la version de
-Vespry, ton navigateur, ta langue et le journal technique de la tâche ;
-avant d'ouvrir le formulaire, Vespry y **masque** les noms de serveur et de
-salons, les identifiants Discord, les liens et les adresses e-mail. Il ne
-contient jamais ton jeton ni le contenu de tes messages. Le même rapport
-masqué est aussi copié dans ton presse-papier, au cas où il serait trop long
-pour le formulaire. Relis-le avant de l'envoyer.
+« Signaler un problème » te laisse choisir **Discord** ou **GitHub**. Dans les
+deux cas rien n'est envoyé par Vespry : le rapport est copié dans ton
+presse-papier, puis soit tu le colles toi-même dans le forum des problèmes du
+serveur Discord de Vespry, soit un formulaire de ticket GitHub **public**
+s'ouvre, pré-rempli, et tu cliques sur « Submit ». Le rapport contient la
+version de Vespry, ton navigateur, ta langue et le journal technique de la
+tâche ; Vespry y **masque** d'abord les noms de serveur et de salons, les
+identifiants Discord, les liens et les adresses e-mail. Il ne contient jamais
+ton jeton ni le contenu de tes messages. Relis-le avant de l'envoyer. Un sujet
+du forum Discord devient un ticket dans notre suivi privé, pour le corriger.
+
+### 7. Désinstallation
+
+Quand tu désinstalles Vespry, ton navigateur ouvre une page de
+`vespry.atelier-sam.fr` avec une question facultative. Si tu ne cliques sur
+aucune réponse, rien n'est enregistré au-delà de la visite (voir « Le site »
+ci-dessous). Si tu réponds, seuls ton choix dans la liste, la version de
+Vespry, la langue de la page et la date sont gardés : ni adresse IP, ni
+identifiant, ni texte libre.
 
 ## Tes droits (RGPD)
 
@@ -152,7 +162,7 @@ Le site (pas l'extension) compte ses visites avec Umami, hébergé par
 L'Atelier de Sam (`analytics.atelier-sam.fr`) : pages vues, page d'origine,
 pays, type de navigateur, clics sur les boutons d'installation et don terminé
 (le fait seul, jamais le montant ni le nom), en chiffres agrégés. Pas de cookie, pas d'adresse IP
-conservée, rien de revendu ni partagé. L'extension, elle, n'envoie rien.
+conservée, rien de revendu ni partagé. L'extension, elle, n'envoie rien de tout cela.
 
 ## Cookies
 

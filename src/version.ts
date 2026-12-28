@@ -12,6 +12,9 @@
 
 // Dépôt GitHub du projet (owner/repo) — alimente checkForUpdate() et loadCredits().
 export const GITHUB_REPO = 'atelier-sam/vespry';
+// Serveur communautaire : invitation permanente ; un sujet du forum « problèmes » y devient un ticket.
+export const DISCORD_INVITE = 'https://discord.gg/kQ5mAmapmE';
+export const SITE_ORIGIN = 'https://vespry.atelier-sam.fr';
 
 /** Version actuellement exécutée (canonique). */
 export function getVersion(): string {

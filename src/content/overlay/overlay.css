@@ -1346,3 +1346,7 @@
 .v-clean-done { font-weight: 700; }
 .v-clean-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .v-side-foot .v-btn + .v-btn { margin-top: 8px; }
+
+/* Liens de signalement : de vrais boutons, sans habillage. */
+.v-report-btn { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+button.v-link.v-report-btn { font-size: 14px; font-weight: 600; }

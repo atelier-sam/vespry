@@ -11,10 +11,11 @@ import { RemoteController } from '../ui/remote-controller';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { progressPct } from '../messaging';
 import { t } from '../ui/i18n';
+import { ReportLink } from '../ui/ReportLink';
 import { formatRelativeFuture, formatRelativePast } from '../ui/relative-time';
 import { reportProblem, proposeImprovement } from '../diagnostics';
 import { resetAllVespryData } from '../ui/reset-vespry';
-import { checkForUpdate, getVersion } from '../version';
+import { checkForUpdate, DISCORD_INVITE, getVersion } from '../version';
 import { getThemePref, resolveTheme } from '../ui/theme-pref';
 import {
   computeNextFireTime, isDue, isStopped, loadSchedule,
@@ -208,17 +209,16 @@ function Popup(): JSX.Element {
       <footer class="popup__foot v-muted">
         v{getVersion()} · {t('popup.tagline')}
         {' · '}
-        <span
+        <ReportLink
           class="popup__report"
-          onClick={() => {
-            // Ouvre une issue GitHub (formulaire bug.yml) pré-remplie avec env +
-            // erreurs captées + champs Discord inconnus. Sans contenu de messages
-            // ni jeton. Cf. src/diagnostics.ts pour le détail du rapport.
-            void reportProblem('Problem reported from the Vespry popup');
-          }}
-        >
-          {t('report.problem')}
-        </span>
+          summary="Problem reported from the Vespry popup"
+          log={[]}
+          label={t('report.problem')}
+        />
+        {' · '}
+        <a class="popup__report" href={DISCORD_INVITE} target="_blank" rel="noopener noreferrer" title={t('community.title')}>
+          Discord
+        </a>
         {' · '}
         <span
           class="popup__report"

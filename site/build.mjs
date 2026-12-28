@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { marked } from 'marked';
 import { T } from './src/strings.mjs';
 import { homePage, owlSvg } from './src/home.mjs';
+import { uninstallBody } from './src/uninstall.mjs';
 import { RELEASES } from './src/releases.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -55,6 +56,7 @@ const PATHS = {
   support: { en: '/support/', fr: '/fr/soutenir/' },
   privacy: { en: '/privacy/', fr: '/fr/confidentialite/' },
   changelog: { en: '/changelog/', fr: '/fr/nouveautes/' },
+  uninstalled: { en: '/uninstalled/', fr: '/fr/desinstalle/' },
 };
 
 // ---------------------------------------------------------------- guides
@@ -355,6 +357,8 @@ for (const l of LANGS) {
   await add(PATHS.changelog[l], PATHS.changelog[o], changelogPage(l), RELEASES[0].date);
   await add(PATHS.support[l], PATHS.support[o], supportPage(l));
   await add(PATHS.privacy[l], PATHS.privacy[o], await privacyPage(l));
+  // Hors plan du site et non indexée : on n'y arrive qu'en désinstallant.
+  await write(PATHS.uninstalled[l], docPage({ l, ...uninstallBody(l, { DISCORD, GITHUB }), url: PATHS.uninstalled[l], alt: PATHS.uninstalled[o], noindex: true }));
   const nf = docPage({ l, inner: `<div class="prose"><h1>${T[l].notFound[0]}</h1><p><a href="${home(l)}">${T[l].notFound[1]}</a></p></div>`, url: home(l), alt: home(o), title: `${T[l].notFound[0]} | Vespry`, desc: T[l].notFound[0], noindex: true });
   await writeFile(join(dist, l === 'en' ? '404.html' : 'fr/404.html'), nf);
 }

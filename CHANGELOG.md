@@ -3,6 +3,14 @@
 Versionnage sémantique (semver). La version affichée dans le header de
 l'overlay et le popup vient de `package.json`.
 
+## [1.6.2] — 2026-12-28 — signaler par Discord
+
+### Ajouté
+- « Signaler un problème » propose Discord ou GitHub. Pour Discord, le rapport (noms masqués) est
+  copié, raccourci pour tenir dans un message, et le serveur s'ouvre : plus besoin de compte GitHub.
+- Lien vers le Discord de Vespry dans l'extension (bandeau de l'export et fenêtre de l'icône).
+- À la désinstallation, une page pose une seule question facultative. Aucune statistique d'usage.
+
 ## [1.6.1] — 2026-12-25 — résumé de la fiche
 
 ### Corrigé

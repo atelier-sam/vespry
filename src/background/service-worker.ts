@@ -26,6 +26,7 @@ import { chromeTabApi, relayRestToTab } from './tab-relay';
 import { DISCORD_TAB_READY } from '../content/rest-bridge-protocol';
 import { GET_PACE_KIND, PACE_STORAGE_KEY, readPace } from '../engine/pace-setting';
 import { installGlobalHandlers, recordEvent } from '../diagnostics';
+import { getVersion, SITE_ORIGIN } from '../version';
 import { isSchemaReportMessage, maybeSendSchemaReport } from '../engine/schema-report';
 import { loadCredits } from '../credits';
 import {
@@ -77,7 +78,17 @@ chrome.runtime.onStartup.addListener(() => {
 // avec le storage. Sans ça, après une mise à jour Chrome efface les alarmes.
 chrome.runtime.onInstalled.addListener(() => {
   void wakeSchedule(null);
+  setUninstallPage();
 });
+
+/**
+ * Page ouverte par le navigateur après une désinstallation : une question facultative, rien d'autre n'est
+ * envoyé. La version voyage dans le fragment (`#`), que le serveur ne reçoit pas tant qu'on ne répond pas.
+ */
+function setUninstallPage(): void {
+  const path = chrome.i18n.getUILanguage().startsWith('fr') ? '/fr/desinstalle/' : '/uninstalled/';
+  void chrome.runtime.setUninstallURL(`${SITE_ORIGIN}${path}#v=${getVersion()}`);
+}
 
 // --- planificateur d'export (Phase 3) ---
 

@@ -331,7 +331,8 @@ function txtBody(m: RawMessage, ctx: ExportContext): string[] {
  * « - puce » reste intact, les listes sont courantes sur Discord.
  */
 function csvCell(value: string): string {
-  const inner = value.replace(/([;\t\r\n])(?=[=@]|[+\-](?!\s))/g, "$1'");
+  // En tête, tabulation et retour chariot sont déjà couverts par le préfixe ci-dessous.
+  const inner = value.replace(/(;|\n|(?<!^)[\t\r])(?=[=@]|[+\-](?!\s))/g, "$1'");
   const safe = /^[=+\-@\t\r]/.test(inner) && !/^[+-]?\d+([.,]\d+)?$/.test(inner) ? `'${inner}` : inner;
   if (/[",\n\r]/.test(safe)) return `"${safe.replace(/"/g, '""')}"`;
   return safe;

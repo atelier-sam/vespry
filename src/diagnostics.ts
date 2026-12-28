@@ -14,7 +14,7 @@
  * Avant le 06/11/2026, le résumé et le journal d'une tâche échouée y
  * mettaient le nom du serveur et des salons en clair.
  */
-import { DISCORD_INVITE, GITHUB_REPO, getVersion } from './version';
+import { GITHUB_REPO, getVersion } from './version';
 import { getDetectedUnknowns } from './engine/schema-watch';
 
 const MAX_EVENTS = 60;
@@ -502,10 +502,9 @@ export async function reportProblem(
     const report = collectReport(summary, extraLines, redactor);
     if (target === 'discord') {
       const ok = await copy(buildDiscordReport(report));
-      // Sans rapport dans le presse-papier, ouvrir Discord ne servirait à rien.
-      if (!ok) return 'discord-failed';
-      window.open(DISCORD_INVITE, '_blank', 'noopener');
-      return 'discord';
+      // On n'ouvre PAS Discord ici : le nouvel onglet fermerait la fenêtre de l'icône avant qu'on ait lu
+      // qu'il reste à coller. L'appelant affiche la consigne et un lien à cliquer.
+      return ok ? 'discord' : 'discord-failed';
     }
     full = renderReport(report);
     const copied = await copy(full);

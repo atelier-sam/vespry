@@ -1350,3 +1350,4 @@
 /* Liens de signalement : de vrais boutons, sans habillage. */
 .v-report-btn { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
 button.v-link.v-report-btn { font-size: 14px; font-weight: 600; }
+.v-report-done { display: inline-flex; flex-wrap: wrap; gap: 6px; }

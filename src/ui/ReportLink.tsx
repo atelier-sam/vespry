@@ -6,6 +6,7 @@
  */
 import { useState } from 'preact/hooks';
 import { reportProblem, type ReportOutcome, type ReportTarget } from '../diagnostics';
+import { DISCORD_INVITE } from '../version';
 import { t } from './i18n';
 
 const DONE_KEY = {
@@ -41,11 +42,21 @@ export function ReportLink({
     setChoosing(false);
     void reportProblem(summary, log, names, channelNames, target).then((r) => {
       setDone(r);
-      // Le temps de lire qu'il reste un collage à faire.
-      setTimeout(() => setDone(null), r === 'issue' || r === 'clipboard' ? 3000 : 8000);
+      // Après une copie pour Discord, la consigne et le lien restent : il reste un collage à faire.
+      if (r !== 'discord') setTimeout(() => setDone(null), r === 'issue' || r === 'clipboard' ? 3000 : 8000);
     });
   }
 
+  if (done === 'discord') {
+    return (
+      <span class="v-report-done" role="status">
+        {t(DONE_KEY[done])}{' '}
+        <a class={cls} href={DISCORD_INVITE} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
+          {t('report.discord_open')}
+        </a>
+      </span>
+    );
+  }
   if (done) return <span class={cls} role="status">{t(DONE_KEY[done])}</span>;
   if (!choosing) {
     return (
@@ -56,9 +67,9 @@ export function ReportLink({
   }
   return (
     <span class="v-report-choice">
-      <button type="button" class={`${cls} v-report-btn`} onClick={(e) => send('discord', e)}>Discord</button>
+      <button type="button" class={`${cls} v-report-btn`} onClick={(e) => send('discord', e)}>{t('report.on_discord')}</button>
       {' · '}
-      <button type="button" class={`${cls} v-report-btn`} onClick={(e) => send('github', e)}>GitHub</button>
+      <button type="button" class={`${cls} v-report-btn`} onClick={(e) => send('github', e)}>{t('report.on_github')}</button>
     </span>
   );
 }

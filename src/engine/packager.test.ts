@@ -372,6 +372,17 @@ describe('packageRun — noms homonymes', () => {
     return names;
   }
 
+  it('un long nom en idéogrammes garde son extension', async () => {
+    const r = run('rlong');
+    await store.putRun(r);
+    await store.putChannel(channel('rlong', 'c1', 'general'));
+    await store.appendMessages([message('rlong', 'c1', '1')]);
+    await store.putAsset({ runId: 'rlong', assetId: 'a1', channelId: 'c1', url: 'https://cdn/a1', kind: 'image',
+      filename: `${'漢'.repeat(70)}.png`, status: 'done', blob: new Blob(['x']) });
+    const { blob } = await packageRun(store, 'rlong', { profile: profileForTier('fast') });
+    expect((await entryNames(blob)).some((n) => n.startsWith('media/') && n.endsWith('漢.png'))).toBe(true);
+  });
+
   it('deux pièces jointes `image.png` du même salon : deux fichiers distincts, chacun référencé', async () => {
     const r = run('rdup');
     r.options.formats = ['json'];

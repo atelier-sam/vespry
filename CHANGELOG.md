@@ -3,7 +3,7 @@
 Versionnage sémantique (semver). La version affichée dans le header de
 l'overlay et le popup vient de `package.json`.
 
-## [Non publié]
+## [1.6.3] — 2026-12-28 — l'export relu sur le vrai Discord
 
 ### Corrigé
 - Les noms de fichiers gardent les accents et les autres écritures : le salon « général » ne

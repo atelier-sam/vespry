@@ -28,8 +28,19 @@ export interface AssetDescriptor {
   /** Clé unique stable (id d'attachment, ou hash d'URL pour les embeds). */
   assetId: string;
   url: string;
+  /** Adresse où lire le fichier quand `url` (son identité dans l'export) pointe un site tiers. */
+  source?: string;
   kind: AssetKind;
   filename: string;
+}
+
+/**
+ * Un aperçu de lien pointe le site d'origine, que l'extension n'a pas le droit
+ * de lire (ni permission, ni CORS). Le relais de Discord, lui, l'autorise à
+ * tous : on passe par lui, sans demander de permission supplémentaire.
+ */
+function viaDiscord(proxyUrl: string | undefined): { source?: string } {
+  return proxyUrl && /^https:\/\/images-ext-\d+\.discordapp\.net\//.test(proxyUrl) ? { source: proxyUrl } : {};
 }
 
 function extOf(s: string): string {
@@ -171,12 +182,12 @@ export function collectAssets(
       if (!node?.url) continue;
       const ext = extOf(node.url);
       const id = hashUrl(node.url);
-      add({ assetId: id, url: node.url, kind: 'image', filename: `embed_${id}.${ext || 'png'}` });
+      add({ assetId: id, url: node.url, ...viaDiscord(node.proxy_url), kind: 'image', filename: `embed_${id}.${ext || 'png'}` });
     }
     if (embed.video?.url) {
       const ext = extOf(embed.video.url);
       const id = hashUrl(embed.video.url);
-      add({ assetId: id, url: embed.video.url, kind: 'video', filename: `embed_${id}.${ext || 'mp4'}` });
+      add({ assetId: id, url: embed.video.url, ...viaDiscord(embed.video.proxy_url), kind: 'video', filename: `embed_${id}.${ext || 'mp4'}` });
     }
     if (embed.audio?.url) {
       const ext = extOf(embed.audio.url);

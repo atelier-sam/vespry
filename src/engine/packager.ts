@@ -47,6 +47,7 @@ import { detectPerfProfile, type PerfProfile } from './perf-profile';
 import { encryptZipBlob } from './encrypt-zip';
 import { currentLocale, t } from '../ui/i18n';
 import { snapshotsOf } from './message-parts';
+import { sanitizeFilename } from '../ui/zip-filename';
 import type { RawMessage } from './types';
 
 /**
@@ -113,9 +114,21 @@ function partitionMessages(messages: RawMessage[], size: number): RawMessage[][]
   return parts;
 }
 
+/**
+ * Les lettres de toutes les écritures restent (« général », « お知らせ ») ;
+ * le reste devient `_`, car ces noms finissent aussi dans les liens relatifs
+ * du HTML. La limite en octets et les noms réservés de Windows viennent de
+ * `sanitizeFilename` : 100 idéogrammes dépassent les 255 octets d'un nom.
+ */
 function safeName(s: string): string {
-  const cleaned = s.replace(/[^\w\-. ]/gu, '_').trim().replace(/\s+/g, ' ');
-  return cleaned.slice(0, 100) || 'x';
+  const cleaned = s.replace(/[^\p{L}\p{M}\p{N}_\-. ]/gu, '_').trim().replace(/\s+/g, ' ');
+  if (!cleaned) return 'x';
+  // La coupe porte sur le nom, jamais sur l'extension : sans elle le système ne sait plus ouvrir le fichier.
+  const ext = /\.[A-Za-z0-9]{1,10}$/.exec(cleaned)?.[0] ?? '';
+  const base = Array.from(cleaned.slice(0, cleaned.length - ext.length)).slice(0, 100);
+  const encoder = new TextEncoder();
+  while (encoder.encode(base.join('') + ext).byteLength > 200) base.pop();
+  return sanitizeFilename(base.join('') + ext);
 }
 
 /**

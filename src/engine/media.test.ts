@@ -57,6 +57,16 @@ describe('collectAssets', () => {
     expect(got[0]?.kind).toBe('image');
   });
 
+  it('lit un aperçu de site tiers par le relais de Discord, sans changer son identité', () => {
+    const url = 'https://example.org/affiche.jpg';
+    const proxy_url = 'https://images-ext-1.discordapp.net/external/x/https/example.org/affiche.jpg';
+    const [got] = collectAssets(msg({ embeds: [{ type: 'article', thumbnail: { url, proxy_url } }] }), ALL_MEDIA);
+    expect(got).toMatchObject({ url, source: proxy_url });
+    const faux = 'https://images-ext-1.discordapp.net.example.org/x.jpg';
+    const [refus] = collectAssets(msg({ embeds: [{ type: 'article', thumbnail: { url, proxy_url: faux } }] }), ALL_MEDIA);
+    expect(refus?.source).toBeUndefined();
+  });
+
   it('ne collecte rien si tout est désactivé', () => {
     const m = msg({ attachments: [att('a1', 'photo.png'), att('a2', 'clip.mp4')] });
     expect(collectAssets(m, NONE)).toHaveLength(0);

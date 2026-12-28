@@ -5,6 +5,11 @@
  */
 export const RELEASES = [
   {
+    v: '1.6.3', date: '2026-12-28',
+    en: { h: 'Accents, spreadsheets and link previews', items: ['File names keep accents and other alphabets.', 'In CSV files, a message starting like a formula stays plain text in Excel and LibreOffice.', 'Images from link previews are now saved in the archive.', 'The guided tour no longer opens on the Discord sign-in screen.'] },
+    fr: { h: 'Accents, tableurs et aperçus de liens', items: ['Les noms de fichiers gardent les accents et les autres alphabets.', 'Dans les CSV, un message qui ressemble à une formule reste du texte dans Excel et LibreOffice.', 'Les images des aperçus de liens sont maintenant enregistrées dans l’archive.', 'La visite guidée ne s’ouvre plus sur l’écran de connexion de Discord.'] },
+  },
+  {
     v: '1.6.2', date: '2026-12-28',
     en: { h: 'Report a problem on Discord', items: ['“Report a problem” now offers Discord as well as GitHub: the report, with names masked, is copied and you paste it in the problems forum.', 'A link to the Vespry Discord server is in the extension.', 'After uninstalling, a page asks one optional question. There are still no usage statistics.'] },
     fr: { h: 'Signaler un problème sur Discord', items: ['« Signaler un problème » propose Discord en plus de GitHub : le rapport, noms masqués, est copié et tu le colles dans le forum des problèmes.', 'L’extension contient un lien vers le Discord de Vespry.', 'Après une désinstallation, une page pose une seule question facultative. Toujours aucune statistique d’usage.'] },

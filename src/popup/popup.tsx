@@ -215,10 +215,12 @@ function Popup(): JSX.Element {
           log={[]}
           label={t('report.problem')}
         />
-        {' · '}
-        <a class="popup__report" href={DISCORD_INVITE} target="_blank" rel="noopener noreferrer" title={t('community.title')}>
-          Discord
-        </a>
+        <span class="popup__community">
+          {' · '}
+          <a class="popup__report" href={DISCORD_INVITE} target="_blank" rel="noopener noreferrer" title={t('community.title')}>
+            Discord
+          </a>
+        </span>
         {' · '}
         <span
           class="popup__report"

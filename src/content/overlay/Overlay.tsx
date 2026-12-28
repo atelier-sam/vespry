@@ -2215,7 +2215,7 @@ function DonorWall({
 
       <div class="v-wall-aside">
         <span class="v-wall-ver">v{getVersion()}</span>
-        <a class="v-link" href={DISCORD_INVITE} target="_blank" rel="noopener noreferrer" title={t('community.title')}>Discord</a>
+        <a class="v-link v-community" href={DISCORD_INVITE} target="_blank" rel="noopener noreferrer" title={t('community.title')}>Discord</a>
         <ReportLink summary="Problem reported from Vespry" log={[]} label={t('report.problem')} />
         {line && <span class="v-wall-next">{line}</span>}
         <button

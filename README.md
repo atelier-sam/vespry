@@ -11,7 +11,7 @@
 **[Website and guides](https://vespry.atelier-sam.fr)** · [What we know about bans](https://vespry.atelier-sam.fr/guides/discord-export-ban-risk/)
 
 [![Chrome Web Store](https://img.shields.io/badge/Chrome_Web_Store-available-7b6cf0?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/fmlkibelgdmndpeafnjkcijdohphjcpb)
-[![Microsoft Edge Add-ons](https://img.shields.io/badge/Edge_Add--ons-coming_soon-7b6cf0?logo=microsoftedge&logoColor=white)](#-install)
+[![Microsoft Edge Add-ons](https://img.shields.io/badge/Edge_Add--ons-available-7b6cf0?logo=microsoftedge&logoColor=white)](https://microsoftedge.microsoft.com/addons/detail/iofdegkockpenpfbfffmgkdhjgambnbd)
 [![Firefox Add-ons](https://img.shields.io/amo/v/vespry-discord-export?label=Firefox%20Add-ons&color=7b6cf0&logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/firefox/addon/vespry-discord-export/)
 <br/>
 [![Latest release](https://img.shields.io/github/package-json/v/atelier-sam/vespry?label=version&color=ec6a93)](https://github.com/atelier-sam/vespry/releases/latest)
@@ -251,7 +251,7 @@ Spotted a mistake? [Open an issue](https://github.com/atelier-sam/vespry/issues)
 
 - **Firefox** (desktop and Android): [Vespry on Firefox Add-ons](https://addons.mozilla.org/firefox/addon/vespry-discord-export/).
 - **Chrome, Brave, Vivaldi, Opera, Arc**: [Vespry on the Chrome Web Store](https://chromewebstore.google.com/detail/fmlkibelgdmndpeafnjkcijdohphjcpb).
-- **Microsoft Edge Add-ons**: next. Until then, install it by hand.
+- **Microsoft Edge**: [Vespry on Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/iofdegkockpenpfbfffmgkdhjgambnbd).
 
 **By hand**: download the latest
 [release](https://github.com/atelier-sam/vespry/releases/latest).

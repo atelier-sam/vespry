@@ -11,7 +11,7 @@
 **[Site et guides](https://vespry.atelier-sam.fr/fr/)** · [Ce qu’on sait des bannissements](https://vespry.atelier-sam.fr/fr/guides/risque-bannissement-export-discord/)
 
 [![Chrome Web Store](https://img.shields.io/badge/Chrome_Web_Store-disponible-7b6cf0?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/fmlkibelgdmndpeafnjkcijdohphjcpb)
-[![Microsoft Edge Add-ons](https://img.shields.io/badge/Edge_Add--ons-bient%C3%B4t-7b6cf0?logo=microsoftedge&logoColor=white)](#-installation)
+[![Microsoft Edge Add-ons](https://img.shields.io/badge/Edge_Add--ons-disponible-7b6cf0?logo=microsoftedge&logoColor=white)](https://microsoftedge.microsoft.com/addons/detail/iofdegkockpenpfbfffmgkdhjgambnbd)
 [![Firefox Add-ons](https://img.shields.io/amo/v/vespry-discord-export?label=Firefox%20Add-ons&color=7b6cf0&logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/fr/firefox/addon/vespry-discord-export/)
 <br/>
 [![Dernière version](https://img.shields.io/github/package-json/v/atelier-sam/vespry?label=version&color=ec6a93)](https://github.com/atelier-sam/vespry/releases/latest)
@@ -256,7 +256,7 @@ Discord avec ton jeton. Une erreur ? [Ouvre une issue](https://github.com/atelie
 
 - **Firefox** (ordinateur et Android) : [Vespry sur Firefox Add-ons](https://addons.mozilla.org/fr/firefox/addon/vespry-discord-export/).
 - **Chrome, Brave, Vivaldi, Opera, Arc** : [Vespry sur le Chrome Web Store](https://chromewebstore.google.com/detail/fmlkibelgdmndpeafnjkcijdohphjcpb).
-- **Microsoft Edge Add-ons** : la suivante. D'ici là, installe-la à la main.
+- **Microsoft Edge** : [Vespry sur Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/iofdegkockpenpfbfffmgkdhjgambnbd).
 
 **À la main, en attendant** : télécharge la dernière
 [version publiée](https://github.com/atelier-sam/vespry/releases/latest).

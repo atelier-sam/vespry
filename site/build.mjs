@@ -201,7 +201,7 @@ function page({ l, url, alt, title, desc, body, schema = [], home: isHome = fals
   const other = l === 'en' ? 'fr' : 'en';
   const en = l === 'en' ? url : alt;
   return `<!doctype html>
-<html lang="${l}"${stores.firefox.live ? ` data-firefox="${storeLink(stores.firefox.url)}"` : ''}${stores.chrome.live ? ` data-chrome="${storeLink(stores.chrome.url)}"` : ''}>
+<html lang="${l}"${stores.firefox.live ? ` data-firefox="${storeLink(stores.firefox.url)}"` : ''}${stores.chrome.live ? ` data-chrome="${storeLink(stores.chrome.url)}"` : ''}${stores.edge.live ? ` data-edge="${storeLink(stores.edge.url)}"` : ''}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

@@ -44,7 +44,11 @@ if (ffUrl && /Firefox\//.test(navigator.userAgent) && !/Mobile|Android/.test(nav
   $$('[data-install]').forEach((a) => { a.href = ffUrl; a.dataset.umamiEvent = 'install-firefox'; });
 }
 
-// Pareil sous Chrome et ses cousins sur ordinateur (Brave, Vivaldi, Opera, Arc). Edge garde la liste : sa boutique vient.
+// Pareil sous Chrome et ses cousins sur ordinateur (Brave, Vivaldi, Opera, Arc). Edge va à sa propre boutique.
+const edgeUrl = document.documentElement.dataset.edge;
+if (edgeUrl && /Edg\//.test(navigator.userAgent) && !/Mobile|Android/.test(navigator.userAgent)) {
+  $$('[data-install]').forEach((a) => { a.href = edgeUrl; a.dataset.umamiEvent = 'install-edge'; });
+}
 const crUrl = document.documentElement.dataset.chrome;
 if (crUrl && /Chrome\//.test(navigator.userAgent) && !/Edg\/|Mobile|Android/.test(navigator.userAgent)) {
   $$('[data-install]').forEach((a) => { a.href = crUrl; a.dataset.umamiEvent = 'install-chrome'; });
